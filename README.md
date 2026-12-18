@@ -1,4 +1,15 @@
-# okaeri
+<p align="center">
+  <img src=".github/lorenz.svg" alt="A Lorenz attractor, the figure on the okaeri homepage" width="300">
+</p>
+
+<h1 align="center">okaeri</h1>
+
+<p align="center">
+  <a href="https://github.com/DBvdHeijden/okaeri/actions/workflows/ci.yml"><img src="https://github.com/DBvdHeijden/okaeri/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <img src="https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white" alt="Python 3.12 or newer">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-C25A1E" alt="License: AGPL-3.0-or-later"></a>
+  <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
+</p>
 
 おかえり ("welcome back"): okaeri is a calm homepage on your own computer with the latest papers, blogs, forums and news in
 science and tech. It learns what you like, and ranks your feed accordingly. You stay in control of your own data and algorithm.
