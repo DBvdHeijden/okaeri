@@ -777,12 +777,41 @@ body:has(.settings-backdrop) .row.entering { animation: none; }
 .tab-name::placeholder { color: var(--muted); }
 .tab-name:focus-visible { border-color: var(--accent); outline: none; }
 /* Tab filters: Media, then Topics, then Sources; each row narrows the one above. */
-.tab-filter { display: flex; align-items: center; gap: 12px; min-height: 36px; }
-.tab-filter-label { flex-shrink: 0; width: 64px; font: 12px var(--mono); color: var(--muted); }
 .tab-editor .tag[hidden] { display: none; }
-.tab-filter.tab-filter-top { align-items: flex-start; }
-.tab-filter:not(:has(.tag:not([hidden]))) { display: none; }  /* a kind you follow no source of */
-.tab-filter-top .tab-filter-label { padding-top: 10px; }
+/* A topic's sources: each one a click away from leaving it, then Add and its search. */
+.tab-sources { margin: 4px 0; }
+.tab-sources .tag span::after { content: " ×"; }
+.tag-add {
+  min-height: 0;
+  padding: 3px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  background: none;
+  font: 12px var(--mono);
+  color: var(--muted);
+  cursor: pointer;
+  align-self: center;
+}
+.tag-add:hover { border-color: var(--muted); color: var(--text); }
+.pick { max-width: 440px; margin-top: 8px; }
+.pick-list { margin: 4px 0 0; padding: 0; list-style: none; }
+.pick-list button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pick-list button:hover, .pick-list li:first-child button { background: var(--chip); }
 .tab-tools { display: flex; gap: 20px; margin: 4px 0 0; }
 .tab-tools .link-btn { font-size: 14px; }
 

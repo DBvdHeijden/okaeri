@@ -413,8 +413,9 @@
     // A button here changes a setting like a field does: say so, and the form saves (initAutosave).
     const changed = () => form.dispatchEvent(new Event("change"));
     const rows = () => [...list.querySelectorAll("[data-tab-row]")];
-    // The sources ticked in a tab's editor (which may be closed). One you no longer follow is hidden and doesn't count.
-    const picked = (row) => [...row.querySelectorAll('[data-pick="source"]:checked')].filter((c) => !c.closest("label").hidden);
+    // The sources in a topic: the ticked boxes in its editor (which may be closed). Only those show.
+    const picked = (row) => [...row.querySelectorAll('[data-pick="source"]:checked')];
+    const following = (id) => form.querySelector(`[name="sources"][value="${CSS.escape(id)}"]`);
     const update = () => {
       for (const row of rows().filter((row) => !row.dataset.builtin)) {
         row.querySelector("[data-tab-title]").textContent = row.querySelector("[data-tab-name]").value.trim() || "Topic";
@@ -422,13 +423,66 @@
         row.querySelector("[data-tab-summary]").textContent = n ? `${n} ${n === 1 ? "source" : "sources"}` : "No sources yet";
       }
     };
-    // Follow a source (Sources) and every topic offers it; stop, and it goes from them.
+    // Stop following a source (Sources) and it goes from your topics.
     form.addEventListener("change", (e) => {
-      if (!e.target.matches?.('[name="sources"]')) return;
+      if (!e.target.matches?.('[name="sources"]') || e.target.checked) return;
       for (const box of list.querySelectorAll(`[data-pick="source"][value="${CSS.escape(e.target.value)}"]`)) {
-        box.closest("label").hidden = !e.target.checked;
+        box.checked = false;
+        box.closest("label").hidden = true;
       }
       update();
+    });
+    // A click on one of a topic's sources takes it out.
+    list.addEventListener("change", (e) => {
+      if (!e.target.matches('[data-pick="source"]')) return;
+      e.target.closest("label").hidden = true;
+      update();
+      if (!e.target.closest("[data-tab-row]").querySelector("[data-pick-box]").hidden) offer(e.target.closest("[data-tab-row]"));
+    });
+
+    // Add source: a search through every source not in the topic yet, the ones you follow first.
+    const OFFERED = 6;
+    function offer(row) {
+      const q = row.querySelector("[data-pick-search]").value.trim().toLowerCase();
+      const others = [...row.querySelectorAll('[data-pick="source"]:not(:checked)')].filter((box) => box.closest("label").dataset.find.includes(q));
+      others.sort((a, b) => following(b.value).checked - following(a.value).checked);
+      row.querySelector("[data-pick-list]").replaceChildren(...others.slice(0, OFFERED).map((box) => {
+        const label = box.closest("label"), item = document.createElement("li");
+        const button = Object.assign(document.createElement("button"), { type: "button" });
+        button.dataset.pickSource = box.value;
+        const what = Object.assign(document.createElement("span"), { className: "source-site", textContent: label.dataset.what });
+        button.append(label.textContent.trim(), what);
+        item.append(button);
+        return item;
+      }));
+    }
+    function addSource(row, id) {
+      const box = row.querySelector(`[data-pick="source"][value="${CSS.escape(id)}"]`);
+      box.checked = true;
+      box.closest("label").hidden = false;
+      // A source in a topic is one you follow.
+      const follow = following(id);
+      if (!follow.checked) {
+        follow.checked = true;
+        follow.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      row.querySelector("[data-pick-search]").value = "";
+      offer(row);
+      update();
+      changed();
+    }
+    list.addEventListener("input", (e) => { if (e.target.matches("[data-pick-search]")) offer(e.target.closest("[data-tab-row]")); });
+    list.addEventListener("keydown", (e) => {
+      if (!e.target.matches("[data-pick-search]")) return;
+      const row = e.target.closest("[data-tab-row]");
+      if (e.key === "Enter") {
+        e.preventDefault();  // not the settings form
+        const first = row.querySelector("[data-pick-source]");
+        if (first) addSource(row, first.dataset.pickSource);
+      } else if (e.key === "Escape") {
+        e.preventDefault();  // closes the search, not Settings
+        slide(row.querySelector("[data-pick-box]"), false);
+      }
     });
     const toggleEditor = (row, animate = true) => {
       const open = row.toggleAttribute("data-editing");
@@ -441,6 +495,14 @@
 
     list.addEventListener("click", (e) => {
       const row = e.target.closest("[data-tab-row]");
+      if (e.target.closest("[data-add-source]")) {
+        const box = row.querySelector("[data-pick-box]");
+        offer(row);
+        slide(box, box.hidden);
+        if (!box.hidden) row.querySelector("[data-pick-search]").focus({ preventScroll: true });
+        return;
+      }
+      if (e.target.closest("[data-pick-source]")) return addSource(row, e.target.closest("[data-pick-source]").dataset.pickSource);
       if (e.target.closest("[data-hide-tab]")) {
         const hidden = row.classList.toggle("is-hidden");
         e.target.textContent = hidden ? "Show" : "Hide";

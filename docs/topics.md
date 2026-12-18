@@ -39,7 +39,8 @@ Settings › Topics lists All, your topics and History.
 
 - **Add a topic**: opens the popup's question and map again (`/settings?add=1`). Type topics, click sources away, Add.
   Each topic becomes a tab and its sources are followed. Your other topics and sources stay.
-- **Edit**: change the name and tick sources. Every source you follow is offered, grouped by kind.
+- **Edit**: change the name. Click a source to take it out of the topic. **Add source** searches every source;
+  one you add is followed too.
 - **Hide, Move up, Delete**: per topic.
 
 A tab's sort (Latest or Recommended) is set on the homepage, with the switch above the feed.
