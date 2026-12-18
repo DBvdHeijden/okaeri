@@ -27,7 +27,9 @@ refused (403).
 |---|---|
 | `POST /settings` | Saves the whole Settings form. The script posts it after every change |
 | `POST /topics` | Adds topics from Settings: `about` (topics), `drop` (sources clicked away) |
-| `POST /sources/add-url` | Adds a feed by URL and follows it. Returns JSON |
+| `POST /sources/find` | Finds the feed behind an address (`url`): the feed itself, or the one its page links to. Returns its URL and title as JSON |
+| `POST /sources/add-url` | Adds a feed (`url`, `name`, `medium`) and follows it. Returns JSON |
+| `POST /sources/remove/{id}` | Removes a feed you added, also from your topics |
 | `POST /sources/import-file` | Imports an OPML or glance.yml file. Returns JSON |
 | `POST /start-over` | Resets `settings.json` and takes back likes and hides |
 | `POST /update/check` | Asks GitHub for the latest release and remembers the answer for Settings |

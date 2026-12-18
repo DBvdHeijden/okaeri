@@ -791,6 +791,13 @@ body:has(.settings-backdrop) .row.entering { animation: none; }
 
 .source-tools { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 8px 0 0; }
 .source-tools[hidden] { display: none; }
+.sources li { display: flex; align-items: center; gap: 16px; }
+.sources .source { flex: 1; min-width: 0; }
+.add-feed { margin-top: 16px; }
+.add-feed-row, .add-feed-found { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.add-feed-found[hidden] { display: none; }
+.add-feed .search { flex: 1; min-width: 0; }
+.add-feed-or { font-size: 12px; color: var(--muted); align-self: center; }
 .source-find { display: flex; gap: 8px; margin-bottom: 8px; }
 .source-find .search { flex: 1; min-width: 0; }
 .source-find select {

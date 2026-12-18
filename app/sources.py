@@ -108,6 +108,15 @@ def add_custom_source(source_data: dict) -> Source:
     return source_obj
 
 
+def remove_custom_source(id: str) -> None:
+    """Take one of your own sources out of the catalog and your file. A source of ours stays."""
+    if id not in BY_ID or not BY_ID[id].custom:
+        return
+    SOURCES.remove(BY_ID.pop(id))
+    kept = [raw for raw in load_custom_sources_raw() if raw.get("id") != id]
+    CUSTOM_SOURCES_PATH.write_text(json.dumps(kept, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
 def known_sources(ids: Iterable[str], where: str) -> tuple[str, ...]:
     for id in ids:
         if id not in BY_ID:

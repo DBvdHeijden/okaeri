@@ -29,12 +29,11 @@
 
   <section class="settings-section" id="sources" data-sources>
     <h2>Sources <span class="section-count" data-following>{{ selected | length }} followed</span></h2>
-    {#- Find one to follow: by word, by kind (the two lists, shown by app.js, which does the filtering), or a feed
-        of your own by its URL. #}
+    {#- Find one to follow: by word or by kind (the two lists, shown by app.js, which does the filtering). #}
     <div class="source-find">
       <label class="search">
-        <span class="visually-hidden">Search sources, or paste a feed's URL</span>
-        <input type="search" placeholder="Search, or paste a feed URL" autocomplete="off" data-source-search>
+        <span class="visually-hidden">Search sources</span>
+        <input type="search" placeholder="Search sources" autocomplete="off" data-source-search>
       </label>
       <select aria-label="Medium" data-source-filter="medium" hidden>
         <option value="">Any medium</option>
@@ -45,9 +44,7 @@
         {% for topic in topics %}<option>{{ topic }}</option>{% endfor %}
       </select>
     </div>
-    <p class="source-tools" hidden data-add-feed><button type="button" class="chip-btn">Add this feed</button></p>
     {% for problem in custom_problems %}<p class="notice">{{ problem }}</p>{% endfor %}
-    <p class="notice" role="status" aria-live="polite" data-notice></p>
     {#- Every source in your languages, the ones you follow first. With JS only those show, until you search or
         browse. #}
     <ul class="sources" data-source-list>
@@ -60,16 +57,44 @@
           </span>
           <input type="checkbox" class="check" aria-label="{{ s.name }}" name="sources" value="{{ s.id }}" {% if s.id in selected %}checked{% endif %}>
         </label>
+        {% if s.custom %}<button type="submit" class="link-btn" formaction="/sources/remove/{{ s.id }}" aria-label="Remove {{ s.name }}">Remove</button>{% endif %}
       </li>
       {% endfor %}
     </ul>
     <p class="empty" hidden data-no-results>No sources match that.</p>
-    <p class="source-tools">
-      <button type="button" class="link-btn" data-browse hidden>Browse all {{ sources | length }}</button>
-      <input type="file" accept=".yml,.yaml,.opml,.xml" hidden data-import-file>
-      <button type="button" class="link-btn" data-import=".opml,.xml">Import OPML</button>
-      <button type="button" class="link-btn" data-import=".yml,.yaml">Import glance.yml</button>
-    </p>
+    <p class="source-tools"><button type="button" class="link-btn" data-browse hidden>Browse all {{ sources | length }}</button></p>
+
+    {#- A feed of your own, in two steps (app.js): its address, then what to call it and what kind it is. #}
+    <p class="add-topic" data-add-own hidden><button type="button" class="chip-btn">Add your own feed</button></p>
+    <div class="add-feed" data-add-feed hidden>
+      <div class="add-feed-row">
+        <label class="search">
+          <span class="visually-hidden">The address of a site or its feed</span>
+          <input type="text" inputmode="url" placeholder="A site or its feed, like: example.com" autocomplete="off" data-feed-url>
+        </label>
+        <button type="button" class="chip-btn" data-feed-find>Find feed</button>
+      </div>
+      <div class="add-feed-found" data-feed-found hidden>
+        <label class="search">
+          <span class="visually-hidden">What to call it</span>
+          <input type="text" maxlength="60" placeholder="Name" autocomplete="off" data-feed-name>
+        </label>
+        <span class="tag-group" role="group" aria-label="Kind of source">
+          {%- for id, medium in media.items() %}
+          <label class="tag"><input type="radio" class="tag-check" name="feed_medium" value="{{ id }}" {% if id == "blog" %}checked{% endif %}><span>{{ medium.label }}</span></label>
+          {%- endfor %}
+        </span>
+        <button type="button" class="chip-btn" data-feed-add>Add</button>
+      </div>
+      <p class="notice" role="status" aria-live="polite" data-feed-notice></p>
+      <p class="source-tools">
+        <span class="add-feed-or">Or many at once:</span>
+        <input type="file" accept=".yml,.yaml,.opml,.xml" hidden data-import-file>
+        <button type="button" class="link-btn" data-import=".opml,.xml">Import OPML</button>
+        <button type="button" class="link-btn" data-import=".yml,.yaml">Import glance.yml</button>
+        <button type="button" class="link-btn" data-feed-cancel>Cancel</button>
+      </p>
+    </div>
   </section>
 
   <section class="settings-section" id="ranking">
