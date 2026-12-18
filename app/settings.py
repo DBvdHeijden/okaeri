@@ -225,6 +225,17 @@ def add_sources(source_ids: list[str]) -> None:
     save(settings)
 
 
+def forget_source(source_id: str) -> None:
+    """A source that's gone: no longer followed, added, or in a topic."""
+    settings = load()
+    settings["added_sources"] = [i for i in settings["added_sources"] if i != source_id]
+    settings["sources"]["enabled"] = [i for i in settings["sources"]["enabled"] if i != source_id]
+    for tab in settings["tabs"]:
+        if "sources" in tab:
+            tab["sources"] = [i for i in tab["sources"] if i != source_id]
+    save(settings)
+
+
 def set_sort(tab_slug: str, sort: str) -> bool:
     """Set one tab's sort, from the switch on the homepage. False if there's no such tab."""
     settings = load()

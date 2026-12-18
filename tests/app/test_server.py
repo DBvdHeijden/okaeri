@@ -611,3 +611,34 @@ def test_a_git_checkout_is_not_offered_an_update(store, tmp_path, monkeypatch):
     assert "git pull" in html and "Check for updates" not in html
     client.post("/update")
     assert started == []
+
+
+def test_a_feed_of_your_own_is_found_named_and_removed_again(store, custom_sources, monkeypatch):
+    monkeypatch.setattr(server, "find_feed", lambda url: ("https://ada.example/feed.xml", "Ada's notes"))
+    found = client.post("/sources/find", data={"url": "ada.example"}).json()
+    assert found == {"url": "https://ada.example/feed.xml", "name": "Ada's notes", "known": False}
+    form = {"url": found["url"], "name": " Ada ", "medium": "forum"}
+    added = client.post("/sources/add-url", data=form).json()["source"]
+    assert (added["name"], added["medium"]) == ("Ada", "forum")
+    settings.add_topic("ada", [added["id"]])
+    assert f'formaction="/sources/remove/{added["id"]}"' in client.get("/settings").text
+
+    r = client.post(f"/sources/remove/{added['id']}", follow_redirects=False)
+    assert r.headers["location"] == "/settings#sources" and added["id"] not in BY_ID
+    assert added["id"] not in settings.enabled_sources() + settings.added_sources()
+    assert settings.all_tabs()[1]["sources"] == () and sources._custom_sources() == []
+    client.post("/sources/remove/hn")  # one of ours: stays
+    assert "hn" in BY_ID
+
+
+def test_finding_a_feed_says_when_there_is_none_or_we_have_it(store, custom_sources, monkeypatch):
+    def none(url):
+        raise ValueError("no feed found")
+
+    monkeypatch.setattr(server, "find_feed", none)
+    r = client.post("/sources/find", data={"url": "plain.example"})
+    assert r.status_code == 400 and "Couldn't find a feed" in r.json()["error"]
+    monkeypatch.setattr(server, "find_feed", lambda url: (BY_ID["jvns"].url, "whatever its feed says"))
+    assert client.post("/sources/find", data={"url": "jvns.ca"}).json()["name"] == BY_ID["jvns"].name
+    r = client.post("/sources/add-url", data={"url": "https://x.example/feed", "medium": "zine"}).json()
+    assert r["source"]["medium"] == "blog"

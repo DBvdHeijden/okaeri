@@ -49,7 +49,14 @@ A source is one feed. The built-in ones are the catalog. You can add your own.
 
 ## Your own feeds
 
-Settings › Sources takes a feed URL in the search box, or an OPML or glance.yml file. These go to
+Settings › Sources has **Add your own feed**:
+
+1. Type the address of a site or its feed. `find_feed()` in `app/imports.py` fetches it. If it is a page, it
+   follows the page's `<link rel="alternate">` to the feed.
+2. Check the name (the feed's title) and pick the kind: Papers, Blogs, News or Forums.
+3. Add. The feed is followed at once. **Remove** on its row takes it out again, also from your topics.
+
+The same panel imports many feeds from an OPML or glance.yml file. These go to
 `catalog/custom_sources.json` and are followed at once. They have `custom: true` and are listed in
 `added_sources` in `settings.json`.
 
