@@ -19,6 +19,12 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
       - run: uv run pre-commit run --all-files --show-diff-on-failure
+      # The title becomes the commit on main when the PR is squashed, and the Release workflow reads those.
+      - name: "PR title is <type>: <summary>"
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: uv run cz check --message "$TITLE"
       - run: uv run pytest --cov=app --cov-report=term
       # The minimum (pyproject.toml: fail_under) fails the step above; the table goes on the summary page.
       - run: uv run coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"

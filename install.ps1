@@ -12,15 +12,16 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 }
 
 if (-not (Test-Path $Dir)) {
-    $sha = (Invoke-RestMethod "https://api.github.com/repos/$Repo/commits/main").sha
+    $tag = (Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest").tag_name
     # Unpack next to it first, so a failed download doesn't leave a half-filled folder behind.
     $download = "$Dir.download"
     if (Test-Path $download) { Remove-Item -Recurse -Force $download }
     New-Item -ItemType Directory $download | Out-Null
-    Invoke-WebRequest "https://github.com/$Repo/archive/$sha.zip" -OutFile "$download\okaeri.zip" -UseBasicParsing
+    Invoke-WebRequest "https://github.com/$Repo/archive/refs/tags/$tag.zip" -OutFile "$download\okaeri.zip" -UseBasicParsing
     Expand-Archive "$download\okaeri.zip" $download
-    Set-Content "$download\okaeri-$sha\VERSION" $sha
-    Move-Item "$download\okaeri-$sha" $Dir
+    $unpacked = (Get-ChildItem -Directory $download).FullName  # okaeri-0.2.0: the tag without its v
+    Set-Content "$unpacked\VERSION" $tag
+    Move-Item $unpacked $Dir
     Remove-Item -Recurse -Force $download
 }
 

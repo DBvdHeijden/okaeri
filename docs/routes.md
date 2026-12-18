@@ -30,6 +30,9 @@ refused (403).
 | `POST /sources/add-url` | Adds a feed by URL and follows it. Returns JSON |
 | `POST /sources/import-file` | Imports an OPML or glance.yml file. Returns JSON |
 | `POST /start-over` | Resets `settings.json` and takes back likes and hides |
+| `POST /update/check` | Asks GitHub for the latest release and remembers the answer for Settings |
+| `POST /update` | Starts the update to the release the last check found |
+| `GET /version` | The installed version, as text. The page polls it while okaeri restarts |
 
 ## Welcome popup and guide
 

@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app import server, settings, sources, topics
+from app import server, settings, sources, topics, update
 from app.embed import MODEL, about_document, catalog_texts, source_document, stored_vectors, text_key, topic_document
 from app.sources import BY_ID, MEDIA, SOURCES, TOPICS
 from app.store import article_id
@@ -553,3 +553,61 @@ def test_startup_loads_the_catalogs_vectors_and_the_fetcher_only_when_wanted(sto
         running.post("/welcome", data={"skip": "1"})
         assert started == [running.app.state.refresher] and started[0].wake.is_set()  # there's news to fetch
     server.app.state.refresher = None
+
+
+@pytest.fixture
+def installed(store, tmp_path, monkeypatch):
+    """As the installer leaves it: a VERSION file with the release it downloaded."""
+    monkeypatch.setattr(update, "VERSION", tmp_path / "VERSION")
+    monkeypatch.setattr(server, "update_state", {})
+    update.VERSION.write_text("v0.2.0\n")
+    started = []
+    monkeypatch.setattr(update, "start", lambda: started.append(True))
+    return started
+
+
+def release(monkeypatch, tag):
+    def latest():
+        if tag is None:
+            raise OSError("offline")
+        return tag
+
+    monkeypatch.setattr(update, "latest_release", latest)
+
+
+def test_settings_only_looks_for_an_update_when_asked(installed, monkeypatch):
+    release(monkeypatch, None)  # opening Settings must not ask GitHub
+    html = client.get("/settings").text
+    assert "okaeri v0.2.0" in html and "Check for updates" in html
+    client.post("/update/check")
+    assert "couldn't check for updates" in client.get("/settings").text
+    release(monkeypatch, "v0.2.0")
+    client.post("/update/check")
+    assert "the latest version" in client.get("/settings").text
+
+
+def test_an_update_starts_only_for_a_newer_release_you_checked(installed, monkeypatch):
+    client.post("/update")  # nothing checked yet
+    release(monkeypatch, "v0.2.0")
+    client.post("/update/check")
+    client.post("/update")  # already on it
+    assert installed == []
+    release(monkeypatch, "v0.3.0")
+    client.post("/update/check")
+    html = client.get("/settings").text
+    assert "v0.3.0 is available" in html and "releases/tag/v0.3.0" in html
+    r = client.post("/update", follow_redirects=False)
+    assert installed == [True] and r.headers["location"] == "/settings#general"
+    assert 'data-updating="v0.2.0"' in client.get("/settings").text
+    assert client.get("/version").text == "v0.2.0"
+
+
+def test_a_git_checkout_is_not_offered_an_update(store, tmp_path, monkeypatch):
+    monkeypatch.setattr(update, "VERSION", tmp_path / "VERSION")
+    monkeypatch.setattr(server, "update_state", {"latest": "v9.9.9"})
+    started = []
+    monkeypatch.setattr(update, "start", lambda: started.append(True))
+    html = client.get("/settings").text
+    assert "git pull" in html and "Check for updates" not in html
+    client.post("/update")
+    assert started == []

@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTex
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import settings, topics
+from app import settings, topics, update
 from app.embed import (
     about_document,
     load_catalog_vectors,
@@ -324,8 +324,38 @@ def settings_page(request: Request, tab: str = "", add: bool = False):
             "spoken": settings.languages(),
             "progress": background_work(request),
             "name": settings.name(),
+            "version": update.current(),
+            "can_update": update.managed(),
+            "update": update_state,
         },
     )
+
+
+update_state: dict = {}  # the last look for a newer version: "latest" (its tag) or "error", then "updating"
+
+
+@app.post("/update/check")
+def check_for_update():
+    update_state.clear()
+    try:
+        update_state["latest"] = update.latest_release()
+    except OSError:  # offline, GitHub is down, or no release yet
+        update_state["error"] = True
+    return RedirectResponse("/settings#general", status_code=303)
+
+
+@app.post("/update")
+def start_update():
+    """Update to the release the last check found. The updater restarts okaeri; the page waits for it (app.js)."""
+    if update.managed() and update_state.get("latest") not in (None, update.current()):
+        update_state["updating"] = True
+        update.start()
+    return RedirectResponse("/settings#general", status_code=303)
+
+
+@app.get("/version", response_class=PlainTextResponse)
+def version() -> str:
+    return update.current()
 
 
 def ranking_context() -> dict:

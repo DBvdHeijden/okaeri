@@ -19,6 +19,7 @@ feeds ──fetch.py──▶ SQLite ◀──embed.py (child process)
 | `app/server.py` | FastAPI routes. Renders the Jinja templates. See [routes.md](routes.md) |
 | `app/topics.py` | Finds the sources a topic is about, builds tabs from topics, places points on the welcome map. See [topics.md](topics.md) |
 | `app/imports.py` | Reads feeds from a URL, an OPML file or a glance.yml file |
+| `app/update.py` | The installed version, the latest release on GitHub, and starting an update from Settings |
 | `app/fetch.py` | Background loop. Every minute it fetches the sources that are due, then embeds new stories |
 | `app/embed.py` | Turns text into vectors with EmbeddingGemma |
 | `app/rank.py` | Orders every list of stories. See [ranking.md](ranking.md) |
@@ -82,3 +83,14 @@ loaded at startup). `custom_sources.json` holds feeds you added yourself.
 | `OKAERI_PORT` | Port. Default 12362 |
 | `OKAERI_RELOAD=1` | Restart the server when a file changes |
 | `OKAERI_FETCH=0` | Do not fetch feeds |
+
+## Versions and updating
+
+- A version is a GitHub release, tagged like `v0.2.0`. Cutting one: [CONTRIBUTING.md](../CONTRIBUTING.md#releases).
+- The installer downloads the latest release and writes its tag to `VERSION`.
+- `uv run main.py update` downloads the latest release, replaces the code, runs `uv sync` and restarts the service.
+  `data/`, `settings.json` and `.venv` stay.
+- Settings › General shows the version. **Check for updates** asks GitHub for the latest release; **Update** runs
+  `main.py update` in a separate process, and the page reloads when okaeri answers with the new version.
+  Nothing checks for updates by itself.
+- A git checkout has no `VERSION` file. It updates with `git pull`, and Settings offers no update.

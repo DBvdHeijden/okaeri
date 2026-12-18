@@ -1,0 +1,38 @@
+name: Release
+
+# Started by hand: Actions > Release > Run workflow. It tags main with the next version and publishes a
+# release with generated notes. Installs update to the latest release (uv run main.py update, or Settings).
+# The next version comes from the commits since the last release (commitizen): a fix is a patch, a feat a minor.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "The next version: auto goes by the commits since the last release"
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the tags, for the last version
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run pytest
+      - name: Tag and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          # auto stops here when no commit since the last release is a fix or a feat.
+          if [ "$BUMP" = auto ]; then next=$(uv run cz bump --get-next); else next=$(uv run cz bump --get-next --increment "$BUMP"); fi
+          gh release create "v$next" --target "$GITHUB_SHA" --generate-notes

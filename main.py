@@ -25,6 +25,7 @@ from xml.sax.saxutils import escape
 import uvicorn
 
 from app import settings
+from app import update as releases
 from app.embed import MODEL, MODEL_DIR
 from app.sources import BY_ID
 from app.store import default_path, open_store
@@ -35,9 +36,9 @@ PORT = int(os.environ.get("OKAERI_PORT", DEFAULT_PORT))
 # Browsers send every *.localhost name to this computer; Python's resolver may not, so check it on 127.0.0.1.
 URL = f"http://okaeri.localhost:{PORT}"
 LOCAL_URL = f"http://127.0.0.1:{PORT}"
-LOG = ROOT / "data" / "okaeri.log"
-VERSION = ROOT / "VERSION"  # the commit an install.sh download came from; git checkouts don't have it
-REPO = "DBvdHeijden/okaeri"
+LOG = releases.LOG
+VERSION = releases.VERSION
+REPO = releases.REPO
 MAX_LOG_BYTES = 5 * 2**20
 MAC, LINUX, WINDOWS = sys.platform == "darwin", sys.platform.startswith("linux"), sys.platform == "win32"
 
@@ -236,23 +237,10 @@ def register_task() -> None:
     run("schtasks", "/Run", "/TN", NAME)
 
 
-def version() -> str:
-    if VERSION.exists():
-        return VERSION.read_text()[:7]
-    return run("git", "log", "-1", "--format=%h (%cs)").strip()
-
-
-def latest_commit() -> str:
-    request = urllib.request.Request(
-        f"https://api.github.com/repos/{REPO}/commits/main", headers={"Accept": "application/vnd.github.sha"}
-    )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return response.read().decode().strip()
-
-
-def replace_code_with(sha: str) -> None:
+def replace_code_with(tag: str) -> None:
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
-        with urllib.request.urlopen(f"https://github.com/{REPO}/archive/{sha}.tar.gz", timeout=60) as response:
+        archive = f"https://github.com/{REPO}/archive/refs/tags/{tag}.tar.gz"
+        with urllib.request.urlopen(archive, timeout=60) as response:
             tarfile.open(fileobj=response, mode="r|gz").extractall(tmp, filter="data")
         (download,) = Path(tmp).iterdir()
         # Only swap what the download contains: data/, settings.json and .venv are never in it, so they stay.
@@ -263,7 +251,7 @@ def replace_code_with(sha: str) -> None:
             elif old.exists():
                 old.unlink()
             new.rename(old)
-    VERSION.write_text(sha + "\n")
+    VERSION.write_text(tag + "\n")
 
 
 def pull_with_git() -> None:
@@ -277,14 +265,14 @@ def pull_with_git() -> None:
 
 def download_latest() -> None:
     try:
-        sha = latest_commit()
-        if VERSION.read_text().strip() == sha:
+        tag = releases.latest_release()
+        if VERSION.read_text().strip() == tag:
             print("Already up to date.")
             return
-        replace_code_with(sha)
+        replace_code_with(tag)
     except OSError as e:
         sys.exit(f"Couldn't download the latest version: {e}")
-    print(f"Updated to {sha[:7]}.")
+    print(f"Updated to {tag}.")
 
 
 def local_time(iso: str) -> str:
@@ -405,7 +393,7 @@ def status() -> None:
     model_bytes = sum(f.stat().st_size for f in MODEL_DIR.rglob("*") if f.is_file())
     service = "not installed" if not installed() else "installed, running" if running() else "installed, NOT running"
     rows = {
-        "version": version(),
+        "version": releases.current(),
         "service": f"{service} ({LABEL if MAC else NAME})",
         "url": f"{URL} ({'answering' if answering() else 'not answering'})",
         "sources": f"{len(enabled)} enabled",

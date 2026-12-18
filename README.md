@@ -49,7 +49,7 @@ The first run downloads the embedding model (~330 MB) and indexes your stories. 
 Run these from the okaeri folder (`cd ~/okaeri`).
 
 ```sh
-uv run main.py update     # get the latest version and restart
+uv run main.py update     # get the latest release and restart (or: Settings › General)
 uv run main.py status     # share this when asking for help
 uv run main.py logs       # the last 50 lines of the log
 uv run main.py restart    # restart the services

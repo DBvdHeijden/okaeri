@@ -101,8 +101,19 @@
       </span>
     </div>
 
-    {#- What can't be taken back, together and apart from the rest. formaction, as above. #}
+    {#- Apart from the rest: the version, and what can't be taken back. formaction, as above.
+        A click looks for a newer release, and another one installs it; nothing looks by itself. #}
     <div class="danger">
+      <p>
+        <span>okaeri {{ version }}</span>
+        {%- if not can_update %}<span>· from git: update with <code>git pull</code></span>
+        {%- elif update.updating %}<span data-updating="{{ version }}">· updating to {{ update.latest }}; okaeri restarts in a moment…</span>
+        {%- elif update.error %}<span>· couldn't check for updates.</span> <button type="submit" class="date-link" formaction="/update/check">Try again</button>
+        {%- elif update.latest and update.latest != version %}<span>· {{ update.latest }} is available.</span> <button type="submit" class="date-link" formaction="/update">Update</button> · <a class="date-link" href="https://github.com/DBvdHeijden/okaeri/releases/tag/{{ update.latest }}" target="_blank" rel="noopener">What's new</a>
+        {%- elif update.latest %}<span>· the latest version.</span>
+        {%- else %}<button type="submit" class="date-link" formaction="/update/check">Check for updates</button>
+        {%- endif %}
+      </p>
       {% if has_history %}
       <p data-confirm><button type="submit" class="date-link" formaction="/history/clear" data-ask>Clear history</button><span data-sure hidden>Forget every story you opened, liked or hid? <button type="submit" class="date-link" formaction="/history/clear">Yes</button> · <button type="button" class="date-link" data-cancel>No</button></span></p>
       {% endif %}
