@@ -1,0 +1,42 @@
+name: Release
+
+# Started by hand: Actions > Release > Run workflow. It tags main with the next version and publishes a
+# release with generated notes. Installs update to the latest release (uv run main.py update, or Settings).
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "What kind of release: patch (fixes), minor (features) or major"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the tags, for the last version
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run pytest
+      - name: Tag and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          last=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          IFS=. read -r major minor patch <<< "${last#v}"
+          case "$BUMP" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            *) patch=$((patch + 1)) ;;
+          esac
+          gh release create "v$major.$minor.$patch" --target "$GITHUB_SHA" --generate-notes

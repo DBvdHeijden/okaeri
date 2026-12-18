@@ -535,6 +535,21 @@
   }
   document.addEventListener("turbo:before-visit", () => saveNow?.());
 
+  // While okaeri updates itself (Settings › General) it restarts: ask until it answers with another version.
+  function initUpdating() {
+    const note = document.querySelector("[data-updating]");
+    if (!note) return;
+    const started = Date.now();
+    const ask = async () => {
+      if (!note.isConnected) return;
+      const now = await fetch("/version").then((r) => r.ok && r.text(), () => null);
+      if (now && now !== note.dataset.updating) return Turbo.visit(location.href, { action: "replace" });
+      if (Date.now() - started > 180000) return void (note.textContent = "· still updating? Look at: uv run main.py logs");
+      setTimeout(ask, 2000);
+    };
+    setTimeout(ask, 2000);
+  }
+
   // Settings shows one section at a time, picked in the column beside it (or by the address: /settings#sources).
   function initSettingsNav() {
     const nav = document.querySelector("[data-settings-nav]");
@@ -554,7 +569,13 @@
       history.replaceState(history.state, "", link.hash);
       show(link.hash);
     });
-    show(location.hash);
+    // A button that posts (Check for updates, Clear history) comes back without its #section: stay where you were.
+    const KEY = "okaeri-settings-section";
+    document.querySelector("[data-autosave]").addEventListener("submit", (e) => {
+      if (e.submitter?.hasAttribute("formaction")) sessionStorage.setItem(KEY, links.find((a) => a.hasAttribute("aria-current")).hash);
+    });
+    show(location.hash || sessionStorage.getItem(KEY));
+    sessionStorage.removeItem(KEY);
     // A click beside the panel closes it, as its cross does.
     const backdrop = nav.closest("[data-settings-close]");
     backdrop.addEventListener("click", (e) => { if (e.target === backdrop) Turbo.visit(backdrop.dataset.settingsClose); });
@@ -677,6 +698,7 @@
     initAboutMap({ REDUCED, move, fadeOut, reflow });  // map.js
     initWelcomeIntro();  // after the map: it hides the pane the map is in
     initSettingsNav();
+    initUpdating();
     initAutosave();
     initSources();
   };

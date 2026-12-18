@@ -64,3 +64,14 @@ Using an AI agent or vibe coding is fine. A lot of okaeri was built that way. Bu
 - Branch from `main`, and keep to one change per PR.
 - Say what changed and why. Add a screenshot if it's visible on the page.
 - Run `uv run pytest` before you push. CI runs it and the pre-commit hooks on every PR.
+
+## Releases
+
+Installs follow releases, not `main`: a merge reaches users when a release is cut.
+
+1. On GitHub: Actions › Release › Run workflow, on `main`.
+2. Pick the kind: `patch` (fixes), `minor` (features) or `major`.
+
+The workflow runs the tests, tags `main` with the next version (`v0.2.0` → `v0.2.1`) and publishes a release
+with notes generated from the merged pull requests. Users get it with `uv run main.py update` or from
+Settings › General.
