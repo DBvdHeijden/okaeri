@@ -19,7 +19,7 @@ On Windows, set variables in PowerShell first, like `$env:OKAERI_DB = "$env:TEMP
 only runs on the default port. Windows support is new and lightly tested, so bug reports and fixes from Windows
 users are especially welcome.
 
-On first run you're sent to onboarding. Nothing is fetched until you pick sources.
+On first run the homepage opens with a few starter sources (`app/defaults.json`) and the welcome popup.
 
 To see what the embeddings consider close:
 
@@ -28,7 +28,7 @@ uv run scripts/similar.py "protein folding"   # feed items nearest to a search q
 uv run scripts/similar.py --item <id>         # nearest to an article; the id is the one in /r/<id>
 ```
 
-[docs/architecture.md](docs/architecture.md) shows how the pieces fit together.
+[docs/](docs/README.md) explains how okaeri works. Start with [docs/architecture.md](docs/architecture.md).
 
 ## How we write code
 

@@ -1,7 +1,39 @@
 (() => {
   const root = document.documentElement;
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const EASE = "cubic-bezier(0.2, 0.7, 0.2, 1)";  // style.css's --ease-out
+
+  // Whatever changes size or place moves by one spring (Motion, motion.js): every fold, pill, panel and row settles
+  // the same way, and a change of mind halfway carries on from where it was. Fades, which only come and go, stay
+  // short and plain (fadeOut, and the stylesheet's). style.css's --ease-out is this spring's curve.
+  const SPRING = { type: "spring", visualDuration: 0.32, bounce: 0 };
+  const POP = { type: "spring", visualDuration: 0.3, bounce: 0.5 };  // a small answer to a press
+  const moving = new WeakMap();  // element -> what's moving it
+  const styleOf = (key) => ({ x: "transform", y: "transform", scale: "transform" })[key] ?? key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  // Stops what's moving `el`, where it is, and hands its style back to the stylesheet (Motion writes each frame,
+  // the last one too, on the element). Measure before you call this, if you go on from there.
+  const release = (el) => {
+    const now = moving.get(el);
+    if (!now) return;
+    moving.delete(el);
+    now.animation.stop();
+    const clear = () => { for (const key of Object.keys(now.keyframes)) el.style.removeProperty(styleOf(key)); };
+    clear();
+    // Motion writes its last frame a frame late: clear that too, unless something new is moving it by then.
+    requestAnimationFrame(() => { if (!moving.has(el)) clear(); });
+  };
+  // Moves `el` (Motion's keyframes: { height: [from, to], x: [from, to] }), then releases it. Resolves once it's
+  // there; never, if something else took over on the way.
+  const move = (el, keyframes, options = SPRING) => {
+    release(el);
+    if (REDUCED) return Promise.resolve();
+    const animation = Motion.animate(el, keyframes, options);
+    moving.set(el, { animation, keyframes });
+    return new Promise((there) => animation.finished.then(() => {
+      if (moving.get(el)?.animation !== animation) return;
+      release(el);
+      there();
+    }));
+  };
 
   // Theme: explicit choice overrides prefers-color-scheme.
   const currentTheme = () =>
@@ -133,70 +165,23 @@
     else row.remove();
   });
 
-  // Onboarding, tuning the ranking: each dial you turn is saved and the top stories come again. Stories that stay
-  // glide to their new place, new ones fade in. Saves go one at a time, so two quick turns can't undo each other;
-  // only the newest top stories are shown.
-  let saving = Promise.resolve(), tuning = 0;
-  document.addEventListener("dial-set", async (e) => {
-    if (!e.target.closest("[data-tune]")) return;
-    const token = ++tuning;
-    const body = new URLSearchParams({ name: e.target.name, value: e.detail });
-    await (saving = saving.then(() => fetch("/onboarding/weights", { method: "POST", body })));
-    const list = document.querySelector("[data-top]");
-    const res = await fetch(`/onboarding/tune/top?${new URLSearchParams({ field: list?.dataset.field ?? "" })}`);
-    if (!res.ok || !list || token !== tuning) return;
-    const template = document.createElement("template");
-    template.innerHTML = await res.text();
-    const kept = new Map([...list.children].map((row) => [row.dataset.id, row]));
-    const rows = [...template.content.children].map((row) => kept.get(row.dataset.id) || row);
-    reflow(rows, () => list.replaceChildren(...rows));
-  });
-
-  // Onboarding sample step: a rating saves in the background, the tally counts up, and the story makes way
-  // for a new one (none of the stories on screen; from another source if there is one).
-  document.addEventListener("submit", async (e) => {
-    if (!e.target.matches("[data-rate]")) return;
+  // Like: the heart fills at once and the story stays; another click takes it back. Likes teach Recommended, and
+  // are listed in History › Liked.
+  document.addEventListener("submit", (e) => {
+    if (!e.target.matches("[data-like]")) return;
     e.preventDefault();
-    const row = e.target.closest(".rate-row");
-    const rating = e.submitter.value;
-    for (const btn of e.target.querySelectorAll("button")) btn.disabled = true;  // one rating per story
-    if (!REDUCED) row.animate([{}, { opacity: 0.5 }], { duration: 120, fill: "forwards" });  // taken, while the next one comes
-    // Wait for the save: the next story is picked by what this rating just taught.
-    const saved = save(e.target, new URLSearchParams({ rating }), () => location.reload());
-
-    const tally = document.querySelector("[data-tally]");
-    const kind = rating === "up" ? "liked" : "disliked";
-    tally.dataset[kind] = Number(tally.dataset[kind]) + 1;
-    tally.textContent = `${tally.dataset.liked} liked · ${tally.dataset.disliked} not for me`;
-    // And the count of each field it's in.
-    for (const topic of row.dataset.topics.split(" ").filter(Boolean)) {
-      const count = document.querySelector(`[data-field-count="${topic}"]`);
-      if (count) count.textContent = Number(count.textContent) + 1;
-    }
-
-    const rows = [...row.parentElement.children];
-    const query = new URLSearchParams({
-      shown: rows.map((r) => r.dataset.id).join(","),
-      sources: rows.filter((r) => r !== row).map((r) => r.dataset.source).join(","),
-      field: row.parentElement.dataset.field,  // the next story stays in the field you're rating
-    });
-    await saved;
-    const res = await fetch(`/onboarding/sample/next?${query}`).catch(() => null);
-    if (res?.status !== 200) {  // nothing left to show: the ones below move up
-      await fadeOut(row);
-      return reflow([...row.parentElement.children].filter((r) => r !== row), () => row.remove());
-    }
-    const template = document.createElement("template");
-    template.innerHTML = (await res.text()).trim();
-    const next = template.content.firstElementChild;
-    if (!REDUCED) next.classList.add("entering");
-    await fadeOut(row);
-    row.replaceWith(next);
+    const btn = e.target.querySelector("button");
+    save(e.target, new URLSearchParams({ rating: btn.value }), () => location.reload());
+    const liked = btn.value === "up";
+    btn.value = liked ? "none" : "up";
+    btn.setAttribute("aria-pressed", liked);
+    if (liked) move(btn, { scale: [0.7, 1] }, POP);
   });
 
   // Feed paging: split rows into pages that fit the viewport, so the page never
   // scrolls. Arrow buttons (and ←/→ keys) cycle through them, wrapping around.
   let paging = null;
+  let shownFeed = "";  // the stories last loaded in, so the same ones don't load in again
   const LEAVE_MS = 120;
 
   function initPaging() {
@@ -280,7 +265,11 @@
     };
 
     paging = { pager, paginate, move, remove, leave };
-    paginate(true);
+    // Rows load in when the feed is another one (a tab, a view, new stories); not when the page is merely drawn
+    // again around the same stories: Settings opening or closing, the popup, a save.
+    const stories = rows.map((row) => row.querySelector("a")?.href).join(" ");
+    paginate(stories !== shownFeed);
+    shownFeed = stories;
   }
 
   // A story's preview card (style.css) opens to its right when it fits there (32px gap, 320px card, a margin),
@@ -385,14 +374,17 @@
   const slide = (el, open) => {
     const done = () => { el.hidden = !open; };
     if (REDUCED) return Promise.resolve(done());
-    for (const running of el.getAnimations()) running.cancel();
+    // From where it is now: its full size, or partway if it was still sliding.
+    const was = el.hidden ? null : { height: `${el.getBoundingClientRect().height}px`, opacity: getComputedStyle(el).opacity };
+    release(el);
     el.hidden = false;
     const { paddingTop, paddingBottom } = getComputedStyle(el);
     const shut = { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 };
     const full = { height: `${el.offsetHeight}px`, paddingTop, paddingBottom, opacity: 1 };
+    const from = { ...(open ? shut : full), ...was }, to = open ? full : shut;
     el.style.overflow = "hidden";
-    const animation = el.animate(open ? [shut, full] : [full, shut], { duration: 220, easing: EASE });
-    return animation.finished.then(() => { el.style.overflow = ""; done(); }, () => {});
+    return move(el, Object.fromEntries(Object.keys(to).map((key) => [key, [from[key], to[key]]])))
+      .then(() => { el.style.overflow = ""; done(); });
   };
 
   // Folds (<details>) open and close by height too, like slide(). Closing keeps it open until it's shut, marked
@@ -400,24 +392,52 @@
   const isOpen = (fold) => fold.open && !("closing" in fold.dataset);
   const toggleFold = (fold, open) => {
     if (REDUCED) return void (fold.open = open);
-    const from = fold.offsetHeight;
-    for (const running of fold.getAnimations()) running.cancel();
+    const from = fold.getBoundingClientRect().height;
+    release(fold);
     fold.toggleAttribute("data-closing", !open);
     fold.open = true;
     const shut = fold.querySelector("summary").offsetHeight + fold.offsetHeight - fold.clientHeight;  // and its border
     const to = open ? fold.offsetHeight : shut;
     fold.style.overflow = "hidden";
-    fold.animate({ height: [`${from}px`, `${to}px`] }, { duration: 220, easing: EASE }).finished.then(() => {
+    move(fold, { height: [`${from}px`, `${to}px`] }).then(() => {
       fold.style.overflow = "";
       fold.open = open;
       delete fold.dataset.closing;
-    }, () => {});
+    });
   };
   document.addEventListener("click", (e) => {
-    const summary = e.target.closest(".fold > summary, .tab-sources > summary");
+    const summary = e.target.closest(".fold > summary");
     if (!summary) return;
     e.preventDefault();
     toggleFold(summary.parentElement, !isOpen(summary.parentElement));
+  });
+
+  // The guide's pill grows into its checklist and back, like a fold but in width too: measure where it is and where
+  // it's going, and animate between them. A click halfway turns it round from where it got to.
+  document.addEventListener("click", (e) => {
+    const summary = e.target.closest(".guide > summary");
+    if (!summary) return;
+    e.preventDefault();
+    const guide = summary.parentElement, open = !isOpen(guide);
+    if (REDUCED) return void (guide.open = open);
+    // To the fraction of a pixel (offsetWidth rounds): a pill a hair too narrow squeezes its text until the end.
+    const size = () => {
+      const { width, height } = guide.getBoundingClientRect();
+      return { width: `${width}px`, height: `${height}px` };
+    };
+    const from = size();
+    release(guide);
+    delete guide.dataset.closing;
+    guide.open = open;
+    const to = size();
+    guide.open = true;  // shown all the way, also while it shrinks
+    guide.toggleAttribute("data-closing", !open);
+    guide.style.overflow = "hidden";
+    move(guide, { width: [from.width, to.width], height: [from.height, to.height] }).then(() => {
+      guide.style.overflow = "";
+      guide.open = open;
+      delete guide.dataset.closing;
+    });
   });
 
   // Makes a change to a list (change()), then glides each item that moved from where it was, and fades in the ones
@@ -429,54 +449,40 @@
     if (REDUCED) return;
     items.forEach((el, i) => {
       if (!shown(el)) return;
-      if (!before[i]) return el.animate([{ opacity: 0, transform: "scale(0.96)" }, {}], { duration: 180, easing: "ease-out" });
+      if (!before[i]) return move(el, { opacity: [0, 1], scale: [0.96, 1] });
       const now = el.getBoundingClientRect();
       const dx = before[i].left - now.left, dy = before[i].top - now.top;
-      if (dx || dy) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, {}], { duration: 220, easing: EASE });
+      if (dx || dy) move(el, { x: [dx, 0], y: [dy, 0] });
     });
   };
 
-  // Tabs (Settings and the onboarding tabs step). All and History can only be hidden; custom tabs can also be edited.
-  // On save the rows become the "tabs" JSON in settings.json.
+  // Topics in Settings: a row per tab. All and History can only be hidden and sorted; your topics can also be
+  // renamed, given other sources, moved up and deleted. Each save, the rows become the "tabs" JSON for settings.json.
   function initTabsEditor() {
     const tabsEditor = document.querySelector("[data-tabs]");
     if (!tabsEditor) return;
     const list = tabsEditor.querySelector("[data-tab-list]");
-    const addBtn = tabsEditor.querySelector("[data-add-tab]");
+    const form = tabsEditor.closest("form");
+    // A button here changes a setting like a field does: say so, and the form saves (initAutosave).
+    const changed = () => form.dispatchEvent(new Event("change"));
     const rows = () => [...list.querySelectorAll("[data-tab-row]")];
-    // A source the media and topics no longer offer is hidden; it doesn't count (the editor itself may be closed).
-    const picked = (row, kind) => [...row.querySelectorAll(`[data-pick="${kind}"]:checked`)].filter((c) => !c.closest("label").hidden);
-
-    // Each row narrows the one above: only sources in the picked media and topics are offered.
-    const narrow = (row) => {
-      const media = picked(row, "medium").map((c) => c.value);
-      const topics = picked(row, "topic").map((c) => c.value);
-      const boxes = [...row.querySelectorAll('[data-pick="source"]')];
-      const chips = boxes.map((box) => box.closest("label"));
-      const fits = boxes.map((box) => (!media.length || media.includes(box.dataset.medium)) &&
-        (!topics.length || box.dataset.topics.split(" ").some((t) => topics.includes(t))));
-      const apply = () => chips.forEach((chip, i) => { chip.hidden = !fits[i]; });
-      // Only worth animating where you can see it, and when something changes (this also runs as you type a name).
-      const changes = chips.some((chip, i) => chip.hidden === fits[i]);
-      if (changes && row.querySelector(".tab-sources").open) reflow(chips, apply);
-      else apply();
-      const left = fits.filter(Boolean).length;
-      const chosen = picked(row, "source").length;
-      row.querySelector("[data-source-count]").textContent = !left ? "none" : chosen ? `${chosen} of ${left}` : `all ${left}`;
-    };
+    // The sources ticked in a tab's editor (which may be closed). One you no longer follow is hidden and doesn't count.
+    const picked = (row) => [...row.querySelectorAll('[data-pick="source"]:checked')].filter((c) => !c.closest("label").hidden);
     const update = () => {
-      const custom = rows().filter((row) => !row.dataset.builtin);
-      addBtn.hidden = custom.length >= Number(tabsEditor.dataset.max);
-      const shown = rows().filter((row) => !row.classList.contains("is-hidden")).length;
-      tabsEditor.querySelector("[data-tabs-count]").textContent = `${shown} shown`;
-      for (const row of custom) {
-        narrow(row);
-        row.querySelector("[data-tab-title]").textContent = row.querySelector("[data-tab-name]").value.trim() || "New tab";
-        const parts = [...picked(row, "medium"), ...picked(row, "topic")].map((c) => c.value)
-          .concat(picked(row, "source").map((c) => c.closest("label").textContent.trim()));
-        row.querySelector("[data-tab-summary]").textContent = parts.join(" · ") || "Everything";
+      for (const row of rows().filter((row) => !row.dataset.builtin)) {
+        row.querySelector("[data-tab-title]").textContent = row.querySelector("[data-tab-name]").value.trim() || "Topic";
+        row.querySelector("[data-tab-summary]").textContent =
+          picked(row).map((c) => c.closest("label").textContent.trim()).join(" · ") || "No sources yet";
       }
     };
+    // Follow a source (Sources) and every topic offers it; stop, and it goes from them.
+    form.addEventListener("change", (e) => {
+      if (!e.target.matches?.('[name="sources"]')) return;
+      for (const box of list.querySelectorAll(`[data-pick="source"][value="${CSS.escape(e.target.value)}"]`)) {
+        box.closest("label").hidden = !e.target.checked;
+      }
+      update();
+    });
     const toggleEditor = (row, animate = true) => {
       const open = row.toggleAttribute("data-editing");
       const editor = row.querySelector("[data-tab-editor]");
@@ -491,46 +497,43 @@
       const sortBtn = e.target.closest("[data-sort-tab]");
       if (sortBtn) {
         sortBtn.dataset.sort = sortBtn.dataset.sort === "recommended" ? "latest" : "recommended";
-        return;
+        return changed();
       }
       if (e.target.closest("[data-hide-tab]")) {
         const hidden = row.classList.toggle("is-hidden");
         e.target.textContent = hidden ? "Show" : "Hide";
       } else if (e.target.closest("[data-edit-tab]")) {
-        toggleEditor(row);
+        return toggleEditor(row);
+      } else if (e.target.closest("[data-move-tab]")) {
+        // Up one, but not past All, which stays first.
+        const above = row.previousElementSibling;
+        if (!above || above.dataset.builtin) return;
+        reflow([row, above], () => above.before(row));
       } else if (e.target.closest("[data-remove-tab]")) {
-        slide(row, false).then(() => { row.remove(); update(); });
+        slide(row, false).then(() => { row.remove(); update(); changed(); });
         return;
       } else {
         return;
       }
       update();
+      changed();
     });
     list.addEventListener("input", update);
-    addBtn.addEventListener("click", () => {
-      // New custom tabs go before History, which stays last.
-      const row = tabsEditor.querySelector("[data-tab-template]").content.firstElementChild.cloneNode(true);
-      list.insertBefore(row, list.querySelector('[data-builtin="history"]'));
-      toggleEditor(row, false);  // it comes in open, all at once
-      update();
-      slide(row, true);
-    });
     update();
 
-    tabsEditor.closest("form").addEventListener("submit", () => {
+    // "collect": asked by initAutosave just before it reads the form.
+    form.addEventListener("collect", () => {
       tabsEditor.querySelector("[name=tabs]").value = JSON.stringify(rows().map((row) => ({
         builtin: row.dataset.builtin,
         name: row.querySelector("[data-tab-name]")?.value.trim(),
-        media: picked(row, "medium").map((c) => c.value),
-        topics: picked(row, "topic").map((c) => c.value),
-        sources: picked(row, "source").map((c) => c.value),  // only those still offered
+        sources: picked(row).map((c) => c.value),
         hidden: row.classList.contains("is-hidden"),
         sort: row.querySelector("[data-sort-tab]")?.dataset.sort,
       })));
     });
   }
 
-  // Onboarding step 3: your interests as points on a map. The server places each one (/onboarding/about/place:
+  // The welcome popup: your interests as points on a map. The server places each one (/welcome/place:
   // towards the fields it's nearest to, which aren't drawn) and names the sources about it; those come out of it one
   // by one and gather around it, the better ones closer and bigger. A source two interests share sits between them.
   // After each change, points spring towards their places, nudge each
@@ -604,9 +607,9 @@
       const note = map.querySelector("[data-about-wait]");
       if (note.hidden && !REDUCED) note.animate([{ opacity: 0 }, {}], { duration: 300, easing: "ease-out" });
       note.hidden = false;  // the first time it can take a while: the model downloads
-      const res = await fetch("/onboarding/about/map");
+      const res = await fetch("/welcome/map").catch(() => null);  // null: okaeri is restarting, or gone
       if (!map.isConnected) return;
-      if (!res.ok) return setTimeout(loadMap, res.status === 503 ? 3000 : 10000);
+      if (!res?.ok) return setTimeout(loadMap, res?.status === 503 ? 3000 : 10000);
       await fadeOut(note, { opacity: 0 }, 200);
       note.hidden = true;
       const { sources: list } = await res.json();
@@ -617,9 +620,9 @@
 
     async function place(item) {
       if (!catalog) return;  // loadMap places it once the map is in
-      const res = await fetch("/onboarding/about/place", { method: "POST", body: new URLSearchParams({ text: item.text }) });
+      const res = await fetch("/welcome/place", { method: "POST", body: new URLSearchParams({ text: item.text }) }).catch(() => null);
       if (!map.isConnected || !interests.includes(item)) return;  // removed meanwhile
-      if (!res.ok) return setTimeout(() => place(item), 3000);
+      if (!res?.ok) return setTimeout(() => place(item), 3000);
       const { x, y, sources: matches } = await res.json();
       Object.assign(item, {
         at: { x, y }, found: matches.length, best: matches[0]?.closeness,
@@ -643,9 +646,22 @@
       stir();
     }
 
+    // The sources on the map are the ones Start follows, except the ones you left out.
+    // Nothing to say before the first one is found.
     const counted = () => {
-      count.textContent = `${sources.size} ${sources.size === 1 ? "source" : "sources"} found`;
+      const n = [...sources.values()].filter((s) => !s.left).length;
+      count.textContent = sources.size ? `${n} ${n === 1 ? "source" : "sources"} to follow` : "";
     };
+    // Click a source to leave it out (a hidden "drop" field says so), and again to take it back.
+    map.addEventListener("click", (e) => {
+      const source = nodeAt(e.target);
+      if (!source?.from) return;
+      if (source.left) source.left.remove();
+      source.left = source.left ? null : form.appendChild(Object.assign(document.createElement("input"), { type: "hidden", name: "drop", value: source.id }));
+      source.el.classList.toggle("off", !!source.left);
+      counted();
+      describe(source);
+    });
 
     function add(text) {
       text = text.trim().slice(0, 100);
@@ -665,7 +681,7 @@
       remove.addEventListener("pointerleave", () => focus(null));
       chip.append(remove);
       chips.append(chip);
-      if (!REDUCED) chip.animate([{ opacity: 0, transform: "scale(0.9)" }, {}], { duration: 200, easing: EASE });
+      move(chip, { opacity: [0, 1], scale: [0.9, 1] });
       interests.push(item);
       full();
       stir();
@@ -689,6 +705,7 @@
           continue;
         }
         sources.delete(id);  // no interest of yours left near it: it fades out
+        source.left?.remove();
         source.el.classList.add("leaving");
         setTimeout(() => source.el.remove(), 300);
       }
@@ -698,7 +715,9 @@
       input.focus();
     }
 
+    // Also: the map only takes its room once there's a topic on it (style.css: .closed).
     const full = () => {
+      map.classList.toggle("closed", !interests.length);
       input.disabled = interests.length >= max;
       input.placeholder = input.disabled ? "That's plenty to start with" : "Type a topic and press Enter, like: black holes";
     };
@@ -728,6 +747,19 @@
         }
       }
     }
+    // The tooltip's words: what a point is, and for a source what a click does.
+    function describe(n) {
+      const title = document.createElement("strong");
+      const text = document.createElement("span");
+      const hint = document.createElement("span");
+      title.textContent = n.info ? n.info.name : n.text;
+      text.textContent = n.info ? n.info.description
+        : n.el.classList.contains("waiting") ? "Finding its place…"
+        : n.found ? "" : "No source covers it closely. It still gets a tab.";
+      hint.className = "about-hint";
+      hint.textContent = !n.info ? "" : n.left ? "Left out. Click to follow it." : "Click to leave it out.";
+      tip.replaceChildren(title, ...[text, hint].filter((el) => el.textContent));
+    }
     map.addEventListener("pointerover", (e) => {
       const n = nodeAt(e.target);
       const appearing = tip.hidden && n;
@@ -735,13 +767,7 @@
       focus(n ?? null);
       if (!n) return;
       if (appearing && !REDUCED) tip.animate([{ opacity: 0 }, {}], { duration: 140, easing: "ease-out" });
-      const title = document.createElement("strong");
-      const text = document.createElement("span");
-      title.textContent = n.info ? n.info.name : n.text;
-      text.textContent = n.info ? n.info.description
-        : n.el.classList.contains("waiting") ? "Finding its place…"
-        : n.found ? "" : "No source covers it closely";
-      tip.replaceChildren(title, ...(text.textContent ? [text] : []));
+      describe(n);
       const left = Math.min(n.x + 14, map.clientWidth - tip.offsetWidth);
       tip.style.transform = `translate(${left}px, ${n.y + 14}px)`;
     });
@@ -825,169 +851,207 @@
     }
 
     counted();
+    full();
     earlier.forEach(add);
     loadMap();
     stir();
   }
 
-  // Onboarding and settings
-  function initOnboardingForm() {
-    const form = document.querySelector("[data-onboarding]");
+  // A new install's welcome popup opens on a hello; Get started swaps in the question. Without JS both show, one
+  // under the other.
+  function initWelcomeIntro() {
+    const intro = document.querySelector("[data-welcome-intro]");
+    if (!intro) return;
+    const ask = intro.parentElement.querySelector("[data-welcome-ask]");
+    ask.hidden = true;
+    intro.querySelector("[data-welcome-next]").hidden = false;
+    // The small card fades out, then the question's wider one fades in: no resizing in view.
+    const card = intro.closest("form");
+    const next = async () => {
+      await move(card, { opacity: [1, 0] }, { duration: 0.375, ease: "easeIn" });
+      intro.hidden = true;
+      ask.hidden = false;
+      move(card, { opacity: [0, 1], y: [8, 0] }, { ...SPRING, visualDuration: 0.75 });  // unhurried, like the popup
+      ask.querySelector("[data-about-input]").focus();
+    };
+    intro.querySelector("[data-welcome-next]").addEventListener("click", next);
+  }
+
+  // Settings saves as you go: any change in the form posts all of it, a moment later (so a dial you're turning or a
+  // run of ticks is one save), and the header says how that went. Saves go one at a time. Buttons with a place of
+  // their own to post to (Add a topic, Clear history, Start over) go there instead, after what's still to save.
+  let saveNow = null;  // the open Settings page's pending save, for when you leave it
+  function initAutosave() {
+    const form = document.querySelector("[data-autosave]");
+    saveNow = null;
     if (!form) return;
-    const count = form.querySelector("[data-selected-count]");
-    const checks = form.querySelectorAll(".check");
-    const selectAll = form.querySelector("[data-select-all]");
-    const allChecked = () => [...checks].every((c) => c.checked);
-    const updateCount = () => {
-      const n = form.querySelectorAll(".check:checked").length;
-      count.textContent = `${n} selected`;
-      if (selectAll) selectAll.textContent = allChecked() ? "Deselect all" : "Select all";
-      for (const group of form.querySelectorAll("[data-group]")) {
-        const label = group.querySelector("[data-group-count]");
-        if (label) label.textContent =
-          `${group.querySelectorAll(".check:checked").length} of ${group.querySelectorAll(".check").length}`;
+    const status = document.querySelector("[data-saved]");
+    let timer = 0, sending = Promise.resolve();
+    const send = (after) => {
+      clearTimeout(timer);
+      timer = 0;
+      form.dispatchEvent(new Event("collect"));
+      const body = new FormData(form);
+      status.textContent = "Saving…";
+      sending = sending
+        .then(() => fetch(form.action, { method: "POST", body, redirect: "manual" }))
+        .then((r) => r.ok || r.type === "opaqueredirect", () => false)
+        .then((ok) => {
+          status.textContent = ok ? "Saved." : "Couldn't save that. Is okaeri still running?";
+          if (ok) after?.();
+        });
+    };
+    const soon = (e) => {
+      clearTimeout(timer);
+      // Dropping a language drops its sources too: the page comes again to show that.
+      const after = e.target.name === "languages" ? () => Turbo.visit(location.href, { action: "replace" }) : null;
+      timer = setTimeout(() => send(after), 400);
+    };
+    form.addEventListener("change", soon);
+    form.addEventListener("dial-set", soon);
+    form.addEventListener("submit", (e) => {
+      if (e.submitter?.hasAttribute("formaction")) return void (timer && send());
+      e.preventDefault();  // Enter in a field
+      send();
+    });
+    saveNow = () => { if (timer) send(); };
+  }
+  document.addEventListener("turbo:before-visit", () => saveNow?.());
+
+  // Settings shows one section at a time, picked in the column beside it (or by the address: /settings#sources).
+  function initSettingsNav() {
+    const nav = document.querySelector("[data-settings-nav]");
+    if (!nav) return;
+    const links = [...nav.querySelectorAll("a")];
+    const show = (hash) => {
+      const current = links.find((a) => a.hash === hash) ?? links[0];
+      for (const a of links) {
+        a.toggleAttribute("aria-current", a === current);
+        document.querySelector(a.hash).hidden = a !== current;
       }
     };
-    form.addEventListener("change", updateCount);
-    // One button: selects everything, or clears everything once all is selected.
-    selectAll?.addEventListener("click", () => {
-      const on = !allChecked();
-      for (const c of checks) c.checked = on;
-      updateCount();
+    nav.addEventListener("click", (e) => {
+      const link = e.target.closest("a");
+      if (!link) return;
+      e.preventDefault();  // no jump down the panel: the section comes to you
+      history.replaceState(history.state, "", link.hash);
+      show(link.hash);
     });
-    if (selectAll) selectAll.hidden = false;
-    updateCount();
+    show(location.hash);
+    // A click beside the panel closes it, as its cross does.
+    const backdrop = nav.closest("[data-settings-close]");
+    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) Turbo.visit(backdrop.dataset.settingsClose); });
+  }
+  // So does Escape, unless it's being used for something in the panel (a "sure?" you're backing out of).
+  document.addEventListener("keydown", (e) => {
+    const backdrop = document.querySelector("[data-settings-close]");
+    if (e.key === "Escape" && backdrop && !e.defaultPrevented && !e.target.closest("[data-sure]")) Turbo.visit(backdrop.dataset.settingsClose);
+  });
 
-    const search = document.querySelector("[data-source-search]");
-    // Enter in the search box filters; it shouldn't submit the settings form around it.
-    search?.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
-    const noResults = form.querySelector("[data-no-results]");
-    search?.addEventListener("input", () => {
+  // Sources in Settings. The list holds every source, but shows the ones you follow; typing in the box searches
+  // them all, "Browse all" shows them all, and a feed's URL in the box offers to add it. One you untick stays in
+  // view, so you can tick it back.
+  function initSources() {
+    const section = document.querySelector("[data-sources]");
+    if (!section) return;
+    const search = section.querySelector("[data-source-search]");
+    const rows = [...section.querySelector("[data-source-list]").children];
+    const browse = section.querySelector("[data-browse]");
+    const addFeed = section.querySelector("[data-add-feed]");
+    const notice = section.querySelector("[data-notice]");
+    const yours = new Set(rows.filter((row) => row.querySelector(".check").checked));
+    const isUrl = (text) => /^https?:\/\/\S+$/.test(text);
+    const filters = [...section.querySelectorAll("[data-source-filter]")];  // by medium, by field
+    let all = false;
+    // The ones you follow, until you look for something: a word, a medium or a field looks through all of them.
+    const show = () => {
       const q = search.value.trim().toLowerCase();
+      const url = isUrl(q);
+      const word = url ? "" : q;
+      const kinds = filters.filter((f) => f.value);
       let any = false;
-      for (const group of form.querySelectorAll("[data-group]")) {
-        let visible = 0;
-        for (const source of group.querySelectorAll(".source")) {
-          const match = source.dataset.name.includes(q);
-          source.parentElement.hidden = !match;
-          if (match) visible++;
-        }
-        group.hidden = visible === 0;
-        // Collapsible sections open while searching, so matches are visible; close again when cleared.
-        const open = q !== "" && visible > 0;
-        if (group.tagName === "DETAILS" && isOpen(group) !== open) toggleFold(group, open);
-        any ||= visible > 0;
+      for (const row of rows) {
+        const fits = row.dataset.name.includes(word) && kinds.every((f) => row.dataset[f.dataset.sourceFilter].split(" ").includes(f.value));
+        row.hidden = word || kinds.length ? !fits : !(all || yours.has(row));
+        any ||= !row.hidden;
       }
-      noResults.hidden = any;
+      addFeed.hidden = !url;
+      section.querySelector("[data-no-results]").hidden = any || url;
+    };
+    search.addEventListener("input", show);
+    for (const filter of filters) {
+      filter.hidden = false;
+      filter.addEventListener("change", (e) => { e.stopPropagation(); show(); });  // a way of looking, not a setting to save
+    }
+    browse.hidden = false;
+    browse.addEventListener("click", () => {
+      all = !all;
+      browse.textContent = all ? "Show only the ones you follow" : `Browse all ${rows.length}`;
+      show();
     });
-  };
+    section.addEventListener("change", () => {
+      const n = rows.filter((row) => row.querySelector(".check").checked).length;
+      section.querySelector("[data-following]").textContent = `${n} followed`;
+    });
+    show();
 
+    // Adding a feed and importing a file change the list of sources itself, so the page comes again after.
+    const post = async (path, body, done) => {
+      const res = await fetch(path, { method: "POST", body }).catch(() => null);
+      const data = await res?.json().catch(() => ({}));  // a server error has no JSON body
+      if (!res?.ok) return void (notice.textContent = data?.error || "That didn't work. Is okaeri still running?");
+      notice.textContent = done(data);
+      setTimeout(() => Turbo.visit(location.href, { action: "replace" }), 1500);
+    };
+    const add = () => {
+      notice.textContent = "Adding the feed…";
+      const body = new FormData();
+      body.append("url", search.value.trim());
+      post("/sources/add-url", body, (data) => data.known
+        ? `${data.source.name} is one of our sources already. You follow it now.`
+        : `Added ${data.source.name}. You follow it now.`);
+    };
+    addFeed.querySelector("button").addEventListener("click", add);
+    // Enter in the box adds a feed's URL; it never sends the settings form around it.
+    search.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      if (isUrl(search.value.trim())) add();
+    });
+    const file = section.querySelector("[data-import-file]");
+    section.addEventListener("click", (e) => {
+      const button = e.target.closest("[data-import]");
+      if (!button) return;
+      file.accept = button.dataset.import;
+      file.click();
+    });
+    file.addEventListener("change", () => {
+      if (!file.files[0]) return;
+      notice.textContent = `Importing ${file.files[0].name}…`;
+      const body = new FormData();
+      body.append("file", file.files[0]);
+      post("/sources/import-file", body, (data) => `Imported ${data.imported_count} sources. You follow them now.`);
+      file.value = "";
+    });
 
-function initCustomSourceImports() {
-    const fileInput = document.getElementById("file-importer");
-    const btnGlance = document.getElementById("btn-import-glance");
-    const btnOpml = document.getElementById("btn-import-opml");
-    const btnAddUrl = document.getElementById("btn-add-url");
-    const notice = document.querySelector("[data-notice]");
-
-    function showNotice(msg) {
-      if (notice) notice.textContent = msg;
-    }
-
-    if (btnGlance && fileInput) {
-      btnGlance.addEventListener("click", () => {
-        fileInput.accept = ".yml,.yaml";
-        fileInput.click();
-      });
-    }
-
-    if (btnOpml && fileInput) {
-      btnOpml.addEventListener("click", () => {
-        fileInput.accept = ".opml,.xml";
-        fileInput.click();
-      });
-    }
-
-    const addRow = document.querySelector("[data-add-url]");
-    if (btnAddUrl && addRow) {
-      const urlInput = addRow.querySelector("[data-add-url-input]");
-      btnAddUrl.addEventListener("click", () => {
-        addRow.hidden = !addRow.hidden;
-        if (!addRow.hidden) urlInput.focus();
-      });
-
-      const addUrl = async () => {
-        const url = urlInput.value.trim();
-        if (!url) return;
-
-        const body = new FormData();
-        body.append("url", url);
-        body.append("tag", addRow.querySelector("[data-add-url-tag]").value);
-
-        try {
-          showNotice("Adding feed URL...");
-          const res = await fetch("/onboarding/sources/add-url", {
-            method: "POST",
-            body,
-          });
-          const data = await res.json().catch(() => ({})); // a server error has no JSON body
-          if (res.ok && data.known) {
-            const fields = data.source.tags.length ? ` (${data.source.tags.join(", ")})` : "";
-            showNotice(`${data.source.name} is already in our sources${fields}, so it keeps those fields. Ticked it for you.`);
-            setTimeout(() => location.reload(), 3000);
-          } else if (res.ok) {
-            showNotice(`Added ${data.source?.name || "source"}! Refreshing...`);
-            setTimeout(() => location.reload(), 900);
-          } else {
-            showNotice(data.error || "Failed to add URL.");
-          }
-        } catch (err) {
-          showNotice("Network error while adding URL.");
-        }
-      };
-      addRow.querySelector("[data-add-url-submit]").addEventListener("click", addUrl);
-      // On Settings, Enter would otherwise submit the settings form around it.
-      urlInput.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter") return;
-        e.preventDefault();
-        addUrl();
-      });
-    }
-
-    if (fileInput) {
-      fileInput.addEventListener("change", async () => {
-        const file = fileInput.files[0];
-        if (!file) return;
-        const body = new FormData();
-        body.append("file", file);
-        try {
-          showNotice(`Importing ${file.name}...`);
-          const res = await fetch("/onboarding/sources/import-file", {
-            method: "POST",
-            body,
-          });
-          const data = await res.json().catch(() => ({})); // a server error has no JSON body
-          if (res.ok) {
-            showNotice(`Imported ${data.imported_count} sources! Refreshing...`);
-            setTimeout(() => location.reload(), 900);
-          } else {
-            showNotice(data.error || "Failed to import file.");
-          }
-        } catch (err) {
-          showNotice("Network error while uploading file.");
-        } finally {
-          fileInput.value = "";
-        }
-      });
-    }
+    // Enter in "Add a topic" presses its Add, not the form.
+    const topic = document.querySelector("[data-add-topic]");
+    topic?.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      if (topic.value.trim()) topic.nextElementSibling.click();
+    });
   }
 
   // Which way the next page moves in (style.css): Back links go back, as does the browser's back button; another
   // page goes forward; the same page again (tabs, views, a save) stays put and only crossfades.
   let shownPath = location.pathname;
   document.addEventListener("click", (e) => { if (e.target.closest("[data-back]")) root.dataset.nav = "back"; });
+  // To Settings and back is a plain, short crossfade (style.css).
   document.addEventListener("turbo:visit", (e) => {
-    if (new URL(e.detail.url).pathname === shownPath) root.dataset.nav = "still";
+    const to = new URL(e.detail.url).pathname;
+    if (to === shownPath) root.dataset.nav = "still";
+    else if (to === "/settings" || shownPath === "/settings") root.dataset.nav = "settings";
     else root.dataset.nav ||= e.detail.action === "restore" ? "back" : "forward";
   });
   document.addEventListener("turbo:load", () => {
@@ -1006,8 +1070,10 @@ function initCustomSourceImports() {
     initRefresh();
     initTabsEditor();
     initAboutMap();
-    initOnboardingForm();
-    initCustomSourceImports();
+    initWelcomeIntro();  // after the map: it hides the pane the map is in
+    initSettingsNav();
+    initAutosave();
+    initSources();
   };
   init();
   document.addEventListener("turbo:render", init);

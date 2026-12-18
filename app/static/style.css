@@ -17,7 +17,9 @@
   --dim: rgb(0 0 0 / 0.06);  /* over the page, around a story's preview card */
   --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", "IBM Plex Sans JP", ui-monospace, "SF Mono", Menlo, monospace;
-  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);  /* things arriving: quick, then settling */
+  /* Things arriving: quick, then settling. The curve of the spring app.js moves things by (its SPRING, as Motion
+     writes it out with String(Motion.spring(0.32, 0))), so what the stylesheet moves settles the same way. */
+  --ease-out: linear(0, 0.0953, 0.2765, 0.4588, 0.6118, 0.7294, 0.8153, 0.876, 0.9177, 0.946, 0.9648, 0.9773, 0.9854, 0.9907, 0.9941, 0.9962, 0.9976, 0.9985, 0.9991, 1);
   color-scheme: light;
 }
 
@@ -58,8 +60,13 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-/* Stable: pages that scroll and pages that don't keep the column in the same place. */
-html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
+html { -webkit-text-size-adjust: 100%; }
+/* No scroll bars, anywhere: what's longer than its box still scrolls (wheel, trackpad, keys), without a bar. */
+* { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
+/* The homepage doesn't scroll at all: its feed is cut into pages that fit the window (app.js marks it data-paged;
+   without JS it's one long list, and scrolls). The same holds while Settings lies over it. */
+html:has(.feed[data-paged]) { overflow: hidden; overscroll-behavior: none; }
 
 body {
   margin: 0;
@@ -339,6 +346,19 @@ h1 {
 .row:hover .hide-btn,
 .row:focus-within .hide-btn { opacity: 1; }
 @media (hover: none) { .row .hide-btn { opacity: 1; } }
+/* Like sits beside hide and shows with it; a story you liked keeps its heart, filled. */
+.row .like-btn {
+  align-self: center;
+  margin: -6px -4px -6px 0;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 140ms ease, color 140ms ease, transform 100ms ease;
+}
+.row:hover .like-btn,
+.row:focus-within .like-btn,
+.row .like-btn[aria-pressed="true"] { opacity: 1; }
+.like-btn[aria-pressed="true"] { color: var(--warm); }
+.like-btn[aria-pressed="true"] svg { fill: currentColor; }
+@media (hover: none) { .row .like-btn { opacity: 1; } }
 
 /* Hovering a story shows the start of it, as the feed gave it, in a card: to its right where there's room, else over
    the rows below (app.js sets data-beside, and data-above for stories low in the window, where the card opens upwards).
@@ -444,6 +464,193 @@ h1 {
 
 .empty { color: var(--muted); padding: 24px 0; }
 
+/* The welcome popup: one question over the dimmed homepage. The card is the page's colour, so it stands out from
+   what's dimmed around it in either theme. */
+.welcome-backdrop {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  /* From a set height down, not centred: the card then grows downwards only when the map opens in it. */
+  place-items: start center;
+  padding: min(16vh, 140px) 16px 16px;
+  background: rgb(0 0 0 / 0.68);
+  animation: fade-in 750ms ease both;
+}
+.welcome {
+  width: min(760px, 100%);
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 24px 64px -16px rgb(0 0 0 / 0.5);
+  animation: welcome-in 1050ms var(--ease-out) both;  /* unhurried: it's the first thing you see */
+}
+/* The hello before the question: a small card, everything centred, one button. Going on, it fades out and the
+   wider question fades in (app.js): the card never changes size while you can see it. */
+.welcome:has([data-welcome-ask][hidden]) { width: min(400px, 100%); padding: 40px 32px 32px; }
+.welcome-intro { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.welcome-intro[hidden] { display: none; }
+.welcome-mark { margin-bottom: 20px; border-radius: 10px; }
+.welcome-intro .welcome-lede { margin: 10px 0 28px; text-wrap: balance; }
+.welcome-intro .primary-btn { align-self: stretch; justify-content: center; }
+.welcome-intro .primary-btn[hidden] { display: none; }
+.welcome h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.welcome-lede { margin: 8px 0 12px; color: var(--muted); }
+/* Without JS the intro and the question show together: some air between them. */
+[data-welcome-intro] + [data-welcome-ask]:not([hidden]) { margin-top: 32px; }
+/* The map has the popup's height to itself: the popup doesn't grow with it. */
+.welcome .about-map {
+  flex: none;
+  height: min(340px, 100dvh - 520px);
+  margin-bottom: 12px;
+  transition: height 1050ms var(--ease-out), margin 1050ms var(--ease-out), opacity 750ms ease;
+}
+/* Until the first topic there's just the field: the map opens when it has something to show. */
+.welcome .about-map.closed { height: 0; min-height: 0; margin-bottom: 0; opacity: 0; overflow: hidden; }
+.welcome .about-field { max-width: none; margin: 0; }
+.welcome-actions { display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; margin-top: 24px; }
+.welcome-count { margin-right: auto; font: 13px var(--mono); color: var(--muted); }
+.welcome-actions .quiet-btn { border: 0; background: none; cursor: pointer; }
+.welcome-actions .quiet-btn:hover { background: var(--chip); }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes welcome-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* The guide: what's left to set up, as a pill in the window's corner that opens into a short checklist. A shade
+   off the page, with a shadow, so it reads as lying on top of it. */
+.guide {
+  position: fixed;
+  z-index: 2;
+  right: 20px;
+  bottom: 20px;
+  padding: 0 16px;
+  border: 1px solid color-mix(in srgb, var(--warm) 22%, var(--line));
+  border-radius: 20px;  /* half the pill's height: round ends */
+  background: var(--chip);
+  /* The second shadow is a faint glow in the highlight colour, so the pill is found without asking for attention. */
+  box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.35), 0 0 22px -6px color-mix(in srgb, var(--warm) 45%, transparent);
+  font-size: 15px;
+  transition: border-radius 380ms var(--ease-out);
+}
+/* Opening, it grows from the pill into the checklist, and back (app.js animates the size; data-closing is set while
+   it shrinks). What's inside keeps the open width, so it doesn't rewrap on the way. */
+.guide[open]:not([data-closing]) { border-radius: 12px; }
+.guide > :not(summary) { width: calc(min(280px, 100vw - 40px) - 34px); }
+.guide summary { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; list-style: none; white-space: nowrap; }
+.guide summary::-webkit-details-marker { display: none; }
+.guide-title { font-weight: 600; }
+.guide-steps { margin: 0; padding: 4px 0 0; list-style: none; border-top: 1px solid var(--line); }
+.guide-steps li { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; }
+.guide-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+  translate: 0 2px;
+}
+.guide-steps .done .guide-mark { border-color: var(--warm); background: var(--warm); }
+.guide-steps .done .guide-text { color: var(--muted); }
+.guide-steps a { text-underline-offset: 3px; }
+.guide-steps a:hover { color: var(--accent); }
+.guide-note { margin-left: 4px; font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; }
+.guide .link-btn { min-height: 40px; padding: 0; font-size: 13px; }
+
+/* Settings: a panel over the dimmed homepage, like the welcome popup. Two columns: on the left, on a shade of its
+   own, the sections' names, the one you're in marked in the highlight colour; on the right that section alone,
+   which scrolls. Narrow, the names go in a row above it. */
+.settings-backdrop {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.6);
+}
+.settings-panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  width: min(880px, 100%);
+  height: min(680px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 24px 64px -16px rgb(0 0 0 / 0.5);
+}
+.settings-close { position: absolute; top: 12px; right: 12px; }
+.settings-nav { display: flex; flex-direction: column; gap: 2px; padding: 28px 12px 16px; background: var(--chip); border-right: 1px solid var(--line); }
+.settings-nav .kicker { margin: 0 0 16px 14px; }
+.settings-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-left: 2px solid transparent;
+  border-radius: 0 8px 8px 0;
+  color: var(--muted);
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.settings-nav a:hover { color: var(--text); }
+.settings-nav a[aria-current] { color: var(--text); font-weight: 500; background: var(--bg); border-left-color: var(--warm); }
+.settings-saved { margin: auto 0 0 14px; font: 12.5px var(--mono); color: var(--muted); }
+.settings-panel > .settings { overflow-y: auto; padding: 32px 40px 40px; }
+@media (max-width: 760px) {
+  .settings-backdrop { padding: 0; }
+  .settings-panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); width: 100%; height: 100%; border: 0; border-radius: 0; }
+  .settings-nav { flex-direction: row; align-items: center; padding: 8px 56px 0 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .settings-nav .kicker, .settings-saved { display: none; }
+  .settings-nav a { border-left: 0; border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0; }
+  .settings-nav a[aria-current] { border-bottom-color: var(--warm); }
+  .settings-panel > .settings { padding: 24px 16px; }
+}
+/* Behind the panel the feed just stands there: its rows don't load in again. */
+body:has(.settings-backdrop) .row.entering { animation: none; }
+.settings { display: flex; flex-direction: column; gap: 56px; }
+.settings-section[hidden] { display: none; }
+/* Sources here are one line each. */
+.settings .source { min-height: 44px; padding-top: 4px; padding-bottom: 4px; }
+.settings-section { scroll-margin-top: 24px; }
+.settings-section h2 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 12px; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+.section-count { font: 400 13px var(--mono); color: var(--muted); letter-spacing: 0; }
+.why-note { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+.add-topic { display: flex; gap: 8px; margin: 16px 0 8px; }
+.add-topic .about-input { flex: 1; min-width: 0; }
+.add-topic .chip-btn { min-height: 48px; }
+.source-tools { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 8px 0 0; }
+.source-tools[hidden] { display: none; }
+.notice:empty { display: none; }
+.setting { margin-top: 28px; }
+.source-find { display: flex; gap: 8px; margin-bottom: 8px; }
+.source-find .search { flex: 1; min-width: 0; }
+.source-find select {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+}
+.source-find select:has(option:checked:not([value=""])) { color: var(--text); border-color: var(--text); }
+.tab-editor .tag[hidden] { display: none; }
+.settings .name-field { max-width: 240px; }
+.settings .name-field input { min-height: 40px; padding: 0 12px; }
+.setting-label { display: block; margin-bottom: 8px; font-weight: 500; }
+.weight-what { display: block; font-weight: 400; font-size: 14px; color: var(--muted); }
+.setting-label .weight-what { display: inline; margin-left: 6px; }
+.weight { padding: 6px 0; }
+.tab-filter.tab-filter-top { align-items: flex-start; }
+.tab-filter-top .tab-filter-label { padding-top: 10px; }
+.tab-tools { display: flex; gap: 20px; margin: 4px 0 0; }
+.tab-tools .link-btn { font-size: 14px; }
+/* What can't be taken back, apart from the rest. */
+.danger { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--line); font: 13px var(--mono); color: var(--muted); }
+.danger p { display: flex; align-items: center; min-height: 36px; margin: 0; }
+
 /* Onboarding */
 
 .imports {
@@ -507,6 +714,7 @@ h1 {
 
 /* Onboarding step 1: one field, like the search box but bigger. */
 .name-field { display: block; max-width: 420px; }
+.fold > .name-field { margin: 4px 0 16px; }
 .name-field input {
   width: 100%;
   min-height: 52px;
@@ -561,7 +769,11 @@ h1 {
   animation: point-in 300ms ease-out backwards;
   transition: opacity 300ms ease, scale 200ms var(--ease-out), background-color 200ms ease;
 }
+.about-source { cursor: pointer; }
 .about-source.leaving { opacity: 0; }
+/* Left out (a click): a ring instead of a dot. */
+.about-source.off, .about-source.off.lit { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--muted); }
+.about-hint { display: block; margin-top: 4px; font: 12.5px var(--mono); color: var(--muted); }
 /* Hovering a point (app.js: focus) lights it, its threads and the points at their other ends; the rest steps back. */
 .about-map.focused :is(.about-point, .about-source):not(.lit) { opacity: 0.35; }
 .about-map.focused .about-links line:not(.lit) { opacity: 0.25; }
@@ -647,7 +859,7 @@ h1 {
 /* data-closing: app.js keeps a fold open while it slides shut; the arrow turns at once. */
 .fold[open]:not([data-closing]) > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
 /* What a fold opens fades in, just under where it ends up. */
-.fold[open] > :not(summary), .tab-sources[open] > :not(summary) { animation: fold-in 200ms var(--ease-out); }
+.fold[open] > :not(summary) { animation: fold-in 200ms var(--ease-out); }
 @keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } }
 .fold summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
@@ -697,12 +909,6 @@ h1 {
 .tab-filter { display: flex; align-items: center; gap: 12px; min-height: 36px; }
 .tab-filter-label { flex-shrink: 0; width: 64px; font: 12px var(--mono); color: var(--muted); }
 .tab-filter-count { font: 12px var(--mono); color: var(--muted); }
-.tab-sources summary { list-style: none; cursor: pointer; }
-.tab-sources summary::-webkit-details-marker { display: none; }
-.tab-sources summary::after { content: "+"; font: 12px var(--mono); color: var(--muted); }
-.tab-sources[open] summary::after { content: "\2212"; }
-.tab-sources summary:hover .tab-filter-count, .tab-sources summary:hover::after { color: var(--text); }
-.tab-sources > .tag-group { padding: 4px 0 4px 76px; }
 .tags { display: flex; flex-wrap: wrap; column-gap: 16px; }
 .tag-group { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag { position: relative; display: inline-flex; align-items: center; min-height: 36px; cursor: pointer; }
@@ -988,8 +1194,25 @@ h1 {
   to   { mask-position: 0 calc(-100vh - var(--blind-edge)); }
 }
 
+/* Text in the panels (Settings, the welcome popup, the guide): one size, a step below the feed's, with one smaller
+   size for the notes in mono and one larger for a panel's heading. Down here so it has the last word over the
+   sizes buttons, chips and fields have elsewhere. */
+:is(.settings-panel, .welcome, .guide) { font-size: 14px; }
+:is(.settings-panel, .welcome) :is(input, select, .chip-btn, .link-btn, .quiet-btn, .primary-btn, .notice, .why-note, .weight-what, .source-desc) { font-size: inherit; }
+:is(.settings-panel, .welcome, .guide) :is(.section-count, .settings-saved, .welcome-count, .guide-note, .danger, .weight output, .fold-count, .form-note, .footer-note) { font-size: 12px; }
+.settings-section h2 { font-size: 16px; }
+.welcome h2 { font-size: 20px; }
+
+/* To Settings and back (app.js sets data-nav="settings"): a short, plain crossfade of the whole page. The feed is
+   the same in both, so what you see is the panel and the dimming come and go. */
+/* The figure too: on a layer of its own it would be drawn over the dimming until the change is done, then drop dark. */
+:root[data-nav="settings"] :is(.masthead, .top-actions, .footer-bar, .lorenz) { view-transition-name: none; }
+:root[data-nav="settings"]::view-transition-old(root),
+:root[data-nav="settings"]::view-transition-new(root) { animation-duration: 240ms; animation-timing-function: ease; }
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
-  :is(.row, .rate-row):is(.entering, .leaving), .fold[open] > :not(summary), .tab-sources[open] > :not(summary), .about-point, .about-source { animation: none; }
+  :is(.row, .rate-row):is(.entering, .leaving), .fold[open] > :not(summary), .about-point, .about-source { animation: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
+  .welcome-backdrop, .welcome { animation: none; }
 }

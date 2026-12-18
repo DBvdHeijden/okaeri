@@ -1,0 +1,84 @@
+# Frontend
+
+Pages are rendered on the server with Jinja. There is no framework and no build step. Everything works without JS,
+with less comfort.
+
+## Templates
+
+| File | Is |
+|---|---|
+| `base.html` | The page shell: head, theme, scripts, blocks |
+| `home.html` | The homepage: tabs, the feed, the guide pill, the welcome popup |
+| `settings.html` | Settings. Extends `home.html` and fills its `overlay` block, so the feed stays behind the panel |
+| `_tabs.html` | The topic rows and their editor |
+| `_dials.html` | The ranking dials |
+| `_stats.html` | Points and comments on a story |
+
+## Static files
+
+| File | Is |
+|---|---|
+| `style.css` | The one stylesheet |
+| `app.js` | The one script |
+| `lorenz.js` | The figure drawn beside the feed |
+| `turbo.js` | Turbo 8, vendored. Swaps pages without a full reload |
+| `motion.js` | Motion 15, vendored. Springs for animation |
+| `fonts/` | IBM Plex Sans and Mono |
+
+## Stylesheet
+
+- Colours are CSS variables on `:root`, with a light and a dark set.
+- Text in panels (Settings, popup, guide) is 14px, notes 12px. The feed is 16px.
+- No scroll bars are drawn. The homepage does not scroll.
+- `--ease-out` is the curve of the script's spring, so CSS and JS motion match.
+- Motion is off under `prefers-reduced-motion`.
+
+## Script
+
+`app.js` is one function. Turbo keeps it loaded between pages. `init()` runs on load and after every page swap
+(`turbo:render`). It calls one `init…` function per feature. Each returns early when its element is not on the
+page.
+
+| Function | Runs |
+|---|---|
+| `initPaging` | Splits the feed into pages that fit the window. Arrow keys and buttons turn them |
+| `initTabsEditor` | The topic rows in Settings |
+| `initSources` | Search, filters, add a feed, import |
+| `initAutosave` | Posts the Settings form 400 ms after a change |
+| `initSettingsNav` | Shows one Settings section at a time. Closes the panel |
+| `initAboutMap` | The welcome popup's map |
+| `initWelcomeIntro` | The popup's hello card |
+| `initDials` | The ranking dials |
+| `initConfirms` | "Sure?" on Clear history and Start over |
+| `initProgress`, `initRefresh` | Poll for background work and new stories |
+
+Handlers that are not tied to one element (like, hide, theme, tabs) listen on `document`.
+
+### Hooks
+
+Templates mark what the script acts on with `data-` attributes: `data-like`, `data-tabs`, `data-autosave`. The
+script finds most elements by these. A few are found by class (`.feed`, `.row`, `.guide`).
+
+### Saving
+
+- A like or hide posts in the background and changes the row at once. On failure the page reloads.
+- Settings has one form. `initAutosave` fires a `collect` event, then posts the whole form.
+
+### Motion
+
+- `move(el, keyframes)` animates size and position with one spring (`SPRING`). `release(el)` stops it.
+- `slide(el, open)` opens or closes by height. `reflow(items, change)` moves items to their new places.
+- Fades are plain and short.
+- Feed rows animate in only when the stories differ from the last ones shown.
+
+### Page changes
+
+Turbo swaps pages with the View Transitions API. The script sets `data-nav` on `<html>` before a visit:
+
+| Value | When | Effect |
+|---|---|---|
+| `forward`, `back` | Another page | The page slides a little |
+| `still` | The same page again | Crossfade |
+| `settings` | To or from Settings | Short crossfade |
+
+The theme switch uses its own transition (`data-theme-transition`).

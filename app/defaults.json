@@ -1,14 +1,11 @@
 {
   "name": "",
+  "links": "new",
   "about": [],
   "languages": [
     "en",
     "nl"
   ],
-  "interests": {
-    "media": [],
-    "topics": []
-  },
   "ranking": {
     "like": 0.5,
     "hidden": 0.5,
@@ -16,9 +13,15 @@
     "popular": 0.5,
     "random": 0.5
   },
-  "weight_nudges": {},
   "sources": {
-    "enabled": []
+    "enabled": [
+      "hn",
+      "lobsters",
+      "quanta",
+      "ars",
+      "bbc-science",
+      "bbc-tech"
+    ]
   },
   "added_sources": [],
   "tabs": [
@@ -30,5 +33,8 @@
       "builtin": "history",
       "hidden": false
     }
-  ]
+  ],
+  "guide": "done",
+  "guide_seen": [],
+  "about_dropped": []
 }

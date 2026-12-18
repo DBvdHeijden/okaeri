@@ -48,9 +48,25 @@ def seed(store):
     store.save_fetch("arxiv-cs.lg", [item("https://arxiv.org/abs/2610.00001v2", "A paper", hours_ago=5)], None, None)
 
 
-def test_no_selection_redirects_to_onboarding(store):
-    r = client.get("/", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/onboarding"
+def test_a_new_install_opens_on_the_feed_with_the_welcome_popup(store):
+    html = client.get("/").text
+    assert 'class="welcome"' in html and settings.enabled_sources()  # the starter sources
+    client.post("/welcome", data={"skip": "1"})
+    html = client.get("/").text
+    assert 'class="welcome"' not in html and 'class="guide"' in html
+    client.get("/settings")
+    assert settings.guide_seen()
+    client.post("/guide/done")
+    assert 'class="guide"' not in client.get("/").text
+
+
+def test_interests_wait_for_their_vectors(store, monkeypatch):
+    monkeypatch.setattr(server, "model_downloaded", lambda: False)  # as on a new install
+    client.post("/welcome", data={"about": "black holes, chess engines"})
+    assert settings.about() == ["black holes", "chess engines"]
+    starter = settings.enabled_sources()
+    client.get("/")  # nothing embedded here: the starter sources stay until it is
+    assert settings.guide() == "picking" and settings.enabled_sources() == starter
 
 
 def test_home_merges_and_orders(store):
@@ -126,24 +142,6 @@ def test_show_more(store):
     assert more in html
     html = client.get(f"/?n={2 * server.PAGE_SIZE}").text
     assert len(titles(html)) == server.PAGE_SIZE + 5 and "Show more" not in html
-
-
-def test_onboarding_lists_sources_and_checks_selected(store):
-    settings.set_interests(["forum"], ["ai"])
-    settings.set_enabled_sources(["hn"])
-    html = client.get("/onboarding/sources").text
-    assert all(s.name in html for s in SOURCES if s.medium == "forum" and "ai" in s.tags)
-    assert "Hacker News" in html  # no field at all: offered with any
-    assert "eLife" not in html  # biology only: left for Settings
-    assert "arXiv cs.LG" not in html  # AI, but a paper: left for Settings
-    assert re.search(r'value="hn" checked', html)
-    assert not re.search(r'value="lobsters" checked', html)
-
-
-def test_onboarding_submit_persists(store):
-    r = client.post("/onboarding/sources", data={"sources": ["hn", "arxiv-cs.lg", "bogus"]}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/onboarding/sample"
-    assert settings.enabled_sources() == ["hn", "arxiv-cs.lg"]
 
 
 def test_favicons():
@@ -231,26 +229,19 @@ def custom_sources(tmp_path, monkeypatch):
     BY_ID.update(before[1])
 
 
-def fold_of(source_id: str, html: str) -> str | None:
-    folds = re.split(r'class="fold-label">', html)[1:]
-    return next((f.split("<")[0] for f in folds if f'value="{source_id}"' in f), None)
-
-
-def test_added_url_shows_under_its_field_and_survives_a_restart(store, custom_sources):
-    settings.set_interests(["forum"], ["ai"])
-    r = client.post("/onboarding/sources/add-url", data={"url": "https://example.org/feed.xml", "tag": "ai"}).json()
-    assert not r["known"]
+def test_added_url_is_followed_in_its_field_and_survives_a_restart(store, custom_sources):
+    r = client.post("/sources/add-url", data={"url": "https://example.org/feed.xml", "tag": "ai"}).json()
+    assert not r["known"] and r["source"]["tags"] == ["ai"]
     added = r["source"]["id"]
-    assert fold_of(added, client.get("/onboarding/sources").text) == "ai"
+    assert added in settings.enabled_sources()
+    assert re.search(f'value="{added}" checked', client.get("/settings").text)
     assert added in [s.id for s in sources._custom_sources()]  # what a restart loads
 
 
 def test_a_feed_we_have_keeps_its_own_fields(store, custom_sources):
-    settings.set_interests(["forum"], ["ai"])
-    r = client.post("/onboarding/sources/add-url", data={"url": "https://danluu.com/atom.xml", "tag": "ai"}).json()
+    r = client.post("/sources/add-url", data={"url": "https://danluu.com/atom.xml", "tag": "ai"}).json()
     assert r["known"] and r["source"]["id"] == "danluu"
     assert r["source"]["tags"] == ["software", "tech"]
-    assert fold_of("danluu", client.get("/onboarding/sources").text) == "custom"
     assert not sources.CUSTOM_SOURCES_PATH.exists()
 
 
@@ -264,10 +255,10 @@ pages:
               - url: https://example.org/a.xml
               - url: https://example.org/b.xml
 """
-    r = client.post("/onboarding/sources/import-file", files={"file": ("glance.yml", glance)}).json()
+    r = client.post("/sources/import-file", files={"file": ("glance.yml", glance)}).json()
     assert r["imported_count"] == 2 and len(set(r["source_ids"])) == 2
 
 
 def test_a_broken_import_says_what_failed(store, custom_sources):
-    r = client.post("/onboarding/sources/import-file", files={"file": ("feeds.opml", b"<opml><body>")})
+    r = client.post("/sources/import-file", files={"file": ("feeds.opml", b"<opml><body>")})
     assert r.status_code == 400 and r.json()["error"].startswith("Failed to parse feeds.opml:")

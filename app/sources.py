@@ -128,13 +128,6 @@ def speaks(source: Source, languages: Iterable[str]) -> bool:
     return source.language in languages
 
 
-def source_matches(source: Source, media: Iterable[str], topics: Iterable[str]) -> bool:
-    """For onboarding. General sources (no topic) fit any topic."""
-    if source.medium not in media:
-        return False
-    return not source.tags or bool(set(source.tags) & set(topics))
-
-
 def tab_covers(source: Source, tab: dict) -> bool:
     """Each part of a tab narrows the one before: its media, then its topics within those, then just its picked
     sources. A part with nothing picked doesn't narrow."""

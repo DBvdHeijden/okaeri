@@ -52,10 +52,12 @@ def rank(
     vectors: dict[str, np.ndarray] | None = None,
     sort: str = "latest",
     rated: dict[str, Article] | None = None,
+    topic: np.ndarray | None = None,
 ) -> list[Article]:
-    """`rated`: the stories you opened, liked or hid, which may have left `articles` (store.stories() has them)."""
+    """`rated`: the stories you opened, liked or hid, which may have left `articles` (store.stories() has them).
+    `topic`: the vector of what a tab is about, which Recommended goes by until you've rated stories in it."""
     if sort == "recommended":
-        return [b.article for b in explain(articles, events, settings, vectors or {}, rated or {})]
+        return [b.article for b in explain(articles, events, settings, vectors or {}, rated or {}, topic)]
     hidden = switched_on(events, "hide", "unhide")
     return sorted((a for a in articles if a.key not in hidden), key=lambda a: a.published_at, reverse=True)
 
@@ -66,6 +68,7 @@ def explain(
     settings: dict,
     vectors: dict[str, np.ndarray],
     rated: dict[str, Article],
+    topic: np.ndarray | None = None,
 ) -> list[Breakdown]:
     """Recommended, best first, with every score taken apart."""
     newest = rank(articles, events, settings)
@@ -73,6 +76,10 @@ def explain(
     hidden = switched_on(events, "hide", "unhide").keys()
     w = settings["ranking"]
     sig, nearest = signals(newest, list(liked), list(hidden), vectors, rated | {a.key: a for a in articles}, w)
+    if topic is not None:
+        # A tab starts from what it's about; each story you rate hands some of that over to the vote.
+        trust = (n := len(liked | hidden)) / (n + HALF_TRUST_AT)
+        sig["like"] = (1 - trust) * about(newest, vectors, topic) + trust * sig["like"]
     like = (1 - SOURCE) * sig["like"] + SOURCE * sig["source"]
     wanted = w["like"] * like + w["popular"] * sig["popular"] + CHANCE * w["random"] * sig["random"]
     # Fresh 0.5 fades a story by half every half-life of its medium; 1 twice as fast, 0 not at all.
@@ -114,7 +121,8 @@ SOURCE = 0.25
 # The rated stories that vote on each story. Few enough that they're about the same thing.
 NEIGHBOURS = 5
 
-# Ratings before the learned weights count for half of what the ratings say: a few clicks steer, not swing.
+# Ratings before they count for half: of what onboarding's ratings say about the weights (learn()), and of a
+# tab's Like against what the tab is about (explain()). A few clicks steer, not swing.
 HALF_TRUST_AT = 5
 
 
@@ -189,6 +197,16 @@ def vote(
         for row, j in enumerate(np.where(is_liked, sims, -np.inf).argmax(axis=1)):
             nearest[embedded[row]] = keys[j] if sims[row, j] > -np.inf else None
     return out, nearest
+
+
+def about(articles: list[Article], vectors: dict[str, np.ndarray], topic: np.ndarray) -> np.ndarray:
+    """How close each story is to what its tab is about, as its place among the tab's stories: 0 the furthest, 1
+    the closest. A story with no vector yet is a neutral 0.5."""
+    out = np.full(len(articles), 0.5)
+    embedded = [i for i, a in enumerate(articles) if a.key in vectors]
+    if embedded:
+        out[embedded] = percentile(np.array([vectors[articles[i].key] for i in embedded]) @ topic)
+    return out
 
 
 def affinity(articles: list[Article], liked: list[Article], hidden: list[Article]) -> np.ndarray:
