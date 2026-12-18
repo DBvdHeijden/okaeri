@@ -620,6 +620,7 @@ h1 {
   pointer-events: none;
 }
 .about-tip strong { display: block; color: var(--text); font-weight: 500; }
+.about-media { justify-content: center; margin-bottom: 12px; }
 .about-entry { width: 100%; max-width: 560px; margin: 0 auto; }
 .about-input {
   width: 100%;
@@ -781,6 +782,7 @@ body:has(.settings-backdrop) .row.entering { animation: none; }
 .tab-filter-label { flex-shrink: 0; width: 64px; font: 12px var(--mono); color: var(--muted); }
 .tab-editor .tag[hidden] { display: none; }
 .tab-filter.tab-filter-top { align-items: flex-start; }
+.tab-filter:not(:has(.tag:not([hidden]))) { display: none; }  /* a kind you follow no source of */
 .tab-filter-top .tab-filter-label { padding-top: 10px; }
 .tab-tools { display: flex; gap: 20px; margin: 4px 0 0; }
 .tab-tools .link-btn { font-size: 14px; }

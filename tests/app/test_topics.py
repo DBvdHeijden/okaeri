@@ -147,3 +147,21 @@ def test_the_map_is_ready_once_the_whole_catalog_has_vectors(store, monkeypatch)
     assert made["topics"] == sorted(TOPICS) and made["ring"].shape == (len(TOPICS), 2)
     assert made["source_vectors"].shape == (len(SOURCES), 4) and made["sources"][0]["id"] == SOURCES[0].id
     assert asyncio.run(topics.make_about_map()) is made  # made once
+
+
+def test_a_topic_can_look_among_some_kinds_of_source_only(catalog):
+    space = np.array(SPACE, np.float32)
+    assert topics.sources_about(space, ["paper"]) == ["arxiv-astro-ph"]  # the closest paper, not the closest source
+    assert topics.sources_about(space, ["blog"]) == []  # no blog is about space
+    assert {s.medium for s in topics.spoken_sources(["news", "forum"])} == {"news", "forum"}
+    assert {SOURCES[i].medium for i in topics.readable(["paper"])} == {"paper"}
+    assert topics.related(np.array([]), []) == []
+
+
+def test_follow_interests_keeps_to_the_kinds_you_left_ticked(catalog):
+    settings.set_about(["black holes", "compilers"], [], ["paper", "blog", "zine"])
+    assert settings.about_media() == ["paper", "blog"]
+    assert topics.follow_interests()
+    _, space, code, _ = settings.all_tabs()
+    assert space["sources"] == ("arxiv-astro-ph",) and code["sources"] == ("jvns", "rust-blog")
+    assert "hn" not in settings.enabled_sources()  # a forum

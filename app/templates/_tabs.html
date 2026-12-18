@@ -19,17 +19,19 @@
   <div class="tab-editor" data-tab-editor hidden>
     <input class="tab-name" type="text" value="{{ t.name }}" placeholder="Topic name" maxlength="100"
            aria-label="Topic name" data-tab-name>
-    {#- Every source, so one you start following is offered at once; app.js shows the followed ones. An older
-        tab made by medium or field has the sources it came to ticked. #}
+    {#- Every source, by kind, so one you start following is offered at once; app.js shows the followed ones
+        (a kind with none doesn't show). An older tab made by medium or field has the sources it came to ticked. #}
+    {% for id, medium in media.items() %}
     <div class="tab-filter tab-filter-top">
-      <span class="tab-filter-label">Sources</span>
+      <span class="tab-filter-label">{{ medium.label }}</span>
       <span class="tag-group">
-        {% for s in sources -%}
+        {% for s in sources if s.medium == id -%}
         {% set on = s.id in t.sources or (not t.sources and (t.media or t.topics) and s.id in selected and tab_covers(s, t)) %}
         <label class="tag"{% if s.id not in selected and not on %} hidden{% endif %}><input type="checkbox" class="tag-check" data-pick="source" value="{{ s.id }}" {% if on %}checked{% endif %}><span>{{ s.name }}</span></label>
         {%- endfor %}
       </span>
     </div>
+    {% endfor %}
     <p class="tab-tools">
       {{ row_tools(t) }}
       <button type="button" class="link-btn" data-move-tab>Move up</button>

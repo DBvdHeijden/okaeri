@@ -12,6 +12,7 @@ function initAboutMap({ REDUCED, move, fadeOut, reflow }) {
   const threads = map.querySelector(".about-links");
   const tip = map.querySelector("[data-about-tip]");
   const fallback = form.querySelector("[data-about-fallback]");
+  const media = [...form.querySelectorAll("[data-about-media] input")];  // the kinds of source to look among
   const max = Number(map.dataset.max);
   const earlier = [...fallback.querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean);
   fallback.remove();
@@ -82,8 +83,10 @@ function initAboutMap({ REDUCED, move, fadeOut, reflow }) {
 
   async function place(item) {
     if (!catalog) return;  // loadMap places it once the map is in
-    const res = await fetch("/welcome/place", { method: "POST", body: new URLSearchParams({ text: item.text }) }).catch(() => null);
-    if (!map.isConnected || !interests.includes(item)) return;  // removed meanwhile
+    const asked = item.asked = {};  // a kind unticked meanwhile asks again: only the last answer counts
+    const body = new URLSearchParams([["text", item.text], ...media.filter((m) => m.checked).map((m) => ["media", m.value])]);
+    const res = await fetch("/welcome/place", { method: "POST", body }).catch(() => null);
+    if (!map.isConnected || !interests.includes(item) || item.asked !== asked) return;  // removed meanwhile
     if (!res?.ok) return setTimeout(() => place(item), 3000);
     const { x, y, sources: matches } = await res.json();
     Object.assign(item, {
@@ -92,7 +95,7 @@ function initAboutMap({ REDUCED, move, fadeOut, reflow }) {
     });
     item.el.classList.remove("waiting");
     stir();
-    matches.forEach((m, n) => setTimeout(() => sprout(item, m.id), 500 + n * 120));  // once it has nearly arrived
+    matches.forEach((m, n) => setTimeout(() => item.asked === asked && sprout(item, m.id), 500 + n * 120));  // once it has nearly arrived
   }
 
   function sprout(item, id) {
@@ -158,6 +161,14 @@ function initAboutMap({ REDUCED, move, fadeOut, reflow }) {
     const others = [...chips.children].filter((c) => c !== chip);
     fadeOut(chip, { opacity: 0, transform: "scale(0.9)" }).then(() => reflow(others, () => chip.remove()));
     value.remove();
+    forget(item);
+    full();
+    stir();
+    input.focus();
+  }
+
+  // Takes a topic's sources off the map; one that no other topic of yours is near fades out.
+  function forget(item) {
     for (const [id, line] of item.lines) {
       fadeOut(line, { opacity: 0 }, 200).then(() => line.remove());
       const source = sources.get(id);
@@ -166,15 +177,24 @@ function initAboutMap({ REDUCED, move, fadeOut, reflow }) {
         resize(source);
         continue;
       }
-      sources.delete(id);  // no interest of yours left near it: it fades out
+      sources.delete(id);
       source.left?.remove();
       source.el.classList.add("leaving");
       setTimeout(() => source.el.remove(), 300);
     }
+    item.lines.clear();
     counted();
-    full();
-    stir();
-    input.focus();
+  }
+  // Another kind of source ticked or unticked: every topic looks for its sources again.
+  for (const m of media) {
+    m.addEventListener("change", () => {
+      if (!media.some((other) => other.checked)) return void (m.checked = true);  // none would be all: keep one
+      for (const item of interests) {
+        forget(item);
+        place(item);
+      }
+      stir();
+    });
   }
 
   // Also: the map only takes its room once there's a topic on it (style.css: .closed).

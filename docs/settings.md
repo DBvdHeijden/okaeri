@@ -19,6 +19,7 @@ Your settings live in `settings.json` in the repo root. It is not in git. `app/s
 | `tabs` | list | Your tabs, in order. See below |
 | `about` | list | The words you gave as topics |
 | `about_dropped` | list | Sources you clicked away on the welcome map |
+| `about_media` | list | The kinds of source left ticked in the welcome popup. Empty means all |
 | `guide` | string | State of the setup guide. See [topics.md](topics.md) |
 | `guide_seen` | list | Guide steps done by visiting a page |
 
