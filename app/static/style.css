@@ -537,7 +537,8 @@ h1 {
 .welcome-intro { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .welcome-intro[hidden] { display: none; }
 .welcome-mark { margin-bottom: 20px; border-radius: 10px; }
-.welcome-intro .welcome-lede { margin: 10px 0 28px; text-wrap: balance; }
+.welcome-intro .welcome-lede { margin: 10px 0 0; text-wrap: balance; }
+.welcome-intro .welcome-lede:last-of-type { margin-bottom: 28px; }
 .welcome-intro .primary-btn { align-self: stretch; justify-content: center; }
 .welcome-intro .primary-btn[hidden] { display: none; }
 .welcome h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
