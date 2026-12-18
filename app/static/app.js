@@ -677,8 +677,9 @@
   // To Settings and back is a plain, short crossfade (style.css).
   document.addEventListener("turbo:visit", (e) => {
     const to = new URL(e.detail.url).pathname;
-    if (to === shownPath) root.dataset.nav = "still";
-    else if (to === "/settings" || shownPath === "/settings") root.dataset.nav = "settings";
+    // Settings first: within it too (Add a topic), or the figure would be drawn above the dimming for a moment.
+    if (to === "/settings" || shownPath === "/settings") root.dataset.nav = "settings";
+    else if (to === shownPath) root.dataset.nav = "still";
     else root.dataset.nav ||= e.detail.action === "restore" ? "back" : "forward";
   });
   document.addEventListener("turbo:load", () => {
