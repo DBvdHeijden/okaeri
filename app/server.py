@@ -114,8 +114,6 @@ async def refuse_cross_site_posts(request: Request, call_next):
 
 def ago(dt: datetime) -> str:
     seconds = (datetime.now(UTC) - dt).total_seconds()
-    if seconds < 60:
-        return "now"
     for unit, size in (("w", 604800), ("d", 86400), ("h", 3600), ("m", 60)):
         if seconds >= size:
             return f"{int(seconds // size)}{unit}"

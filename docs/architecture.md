@@ -30,7 +30,7 @@ feeds ──fetch.py──▶ SQLite ◀──embed.py (child process)
 | `app/static/` | One stylesheet, one script, two vendored libraries, fonts |
 | `catalog/` | The built-in sources and their vectors |
 | `scripts/` | Tools for maintainers: sample the catalog, search the embeddings, draw the favicon |
-| `tests/` | pytest. Run with `uv run pytest` |
+| `tests/` | pytest. `tests/app/test_x.py` tests `app/x.py`. Run with `uv run pytest` |
 
 ## Data
 

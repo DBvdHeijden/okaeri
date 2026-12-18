@@ -1,7 +1,7 @@
 # okaeri
 
-おかえり ("welcome back"): a calm homepage on your own computer with the latest papers, blogs, forums and news in
-science and tech.
+おかえり ("welcome back"): okaeri is a calm homepage on your own computer with the latest papers, blogs, forums and news in
+science and tech. It learns what you like, and ranks your feed accordingly. You stay in control of your own data and algorithm.
 
 ![The okaeri homepage: a list of today's stories, with a slowly turning Lorenz figure beside it](.github/main_page.png)
 
@@ -10,7 +10,7 @@ science and tech.
 - You say what you like to read about. Each topic becomes a tab with its own sources.
 - okaeri fetches those sources in the background.
 - A tab shows stories newest first, or recommended. Recommended learns from what you open, like and hide.
-- A small embedding model ranks the stories on your machine. Your reading history never leaves it.
+- A small embedding model embeds all feeds and a ranker sorts the stories on your machine
 
 More in [docs/](docs/README.md).
 
@@ -41,7 +41,7 @@ The installer:
 1. Installs [uv](https://docs.astral.sh/uv/) if you don't have it.
 2. Puts okaeri in `~/okaeri` (`%USERPROFILE%\okaeri` on Windows).
 3. Starts it as a background service that runs whenever you log in.
-4. Opens http://okaeri.localhost:12362 in your browser.
+4. Opens http://okaeri.localhost:12362 in your browser and set it to your homepage
 
 Then:
 
@@ -54,8 +54,7 @@ The first run downloads the embedding model (~330 MB) and indexes your stories. 
 
 - okaeri keeps running in the background. When new stories come in, a separate process ranks them. It uses up to
   two CPU cores and about 1.3 GB of memory for a short while, then exits.
-- It only goes online to fetch your feeds, download the model once, and update itself when you ask. No telemetry,
-  no accounts.
+- It only goes online to fetch your feeds, download the model once, and update itself when you ask
 - It listens on `127.0.0.1` only: you open it on the computer it runs on.
 - Windows support is new. Please [report problems](https://github.com/DBvdHeijden/okaeri/issues).
 - okaeri comes as is. You run it at your own risk.
@@ -66,9 +65,9 @@ Run these from the okaeri folder (`cd ~/okaeri`).
 
 ```sh
 uv run main.py update     # get the latest version and restart
-uv run main.py status     # what's going on; share this when asking for help
+uv run main.py status     # share this when asking for help
 uv run main.py logs       # the last 50 lines of the log
-uv run main.py restart
+uv run main.py restart    # restart the services
 uv run main.py uninstall  # removes the background service, keeps your data
 ```
 
