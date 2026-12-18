@@ -776,7 +776,6 @@ body:has(.settings-backdrop) .row.entering { animation: none; }
 }
 .tab-name::placeholder { color: var(--muted); }
 .tab-name:focus-visible { border-color: var(--accent); outline: none; }
-/* Tab filters: Media, then Topics, then Sources; each row narrows the one above. */
 .tab-editor .tag[hidden] { display: none; }
 /* A topic's sources: each one a click away from leaving it, then Add and its search. */
 .tab-sources { margin: 4px 0; }
