@@ -2,14 +2,15 @@ name: Release
 
 # Started by hand: Actions > Release > Run workflow. It tags main with the next version and publishes a
 # release with generated notes. Installs update to the latest release (uv run main.py update, or Settings).
+# The next version comes from the commits since the last release (commitizen): a fix is a patch, a feat a minor.
 on:
   workflow_dispatch:
     inputs:
       bump:
-        description: "What kind of release: patch (fixes), minor (features) or major"
+        description: "The next version: auto goes by the commits since the last release"
         type: choice
-        options: [patch, minor, major]
-        default: patch
+        options: [auto, patch, minor, major]
+        default: auto
 
 permissions:
   contents: write
@@ -32,11 +33,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUMP: ${{ inputs.bump }}
         run: |
-          last=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
-          IFS=. read -r major minor patch <<< "${last#v}"
-          case "$BUMP" in
-            major) major=$((major + 1)); minor=0; patch=0 ;;
-            minor) minor=$((minor + 1)); patch=0 ;;
-            *) patch=$((patch + 1)) ;;
-          esac
-          gh release create "v$major.$minor.$patch" --target "$GITHUB_SHA" --generate-notes
+          # auto stops here when no commit since the last release is a fix or a feat.
+          if [ "$BUMP" = auto ]; then next=$(uv run cz bump --get-next); else next=$(uv run cz bump --get-next --increment "$BUMP"); fi
+          gh release create "v$next" --target "$GITHUB_SHA" --generate-notes

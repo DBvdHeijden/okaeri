@@ -1,4 +1,5 @@
 # Install once: uv run pre-commit install. Run on everything: uv run pre-commit run --all-files
+default_install_hook_types: [pre-commit, commit-msg]
 exclude: ^app/static/(turbo|motion)\.js$  # vendored, minified
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -26,6 +27,11 @@ repos:
         entry: uv run --frozen ruff format
         language: system
         types: [python]
+      - id: commit-message
+        name: "commit message is <type>: <summary>"
+        entry: uv run --frozen cz check --allow-abort --commit-msg-file
+        language: system
+        stages: [commit-msg]
       - id: uv-lock
         name: uv.lock is up to date
         entry: uv lock --check

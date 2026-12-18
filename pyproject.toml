@@ -21,6 +21,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "commitizen>=4.20.1",
     "pre-commit>=4.7.0",
     "pytest>=8",
     "pytest-cov>=7.1.0",
@@ -45,3 +46,11 @@ ignore = ["E501", "B905"]
 
 [tool.coverage.report]
 fail_under = 95  # the rest is loading the real model (app/embed.py), which tests never do
+
+# Commit messages and PR titles are `<type>: <summary>` (feat, fix, docs, refactor, test, ci, chore, perf).
+# The Release workflow picks the next version from them: a fix is a patch, a feat a minor.
+[tool.commitizen]
+name = "cz_conventional_commits"
+version_provider = "scm"  # the version is the latest git tag, not a number in this file
+tag_format = "v$version"
+major_version_zero = true  # while 0.x, a breaking change is a minor

@@ -62,6 +62,10 @@ Using an AI agent or vibe coding is fine. A lot of okaeri was built that way. Bu
 ## Pull requests
 
 - Branch from `main`, and keep to one change per PR.
+- Commit messages and PR titles are `<type>: <summary>`, like `fix: keep a tab's sort after renaming it`.
+  Types: `feat`, `fix`, `docs`, `refactor`, `test`, `ci`, `chore`, `perf`. A hook checks commits
+  ([commitizen](https://commitizen-tools.github.io/commitizen/)); CI checks the PR title, which becomes the
+  commit on `main`.
 - Say what changed and why. Add a screenshot if it's visible on the page.
 - Run `uv run pytest` before you push. CI runs it and the pre-commit hooks on every PR.
 
@@ -69,9 +73,9 @@ Using an AI agent or vibe coding is fine. A lot of okaeri was built that way. Bu
 
 Installs follow releases, not `main`: a merge reaches users when a release is cut.
 
-1. On GitHub: Actions › Release › Run workflow, on `main`.
-2. Pick the kind: `patch` (fixes), `minor` (features) or `major`.
+On GitHub: Actions › Release › Run workflow, on `main`.
 
-The workflow runs the tests, tags `main` with the next version (`v0.2.0` → `v0.2.1`) and publishes a release
-with notes generated from the merged pull requests. Users get it with `uv run main.py update` or from
+The workflow runs the tests, tags `main` with the next version and publishes a release with notes generated
+from the merged pull requests. The version follows from the commits since the last release: a `fix` makes a
+patch (`v0.2.0` → `v0.2.1`), a `feat` a minor (`v0.3.0`). You can also pick patch, minor or major yourself. Users get it with `uv run main.py update` or from
 Settings › General.
