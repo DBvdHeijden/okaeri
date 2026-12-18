@@ -4,7 +4,7 @@ How to work on okaeri, for AI coding agents and the people steering them.
 
 Okaeri: a minimal localhost homepage for science & tech feeds.
 Python + FastAPI + Jinja2, SQLite, vanilla JS. One repo, one process, `uv run main.py`.
-How it fits together: `docs/architecture.md`. How ranking works: `docs/ranking.md`.
+How it works: `docs/README.md` lists the pages. Start with `docs/architecture.md`.
 Run `uv run pytest` before you call a change done.
 
 ## How to write code here
@@ -31,13 +31,24 @@ Run `uv run pytest` before you call a change done.
 ## Frontend
 
 - Server-rendered templates. No framework, no build step.
-- JS only for small interactions (hide, theme toggle). Keep it tiny and inline-readable.
+- One script (`app/static/app.js`), one `init…` function per feature. Pages must work without it.
+- Animate size and position with `move()` (one spring); fades stay plain CSS. No other animation code.
 - CSS variables for colors; one stylesheet.
+- No new vendored library without asking. Turbo and Motion are the two we have.
+- How it's organised: `docs/frontend.md`.
 
 ## Structure
 
 - Ranking always goes through `rank()` in `app/rank.py`; never rank in routes or templates. Keep `docs/ranking.md` in step.
 - SQL lives in plain strings near where it's used. No ORM.
+
+## Docs
+
+- `docs/` describes how okaeri works now. When a change makes a page wrong, fix the page in the same change:
+  a route (`routes.md`), a settings key (`settings.md`), the catalog or fetching (`sources.md`), the popup, topics
+  or guide (`topics.md`), templates, script or styles (`frontend.md`).
+- Write them plainly: short sentences, tables and lists, for a developer who hasn't seen the code.
+- Don't add a new page unless asked.
 
 ## When in doubt
 
