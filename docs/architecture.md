@@ -17,6 +17,8 @@ feeds ──fetch.py──▶ SQLite ◀──embed.py (child process)
 |---|---|
 | `main.py` | Starts the server. Also installs it as a background service (launchd, systemd or Task Scheduler) |
 | `app/server.py` | FastAPI routes. Renders the Jinja templates. See [routes.md](routes.md) |
+| `app/topics.py` | Finds the sources a topic is about, builds tabs from topics, places points on the welcome map. See [topics.md](topics.md) |
+| `app/imports.py` | Reads feeds from a URL, an OPML file or a glance.yml file |
 | `app/fetch.py` | Background loop. Every minute it fetches the sources that are due, then embeds new stories |
 | `app/embed.py` | Turns text into vectors with EmbeddingGemma |
 | `app/rank.py` | Orders every list of stories. See [ranking.md](ranking.md) |

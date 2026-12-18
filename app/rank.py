@@ -1,12 +1,4 @@
-"""Ranking seam. Every article list shown to the user goes through rank().
-
-Latest is plain recency. Recommended scores a story from five signals, each scaled 0..1, with weights in Settings:
-what you'd like (how the stories most like it went: opened or liked, or hidden; and how stories from its source
-went), plus its points and comments, plus a little chance, times how fresh it is. Multiplying keeps time in play
-for every story: an old one has to be more relevant than a new one to beat it. Onboarding learns the like,
-hidden, fresh and popular weights from your ratings (learn()); after that the weights are yours to tune.
-Chance is never learned. docs/ranking.md walks through it, and how we measured it.
-"""
+"""Ranking seam. Every list of stories shown goes through rank(). docs/ranking.md explains the score."""
 
 import hashlib
 from collections import Counter
@@ -22,7 +14,7 @@ from app.sources import MEDIA, medium_of
 
 @dataclass(frozen=True)
 class Breakdown:
-    """One story's Recommended score, taken apart so Settings can show it."""
+    """One story's Recommended score, taken apart."""
 
     article: Article
     like: float
@@ -121,47 +113,8 @@ SOURCE = 0.25
 # The rated stories that vote on each story. Few enough that they're about the same thing.
 NEIGHBOURS = 5
 
-# Ratings before they count for half: of what onboarding's ratings say about the weights (learn()), and of a
-# tab's Like against what the tab is about (explain()). A few clicks steer, not swing.
+# Ratings in a topic before they count as much as what the topic is about.
 HALF_TRUST_AT = 5
-
-
-def learn(
-    liked: list[Article], disliked: list[Article], vectors: dict[str, np.ndarray], pool: Sequence[Article]
-) -> dict[str, float]:
-    """Weights from onboarding ratings. Each starts at 0.5 and moves by how much more of its signal the stories
-    you liked had than the ones you didn't (less of it, for hidden, which counts against).
-    Liking only fresh stories, say, turns Fresh up. Chance is left out: clicks would always turn it down.
-    Popularity is placed among all of `pool`: onboarding shows one story per source, alone in its source."""
-    if not liked or not disliked:
-        return {name: 0.5 for name in ("like", "hidden", "fresh", "popular")}
-    rated = liked + disliked
-    others = [a for a in pool if a.key not in {r.key for r in rated}]
-    # A story isn't its own match, so a lone like (or dislike) has nothing to be like: wait for a second one.
-    sig = {
-        "like": typical_closeness(rated, [a.key for a in liked if a.key in vectors], vectors),
-        "hidden": typical_closeness(rated, [a.key for a in disliked if a.key in vectors], vectors),
-        "fresh": freshness(rated),
-        "popular": popularity(rated + others)[: len(rated)],
-    }
-    trust = len(rated) / (len(rated) + HALF_TRUST_AT)
-    gap = {name: s[: len(liked)].mean() - s[len(liked) :].mean() for name, s in sig.items()}
-    gap["hidden"] = -gap["hidden"]
-    return {name: float(np.clip(0.5 + g * trust, 0, 1)) for name, g in gap.items()}
-
-
-def typical_closeness(articles: list[Article], keys: list[str], vectors: dict[str, np.ndarray]) -> np.ndarray:
-    """How close each story is to `keys` on average, as a percentile. For learning: a story you rated down has one
-    more liked story to be near than one you rated up, and the nearest of more stories is closer by chance; an
-    average isn't."""
-    out = np.zeros(len(articles))
-    embedded = [i for i, a in enumerate(articles) if a.key in vectors]
-    if len(keys) < 2 or not embedded:
-        return out
-    sims = np.array([vectors[articles[i].key] for i in embedded]) @ np.array([vectors[k] for k in keys]).T
-    sims[np.array([[articles[i].key == k for k in keys] for i in embedded])] = np.nan  # not itself
-    out[embedded] = percentile(np.nanmean(sims, axis=1))
-    return out
 
 
 def percentile(values: np.ndarray) -> np.ndarray:
@@ -254,14 +207,3 @@ def popularity(articles: list[Article]) -> np.ndarray:
             np.array([np.log1p(articles[i].score or 0) + np.log1p(articles[i].comments or 0) for i in idx])
         )
     return out
-
-
-def sample(articles: Sequence[Article], size: int) -> list[Article]:
-    """A spread for onboarding: the first story from each source in turn, so no one source fills it."""
-    by_source: dict[str, list[Article]] = {}
-    for a in articles:
-        by_source.setdefault(a.source_id, []).append(a)
-    picked = []
-    while len(picked) < size and any(by_source.values()):
-        picked += [queue.pop(0) for queue in by_source.values() if queue]
-    return picked[:size]

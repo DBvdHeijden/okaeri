@@ -96,9 +96,6 @@ change only when you move them.
 | Popular | `popular` | Points and comments do not count |
 | Surprise | `random` | No chance |
 
-`learn()` and `sample()` in `rank.py` are from an earlier onboarding that set the dials from ratings. Nothing
-calls them now.
-
 ## Design choices
 
 - **Time multiplies the score.** Added as one more signal, freshness let a barely relevant story reach the top

@@ -19,8 +19,9 @@ with less comfort.
 | File | Is |
 |---|---|
 | `style.css` | The one stylesheet |
-| `app.js` | The one script |
-| `lorenz.js` | The figure drawn beside the feed |
+| `app.js` | The main script |
+| `map.js` | The welcome popup's map. Loaded before `app.js`, which calls it with the shared helpers |
+| `lorenz.js` | The Lorenz figure drawn beside the feed |
 | `turbo.js` | Turbo 8, vendored. Swaps pages without a full reload |
 | `motion.js` | Motion 15, vendored. Springs for animation |
 | `fonts/` | IBM Plex Sans and Mono |
@@ -46,7 +47,7 @@ page.
 | `initSources` | Search, filters, add a feed, import |
 | `initAutosave` | Posts the Settings form 400 ms after a change |
 | `initSettingsNav` | Shows one Settings section at a time. Closes the panel |
-| `initAboutMap` | The welcome popup's map |
+| `initAboutMap` | The welcome popup's map (in `map.js`) |
 | `initWelcomeIntro` | The popup's hello card |
 | `initDials` | The ranking dials |
 | `initConfirms` | "Sure?" on Clear history and Start over |

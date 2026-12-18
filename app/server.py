@@ -1,36 +1,29 @@
 import asyncio
-import hashlib
 import json
 import logging
 import os
-import xml.etree.ElementTree as ET
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-import numpy as np
-import yaml
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import settings
+from app import settings, topics
 from app.embed import (
-    MODEL,
-    LiveEmbedder,
     about_document,
     load_catalog_vectors,
     model_downloaded,
     pending,
-    source_document,
     stored_vectors,
     text_key,
-    topic_document,
 )
 from app.fetch import Refresher
+from app.imports import feeds_in, source_from_url
 from app.models import Article, Event, Source
 from app.rank import rank, switched_on
 from app.sources import (
@@ -39,34 +32,31 @@ from app.sources import (
     LANGUAGES,
     MEDIA,
     SOURCES,
-    TAG_DESCRIPTIONS,
     TOPICS,
     add_custom_source,
     in_tab,
     medium_of,
     speaks,
     tab_covers,
-    tags_for,
 )
-from app.store import Store, default_path, open_store
+from app.store import store
+from app.topics import (
+    follow_interests,
+    make_about_map,
+    place,
+    readable,
+    related,
+    sources_about,
+    spoken_sources,
+    vector_for,
+)
 
 log = logging.getLogger("okaeri")
 
 HERE = Path(__file__).parent
 PAGE_SIZE = 100  # app.js splits these into viewport-sized pages
-# A source is about an interest you wrote (the welcome popup then follows it) if it's at least this close: below
-# it, it isn't (unrelated interests score up to ~0.66)...
-MIN_MATCH = 0.67
-NEAR_BEST = 0.07  # ...at most this much less close than the closest source: a broad one shouldn't bring its neighbours
-RING_PULL = 0.78  # the popup's map: how far toward its fields a point goes, the fields being on a ring of 1
-TEMPERATURE = 0.015  # how sharply a point goes to its nearest field rather than between several
-FIELDS_FROM = 2  # ...and in a field of the 2 closest, or in none (Hacker News): Dutch politics, not Dutch sports
 HISTORY_SIZE = 100
 HISTORY_VIEWS = {"opened": "Opened", "liked": "Liked", "hidden": "Hidden"}
-
-
-def store() -> Store:
-    return open_store(default_path())
 
 
 @asynccontextmanager
@@ -78,12 +68,11 @@ async def lifespan(app: FastAPI):
         app.state.refresher = Refresher(store(), BY_ID)
         task = asyncio.create_task(app.state.refresher.run())
     yield
-    live.stop()
+    topics.live.stop()
     if task:
         task.cancel()
 
 
-live = LiveEmbedder()  # the interests you write in the welcome popup, so its answer doesn't wait for the refresh
 app = FastAPI(title="okaeri", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
@@ -140,10 +129,7 @@ def count(n: int, word: str) -> str:
 templates.env.filters["ago"] = ago
 templates.env.filters["count"] = count
 templates.env.globals["medium_of"] = medium_of
-templates.env.globals["tags_for"] = tags_for
 templates.env.globals["media"] = MEDIA
-templates.env.globals["tag_descriptions"] = TAG_DESCRIPTIONS
-templates.env.filters["language_name"] = LANGUAGES.get
 
 
 def history(view: str) -> list[Article]:
@@ -307,7 +293,7 @@ def wake_refresher(request: Request) -> None:
 
 def tab_editor_context() -> dict:
     """What the topics editor (_tabs.html) needs."""
-    return {"tabs": settings.all_tabs(), "max_tabs": settings.MAX_TABS}
+    return {"tabs": settings.all_tabs()}
 
 
 templates.env.filters["source_name"] = lambda id: BY_ID[id].name
@@ -378,18 +364,6 @@ def settings_submit(
     return RedirectResponse("/", status_code=303)
 
 
-def sources_about(vector: np.ndarray) -> list[str]:
-    """The sources in your languages that are about an interest, closest first."""
-    vectors = stored_vectors(store())
-    scored = [s for s in spoken_sources() if text_key(source_document(s)) in vectors]
-    if not scored:
-        return []
-    return [
-        scored[i].id
-        for i in related(np.array([vectors[text_key(source_document(s))] @ vector for s in scored]), scored)
-    ]
-
-
 @app.post("/topics")
 async def add_topic(request: Request, text: Annotated[str, Form()] = ""):
     """A topic added in Settings, in your own words: a tab of the sources about it, which you then follow. Without
@@ -402,15 +376,6 @@ async def add_topic(request: Request, text: Annotated[str, Form()] = ""):
         settings.add_topic(text, found)
         wake_refresher(request)
     return RedirectResponse("/settings#topics", status_code=303)
-
-
-# Setting up. A new install starts on the homepage, with a few broad sources already followed (defaults.json).
-# A popup there asks what you like to read about, and what you write picks your fields, tabs and sources. After
-# that a checklist in the corner (the guide) points to the rest, each in its own place: Settings.
-
-
-def spoken_sources() -> list[Source]:
-    return [s for s in SOURCES if speaks(s, settings.languages())]
 
 
 @app.post("/history/clear")
@@ -432,67 +397,6 @@ def start_over():
     for key in switched_on(events, "hide", "unhide"):
         store().add_event("unhide", key)
     return RedirectResponse("/", status_code=303)
-
-
-async def vector_for(text: str) -> np.ndarray:
-    """Its vector, embedding (and saving) it if it's not stored yet."""
-    if (vector := (await asyncio.to_thread(stored_vectors, store())).get(text_key(text))) is not None:
-        return vector
-    vector = (await live.embed([text]))[0]
-    await asyncio.to_thread(store().save_embeddings, MODEL, [(text_key(text), vector.tobytes())])
-    return vector
-
-
-# The welcome popup's map: each interest you write becomes a point, near the fields it's about (they aren't drawn: a
-# ring of names was a lot to take in), and the sources nearest to it come out of it and gather around it.
-
-
-def field_ring(topic_vectors: np.ndarray) -> np.ndarray:
-    """The fields evenly around a circle, in the order a flat projection of them (PCA) has them, so related fields sit
-    side by side. The projection itself bunches most of them in the middle."""
-    centered = topic_vectors - topic_vectors.mean(axis=0)
-    xy = centered @ np.linalg.svd(centered, full_matrices=False)[2][:2].T
-    angles = np.empty(len(xy))
-    angles[np.argsort(np.arctan2(xy[:, 1], xy[:, 0]))] = np.linspace(0, 2 * np.pi, len(xy), endpoint=False)
-    return np.column_stack([np.cos(angles), np.sin(angles)])
-
-
-def place(vectors: np.ndarray, topic_vectors: np.ndarray, ring: np.ndarray) -> np.ndarray:
-    """Inside the ring, toward the fields each is nearest to: close to one if it's clearly about it, between several
-    if it's about all of them."""
-    scores = vectors @ topic_vectors.T
-    weights = np.exp((scores - scores.max(axis=1, keepdims=True)) / TEMPERATURE)
-    return RING_PULL * (weights / weights.sum(axis=1, keepdims=True)) @ ring
-
-
-about_map: dict = {}  # made once: the catalog doesn't change while the server runs
-
-
-async def make_about_map() -> dict | None:
-    """None until every topic and source has a stored vector: they ship with the repo, and the refresh loop embeds
-    any changed since. Never embedded here, so reloading the page doesn't queue them up again."""
-    if about_map:
-        return about_map
-    topics = sorted(TOPICS)
-    texts = [topic_document(t) for t in topics] + [source_document(s) for s in SOURCES]
-    stored = await asyncio.to_thread(stored_vectors, store())
-    if any(text_key(t) not in stored for t in texts):
-        return None
-    vectors = np.vstack([stored[text_key(t)] for t in texts])
-    topic_vectors, source_vectors = vectors[: len(topics)], vectors[len(topics) :]
-    about_map.update(
-        topics=topics,
-        topic_vectors=topic_vectors,
-        ring=field_ring(topic_vectors),
-        source_vectors=source_vectors,
-        sources=[{"id": s.id, "name": s.name, "description": s.description} for s in SOURCES],
-    )
-    return about_map
-
-
-def readable() -> list[int]:
-    """The sources (as indexes into SOURCES) in the languages you read: the only ones the map brings up."""
-    return [i for i, s in enumerate(SOURCES) if speaks(s, settings.languages())]
 
 
 def waiting() -> JSONResponse:
@@ -522,68 +426,6 @@ async def welcome_place(text: Annotated[str, Form()]):
         "y": y,
         "sources": [{"id": candidates[i].id, "closeness": float(closeness[i])} for i in related(closeness, candidates)],
     }
-
-
-def related(closeness: np.ndarray, sources: list[Source]) -> list[int]:
-    """Indexes into `sources` (closeness has a score for each) of the ones about the interest, closest first."""
-    floor = max(MIN_MATCH, closeness.max() - NEAR_BEST)
-    close = [i for i in np.argsort(-closeness) if closeness[i] >= floor]
-    fields = {t for i in close[:FIELDS_FROM] for t in sources[i].tags}
-    return [i for i in close if not fields or not sources[i].tags or fields & set(sources[i].tags)]
-
-
-def about_scores(documents: dict[str, str]) -> dict[str, np.ndarray]:
-    """For each of `documents` (id -> text): how close it is to each interest you wrote, in order. Empty if you
-    wrote none, or none is embedded yet."""
-    vectors = stored_vectors(store())
-    interests = [vectors[key] for a in settings.about() if (key := text_key(about_document(a))) in vectors]
-    if not interests:
-        return {}
-    return {
-        i: np.array([v @ vectors[text_key(d)] for v in interests])
-        for i, d in documents.items()
-        if text_key(d) in vectors
-    }
-
-
-def nearest_each(scores: dict[str, np.ndarray], k: int) -> list[str]:
-    """The k ids nearest to each interest in turn, without repeats."""
-    interests = len(next(iter(scores.values()), []))
-    by_interest = (sorted(scores, key=lambda i: scores[i][n], reverse=True)[:k] for n in range(interests))
-    return list(dict.fromkeys(i for ids in by_interest for i in ids))
-
-
-def follow_interests() -> bool:
-    """Your tabs and sources, from what you wrote in the welcome popup. Each interest becomes a tab of the sources
-    about it (the ones around it on the map, less any you left out there); one that no source covers closely still
-    gets its tab, which says so. On top of those you follow the best source of each field your interests are
-    in, so All has more than your tabs. They replace the starter sources.
-    False while an interest still waits for its vector: on a new install the model is still downloading."""
-    interests = settings.about()
-    vectors = stored_vectors(store())
-    if any(text_key(about_document(a)) not in vectors for a in interests):
-        return False
-    # Among every source in your languages, as on the map.
-    scores = about_scores({s.id: source_document(s) for s in spoken_sources()})
-    # A source added to the catalog since may have no vector yet: it's left for Settings.
-    scored = sorted((s for s in spoken_sources() if s.id in scores), key=lambda s: scores[s.id].max(), reverse=True)
-    dropped = settings.about_dropped()
-    by_interest = np.array([scores[s.id] for s in scored]).T if scored else [[]] * len(interests)
-    about = [[scored[i].id for i in related(closeness, scored)] if scored else [] for closeness in by_interest]
-    about = [[i for i in ids if i not in dropped] for ids in about]
-    # The field nearest to each interest that found sources: one that found none shouldn't bring its field's.
-    fields = about_scores({t: topic_document(t) for t in TOPICS})
-    topics = {max(fields, key=lambda t: fields[t][n]) for n, ids in enumerate(about) if ids and fields}
-    best_per_field: dict[str, str] = {}  # "" holds the sources without a field, like Hacker News
-    for s in scored:
-        if s.id not in dropped and (not s.tags or topics & set(s.tags)):
-            best_per_field.setdefault(next((t for t in s.tags if t in topics), ""), s.id)
-    picked = [i for ids in about for i in ids] + [*best_per_field.values(), *settings.added_sources()]
-    if picked:
-        settings.set_enabled_sources(list(dict.fromkeys(picked)))
-    tabs = [{"name": a, "sources": ids, "unmatched": not ids} for a, ids in zip(interests, about, strict=True)]
-    settings.set_tabs([{"builtin": "all"}, *tabs, {"builtin": "history"}])
-    return True
 
 
 @app.post("/welcome")
@@ -629,24 +471,6 @@ def guide_done(request: Request):
     return back(request)
 
 
-def _make_source_from_url(url: str, name: str = "", tag: str = "") -> dict:
-    parsed = urlsplit(url)
-    domain = parsed.netloc or parsed.path.split("/")[0]
-    clean_domain = domain.lower().replace("www.", "")
-    # The domain alone collides for two feeds on one site; a hash of the URL keeps ids stable and distinct.
-    source_id = f"{clean_domain.replace('.', '-')}-{hashlib.sha1(url.encode()).hexdigest()[:6]}"
-    return {
-        "id": source_id,
-        "name": name or clean_domain,
-        "medium": "blog",
-        "tags": [tag] if tag else [],
-        "url": url,
-        "site": clean_domain,
-        "language": "en",
-        "description": f"Custom feed from {clean_domain}",
-    }
-
-
 @app.post("/sources/add-url")
 def add_custom_url(url: Annotated[str, Form()], tag: Annotated[str, Form()] = ""):
     url = url.strip()
@@ -654,7 +478,7 @@ def add_custom_url(url: Annotated[str, Form()], tag: Annotated[str, Form()] = ""
         return JSONResponse({"error": "URL cannot be empty"}, status_code=400)
     # A feed we already have keeps its own fields; the page tells you which, since your field won't apply.
     known = any(s.url == url for s in SOURCES)
-    source_dict = _make_source_from_url(url, tag=tag)
+    source_dict = source_from_url(url, tag=tag)
     source_obj = add_custom_source(source_dict)
     settings.add_sources([source_obj.id])
     return JSONResponse(
@@ -674,21 +498,6 @@ def add_custom_url(url: Annotated[str, Form()], tag: Annotated[str, Form()] = ""
     )
 
 
-def _opml_feeds(content: str) -> list[tuple[str, str]]:
-    outlines = ET.fromstring(content).iter("outline")
-    return [(o.get("xmlUrl"), o.get("title") or o.get("text") or "") for o in outlines if o.get("xmlUrl")]
-
-
-def _glance_feeds(node) -> list[tuple[str, str]]:
-    # Glance nests feeds in rss widgets (pages > columns > widgets > feeds), so look for them anywhere.
-    if isinstance(node, list):
-        return [feed for item in node for feed in _glance_feeds(item)]
-    if not isinstance(node, dict):
-        return []
-    own = [(f["url"], f.get("title", "")) for f in node.get("feeds", []) if isinstance(f, dict) and f.get("url")]
-    return own + [feed for value in node.values() for feed in _glance_feeds(value)]
-
-
 @app.post("/sources/import-file")
 async def import_sources_file(file: Annotated[UploadFile, File()]):
     content = (await file.read()).decode("utf-8", errors="ignore")
@@ -697,27 +506,20 @@ async def import_sources_file(file: Annotated[UploadFile, File()]):
         return JSONResponse({"error": "Unsupported file format. Provide OPML or glance.yml"}, status_code=400)
     # Anything could be in an uploaded file; the message is something you can send us.
     try:
-        feeds = _glance_feeds(yaml.safe_load(content)) if filename.endswith((".yml", ".yaml")) else _opml_feeds(content)
+        feeds = feeds_in(filename, content)
     except Exception as e:
         return JSONResponse({"error": f"Failed to parse {file.filename}: {e}"}, status_code=400)
 
-    imported = [add_custom_source(_make_source_from_url(url, name=title)).id for url, title in feeds]
+    imported = [add_custom_source(source_from_url(url, name=title)).id for url, title in feeds]
     settings.add_sources(imported)
     return JSONResponse({"status": "ok", "imported_count": len(imported), "source_ids": imported})
 
 
 @app.post("/rate/{id}")
-def rate(request: Request, id: str, rating: Annotated[Literal["up", "down", "none"], Form()]):
-    """A like is a seed, a dislike a hide (so it also leaves the feed); "none" takes back either."""
+def rate(request: Request, id: str, rating: Annotated[Literal["up", "none"], Form()]):
+    """Like a story ("up"), or take the like back ("none")."""
     key = find_article(id).key
-    events = store().events()
-    liked, hidden = key in switched_on(events, "seed", "unseed"), key in switched_on(events, "hide", "unhide")
-    if liked and rating != "up":
-        store().add_event("unseed", key)
-    if hidden and rating != "down":
-        store().add_event("unhide", key)
-    if rating == "up" and not liked:
-        store().add_event("seed", key)
-    if rating == "down" and not hidden:
-        store().add_event("hide", key)
+    liked = key in switched_on(store().events(), "seed", "unseed")
+    if liked != (rating == "up"):
+        store().add_event("seed" if rating == "up" else "unseed", key)
     return back(request)

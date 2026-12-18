@@ -1,4 +1,4 @@
-{#- Points and comments, on the homepage and the onboarding stories to rate. #}
+{#- Points and comments on a story. #}
 {#- A count as an icon and a number; the words stay for screen readers and as a tooltip. #}
 {% macro stat(n, word, icon) -%}
 <span class="stat" title="{{ n | count(word) }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icon }}</svg><span aria-hidden="true">{{ "{:,}".format(n) }}</span><span class="visually-hidden">{{ n | count(word) }}</span></span>

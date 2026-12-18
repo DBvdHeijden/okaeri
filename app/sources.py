@@ -22,7 +22,7 @@ _VOCAB = json.loads((ROOT / "catalog" / "tags.json").read_text(encoding="utf-8")
 # rarely) and half_life_days (how fast Recommended lets it fade, see rank.freshness). In order: when a story comes
 # from several media, the first is shown and the others are "also on".
 MEDIA: dict[str, dict] = _VOCAB["media"]
-# Grouped by family (Computing, Science, ...) only so onboarding can show them that way.
+# Grouped by family (Computing, Science, ...) in tags.json.
 TOPIC_FAMILIES: dict[str, dict[str, str]] = _VOCAB["topics"]
 TAG_DESCRIPTIONS: dict[str, str] = {t: d for family in TOPIC_FAMILIES.values() for t, d in family.items()}
 TOPICS: frozenset[str] = frozenset(TAG_DESCRIPTIONS)
@@ -113,11 +113,6 @@ def known_sources(ids: Iterable[str], where: str) -> tuple[str, ...]:
         if id not in BY_ID:
             log.warning("%s: ignoring unknown source %r", where, id)
     return tuple(id for id in ids if id in BY_ID)
-
-
-# The seam for item-level tags (from embeddings) later; for now an article has its source's tags.
-def tags_for(article: Article) -> frozenset[str]:
-    return frozenset(BY_ID[article.source_id].tags)
 
 
 def medium_of(article: Article) -> str:

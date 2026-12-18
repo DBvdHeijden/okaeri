@@ -2,9 +2,7 @@
   const root = document.documentElement;
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Whatever changes size or place moves by one spring (Motion, motion.js): every fold, pill, panel and row settles
-  // the same way, and a change of mind halfway carries on from where it was. Fades, which only come and go, stay
-  // short and plain (fadeOut, and the stylesheet's). style.css's --ease-out is this spring's curve.
+  // Size and position move by one spring (Motion); fades stay plain. style.css's --ease-out is this spring's curve.
   const SPRING = { type: "spring", visualDuration: 0.32, bounce: 0 };
   const POP = { type: "spring", visualDuration: 0.3, bounce: 0.5 };  // a small answer to a press
   const moving = new WeakMap();  // element -> what's moving it
@@ -73,9 +71,8 @@
     }
   }
 
-  // Ranking dials: a click glides the needle to the pointer, a drag follows it, and letting go settles
-  // on the nearest 0.1. The browser jumps the value straight to the pointer, so while a glide runs we
-  // put the value back and ease towards where it wanted to go. Setting one yourself sends "dial-set".
+  // Ranking dials: a click glides the needle to the pointer, a drag follows it, letting go snaps to 0.1.
+  // The browser jumps the value to the pointer, so during a glide we put it back and ease towards it.
   const tenth = (v) => Math.min(Math.max(Math.round(v * 10) / 10, 0), 1);
   const easeOut = (t) => 1 - (1 - t) ** 3;
   function initDials() {
@@ -275,7 +272,7 @@
   // A story's preview card (style.css) opens to its right when it fits there (32px gap, 320px card, a margin),
   // otherwise below it. Stories in the lower half of the window open it upwards.
   const placePreview = (e) => {
-    const row = e.target.closest?.(".row, .rate-row");
+    const row = e.target.closest?.(".row");
     if (!row) return;
     const box = row.getBoundingClientRect();
     row.toggleAttribute("data-beside", document.documentElement.clientWidth - box.right >= 32 + 320 + 16);
@@ -289,33 +286,9 @@
     else if (e.target.closest("[data-next]")) paging?.move(1);
   });
 
-  // Onboarding's stories (steps 6 and 7) turn like the feed's pages when you switch fields: they leave quickly, and
-  // the next ones come in top to bottom.
-  const leaveRows = async () => {
-    if (paging) return paging.leave();
-    const rows = document.querySelectorAll(".rate-list > .rate-row");
-    if (REDUCED || !rows.length) return;
-    for (const row of rows) {
-      row.classList.remove("entering");
-      row.classList.add("leaving");
-    }
-    await new Promise((r) => setTimeout(r, LEAVE_MS));
-  };
-  function initRows() {
-    if (REDUCED) return;
-    document.querySelectorAll(".rate-list > .rate-row").forEach((row, n) => {
-      row.style.setProperty("--i", n);
-      row.classList.add("entering");
-      // Off again once it's in: step 7's dials put these rows back in a new order, which would replay it.
-      row.addEventListener("animationend", () => row.classList.remove("entering"), { once: true });
-    });
-  }
-
-  // Switching tabs or views (Latest / Recommended, Opened / Liked / Hidden), or onboarding's fields and "Show others"
-  // (data-turn), goes like turning a page: the rows leave first, and the new page's rows load in as usual.
-  // Ctrl/Cmd-click etc. still open a new tab.
+  // Switching tabs or views: the rows leave first, then the new page loads. Ctrl/Cmd-click still opens a new tab.
   document.addEventListener("click", async (e) => {
-    const link = e.target.closest(".tabs a, .view-switch a, a[data-turn]");
+    const link = e.target.closest(".tabs a, .view-switch a");
     if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     // The one you clicked lights up at once; data-was marks the old one, for when you come back to this page.
@@ -325,21 +298,21 @@
       current.dataset.was = "";
       link.setAttribute("aria-current", "page");
     }
-    await leaveRows();
+    await paging?.leave();
     Turbo.visit(link.href);
   });
   document.addEventListener("submit", async (e) => {
     const form = e.target;
     if (!form.matches(".view-switch") || "left" in form.dataset) return;  // the second time round, it goes
     e.preventDefault();
-    await leaveRows();
+    await paging?.leave();
     form.dataset.left = "";
     form.requestSubmit(e.submitter);
   });
   // The back button brings a page back as it was left, rows faded out: from Turbo's cache (init runs then), or the
   // browser's. Not on turbo:before-cache: that runs on the page still on screen, and the rows would come back.
   const unleave = () => {
-    for (const row of document.querySelectorAll(".row.leaving, .rate-row.leaving")) row.classList.remove("leaving");
+    for (const row of document.querySelectorAll(".row.leaving")) row.classList.remove("leaving");
     for (const form of document.querySelectorAll(".view-switch[data-left]")) delete form.dataset.left;
     for (const was of document.querySelectorAll("[data-was]")) {
       was.parentElement.querySelector("[aria-current]")?.removeAttribute("aria-current");
@@ -387,38 +360,12 @@
       .then(() => { el.style.overflow = ""; done(); });
   };
 
-  // Folds (<details>) open and close by height too, like slide(). Closing keeps it open until it's shut, marked
-  // data-closing; a click halfway turns it round from where it got to.
-  const isOpen = (fold) => fold.open && !("closing" in fold.dataset);
-  const toggleFold = (fold, open) => {
-    if (REDUCED) return void (fold.open = open);
-    const from = fold.getBoundingClientRect().height;
-    release(fold);
-    fold.toggleAttribute("data-closing", !open);
-    fold.open = true;
-    const shut = fold.querySelector("summary").offsetHeight + fold.offsetHeight - fold.clientHeight;  // and its border
-    const to = open ? fold.offsetHeight : shut;
-    fold.style.overflow = "hidden";
-    move(fold, { height: [`${from}px`, `${to}px`] }).then(() => {
-      fold.style.overflow = "";
-      fold.open = open;
-      delete fold.dataset.closing;
-    });
-  };
-  document.addEventListener("click", (e) => {
-    const summary = e.target.closest(".fold > summary");
-    if (!summary) return;
-    e.preventDefault();
-    toggleFold(summary.parentElement, !isOpen(summary.parentElement));
-  });
-
-  // The guide's pill grows into its checklist and back, like a fold but in width too: measure where it is and where
-  // it's going, and animate between them. A click halfway turns it round from where it got to.
+  // The guide's pill grows into its checklist and back. A click halfway turns it round.
   document.addEventListener("click", (e) => {
     const summary = e.target.closest(".guide > summary");
     if (!summary) return;
     e.preventDefault();
-    const guide = summary.parentElement, open = !isOpen(guide);
+    const guide = summary.parentElement, open = !(guide.open && !("closing" in guide.dataset));
     if (REDUCED) return void (guide.open = open);
     // To the fraction of a pixel (offsetWidth rounds): a pill a hair too narrow squeezes its text until the end.
     const size = () => {
@@ -533,330 +480,6 @@
     });
   }
 
-  // The welcome popup: your interests as points on a map. The server places each one (/welcome/place:
-  // towards the fields it's nearest to, which aren't drawn) and names the sources about it; those come out of it one
-  // by one and gather around it, the better ones closer and bigger. A source two interests share sits between them.
-  // After each change, points spring towards their places, nudge each
-  // other apart and drift a little, slowing down until they stand still. Hover one to see what it is. Without JS the
-  // step is plain inputs.
-  function initAboutMap() {
-    const map = document.querySelector("[data-about-map]");
-    if (!map) return;
-    const form = map.closest("form");
-    const count = form.querySelector("[data-about-count]");
-    const entry = form.querySelector("[data-about-entry]");
-    const input = entry.querySelector("[data-about-input]");
-    const chips = entry.querySelector("[data-about-chips]");
-    const threads = map.querySelector(".about-links");
-    const tip = map.querySelector("[data-about-tip]");
-    const fallback = form.querySelector("[data-about-fallback]");
-    const max = Number(map.dataset.max);
-    const earlier = [...fallback.querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean);
-    fallback.remove();
-    map.hidden = entry.hidden = false;
-
-    let catalog = null;          // source id -> {name, description}, once the map is in
-    const interests = [];        // {text, el, at, matches: source id -> closeness, best, lines: source id -> <line>, ...motion}
-    const sources = new Map();   // id -> {id, info, el, from: the interests it came out of, ...motion}
-    const nodeOf = new WeakMap(); // element -> its interest or source, for the tooltip
-
-    // The server's places are inside a ring of 1; here the ring is an ellipse filling the map.
-    const toPx = ({ x, y }) => {
-      const w = map.clientWidth, h = map.clientHeight;
-      return { x: w / 2 + x * (w / 2 - 70), y: h / 2 + y * (h / 2 - 28) };
-    };
-    // Each node keeps a box around its point (l, r, t, b) that others keep out of.
-    const node = (className, from, at) => {
-      const el = document.createElement("span");
-      el.className = className;
-      map.append(el);
-      const r = el.offsetWidth / 2 + 4;
-      const n = { el, x: from.x, y: from.y, vx: 0, vy: 0, at, box: { l: -r, r, t: -r, b: r }, phase: Math.random() * 7 };
-      nodeOf.set(el, n);
-      return n;
-    };
-
-    // How well a source fits an interest: 1 for its best match, 0 for its weakest.
-    const fit = (item, id) => {
-      const low = Math.min(...item.matches.values());
-      return item.best === low ? 1 : (item.matches.get(id) - low) / (item.best - low);
-    };
-
-    // An interest goes where the server placed it. A source goes around the interest it's about, further out the
-    // weaker it fits, each next one in the biggest gap left (the golden angle); or between the interests it's about.
-    function goal(n) {
-      if (!n.from) return toPx(n.at);
-      const near = [...n.from];
-      const x = near.reduce((sum, i) => sum + i.x, 0) / near.length;
-      const y = near.reduce((sum, i) => sum + i.y, 0) / near.length;
-      if (near.length > 1) return { x, y };
-      const item = near[0], rank = [...item.matches.keys()].indexOf(n.id);
-      const reach = 32 + 48 * (1 - fit(item, n.id)), angle = item.phase + rank * 2.4;
-      return { x: x + Math.cos(angle) * reach * 1.4, y: y + Math.sin(angle) * reach };  // the map is wider than tall
-    }
-
-    // The better a source fits any of its interests, the bigger its dot.
-    function resize(source) {
-      const size = 5 + 5 * Math.max(...[...source.from].map((i) => fit(i, source.id)));
-      source.el.style.setProperty("--size", `${size}px`);
-      const r = size / 2 + 4;
-      source.box = { l: -r, r, t: -r, b: r };
-    }
-
-    async function loadMap() {
-      const note = map.querySelector("[data-about-wait]");
-      if (note.hidden && !REDUCED) note.animate([{ opacity: 0 }, {}], { duration: 300, easing: "ease-out" });
-      note.hidden = false;  // the first time it can take a while: the model downloads
-      const res = await fetch("/welcome/map").catch(() => null);  // null: okaeri is restarting, or gone
-      if (!map.isConnected) return;
-      if (!res?.ok) return setTimeout(loadMap, res?.status === 503 ? 3000 : 10000);
-      await fadeOut(note, { opacity: 0 }, 200);
-      note.hidden = true;
-      const { sources: list } = await res.json();
-      catalog = new Map(list.map((s) => [s.id, s]));
-      stir();
-      interests.forEach(place);  // the ones you wrote while it loaded
-    }
-
-    async function place(item) {
-      if (!catalog) return;  // loadMap places it once the map is in
-      const res = await fetch("/welcome/place", { method: "POST", body: new URLSearchParams({ text: item.text }) }).catch(() => null);
-      if (!map.isConnected || !interests.includes(item)) return;  // removed meanwhile
-      if (!res?.ok) return setTimeout(() => place(item), 3000);
-      const { x, y, sources: matches } = await res.json();
-      Object.assign(item, {
-        at: { x, y }, found: matches.length, best: matches[0]?.closeness,
-        matches: new Map(matches.map((m) => [m.id, m.closeness])),
-      });
-      item.el.classList.remove("waiting");
-      stir();
-      matches.forEach((m, n) => setTimeout(() => sprout(item, m.id), 500 + n * 120));  // once it has nearly arrived
-    }
-
-    function sprout(item, id) {
-      if (!map.isConnected || !interests.includes(item)) return;
-      if (!sources.has(id)) sources.set(id, Object.assign(node("about-source", item), { id, info: catalog.get(id), from: new Set() }));
-      const source = sources.get(id);
-      source.from.add(item);
-      resize(source);
-      counted();
-      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-      threads.append(line);
-      item.lines.set(id, line);
-      stir();
-    }
-
-    // The sources on the map are the ones Start follows, except the ones you left out.
-    // Nothing to say before the first one is found.
-    const counted = () => {
-      const n = [...sources.values()].filter((s) => !s.left).length;
-      count.textContent = sources.size ? `${n} ${n === 1 ? "source" : "sources"} to follow` : "";
-    };
-    // Click a source to leave it out (a hidden "drop" field says so), and again to take it back.
-    map.addEventListener("click", (e) => {
-      const source = nodeAt(e.target);
-      if (!source?.from) return;
-      if (source.left) source.left.remove();
-      source.left = source.left ? null : form.appendChild(Object.assign(document.createElement("input"), { type: "hidden", name: "drop", value: source.id }));
-      source.el.classList.toggle("off", !!source.left);
-      counted();
-      describe(source);
-    });
-
-    function add(text) {
-      text = text.trim().slice(0, 100);
-      if (!text || interests.length >= max || interests.some((i) => i.text.toLowerCase() === text.toLowerCase())) return;
-      // It comes up out of the input, and waits there until the server has placed it.
-      const start = { x: map.clientWidth / 2 + (Math.random() - 0.5) * 60, y: map.clientHeight };
-      const waitAt = { x: (Math.random() - 0.5) * 0.4, y: 0.7 };
-      const item = Object.assign(node("about-point waiting", start, waitAt), { text, lines: new Map() });
-      item.vy = -6;
-      const value = Object.assign(document.createElement("input"), { type: "hidden", name: "about", value: text });
-      form.append(value);
-      const chip = document.createElement("li");
-      const remove = Object.assign(document.createElement("button"), { type: "button", className: "chip-btn", textContent: `${text} ×` });
-      remove.setAttribute("aria-label", `Remove ${text}`);
-      remove.addEventListener("click", () => drop(item, chip, value));
-      remove.addEventListener("pointerenter", () => focus(item));
-      remove.addEventListener("pointerleave", () => focus(null));
-      chip.append(remove);
-      chips.append(chip);
-      move(chip, { opacity: [0, 1], scale: [0.9, 1] });
-      interests.push(item);
-      full();
-      stir();
-      place(item);
-    }
-
-    function drop(item, chip, value) {
-      interests.splice(interests.indexOf(item), 1);
-      fadeOut(item.el, { opacity: 0, scale: 0 }, 200).then(() => item.el.remove());
-      chip.inert = true;  // no second click while it goes
-      focus(null);  // it was under the pointer, and inert won't say when that ends
-      const others = [...chips.children].filter((c) => c !== chip);
-      fadeOut(chip, { opacity: 0, transform: "scale(0.9)" }).then(() => reflow(others, () => chip.remove()));
-      value.remove();
-      for (const [id, line] of item.lines) {
-        fadeOut(line, { opacity: 0 }, 200).then(() => line.remove());
-        const source = sources.get(id);
-        source.from.delete(item);
-        if (source.from.size) {
-          resize(source);
-          continue;
-        }
-        sources.delete(id);  // no interest of yours left near it: it fades out
-        source.left?.remove();
-        source.el.classList.add("leaving");
-        setTimeout(() => source.el.remove(), 300);
-      }
-      counted();
-      full();
-      stir();
-      input.focus();
-    }
-
-    // Also: the map only takes its room once there's a topic on it (style.css: .closed).
-    const full = () => {
-      map.classList.toggle("closed", !interests.length);
-      input.disabled = interests.length >= max;
-      input.placeholder = input.disabled ? "That's plenty to start with" : "Type a topic and press Enter, like: black holes";
-    };
-
-    input.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter") return;
-      e.preventDefault();  // not the form's Next
-      add(input.value);
-      input.value = "";
-    });
-    // Next with something still typed takes it along.
-    form.addEventListener("submit", () => add(input.value));
-
-    const nodeAt = (target) => nodeOf.get(target.closest(".about-point, .about-source"));
-    // Lights a point, its threads and the points at their other ends (style.css: .lit), or nothing (null).
-    // An interest lights all its sources; a source lights the interests it came out of.
-    function focus(n) {
-      map.classList.toggle("focused", !!n);
-      for (const el of map.querySelectorAll(".lit")) el.classList.remove("lit");
-      if (!n) return;
-      for (const item of n.from ? n.from : [n]) {
-        item.el.classList.add("lit");
-        for (const [id, line] of item.lines) {
-          if (n.from && id !== n.id) continue;
-          line.classList.add("lit");
-          sources.get(id).el.classList.add("lit");
-        }
-      }
-    }
-    // The tooltip's words: what a point is, and for a source what a click does.
-    function describe(n) {
-      const title = document.createElement("strong");
-      const text = document.createElement("span");
-      const hint = document.createElement("span");
-      title.textContent = n.info ? n.info.name : n.text;
-      text.textContent = n.info ? n.info.description
-        : n.el.classList.contains("waiting") ? "Finding its place…"
-        : n.found ? "" : "No source covers it closely. It still gets a tab.";
-      hint.className = "about-hint";
-      hint.textContent = !n.info ? "" : n.left ? "Left out. Click to follow it." : "Click to leave it out.";
-      tip.replaceChildren(title, ...[text, hint].filter((el) => el.textContent));
-    }
-    map.addEventListener("pointerover", (e) => {
-      const n = nodeAt(e.target);
-      const appearing = tip.hidden && n;
-      tip.hidden = !n;
-      focus(n ?? null);
-      if (!n) return;
-      if (appearing && !REDUCED) tip.animate([{ opacity: 0 }, {}], { duration: 140, easing: "ease-out" });
-      describe(n);
-      const left = Math.min(n.x + 14, map.clientWidth - tip.offsetWidth);
-      tip.style.transform = `translate(${left}px, ${n.y + 14}px)`;
-    });
-    map.addEventListener("pointerout", (e) => {
-      if (!nodeAt(e.target)) return;
-      tip.hidden = true;
-      focus(null);
-    });
-
-    // A change (stir) gives the map life, which runs out over SETTLE_MS: each point springs towards its place, drifting
-    // around it, and points whose boxes overlap push apart. As life runs out the drift fades and the spring gets heavier, so it
-    // all slows down rather than stops; at 0 the forces rest until the next change.
-    // At rest the map still breathes: each point wanders slowly around where it settled, a few px at most, on a path
-    // of its own. Only what's drawn moves, not the point itself, so nothing pushes back and it can't jitter. The
-    // wander fades in once the map is still (calm, 0..1), and out again while it settles.
-    const SETTLE_MS = 2000;
-    const WANDER_PX = { interest: 1.5, source: 2.5 };  // sources, small and further out, a little more
-    let calmAt = 0, moving = false, calm = 0;
-    function stir() {
-      calmAt = performance.now() + SETTLE_MS;
-      if (!moving) requestAnimationFrame(frame);
-      moving = true;
-    }
-    new ResizeObserver(stir).observe(map);  // more chips below make it smaller: everything moves in
-
-    function frame(now) {
-      if (!map.isConnected || (REDUCED && now > calmAt)) return void (moving = false);
-      const life = Math.max(0, (calmAt - now) / SETTLE_MS), t = now / 1000;
-      const all = [...interests, ...sources.values()];
-      if (life > 0) settle(all, life, t);
-      calm += ((life > 0 ? 0 : 1) - calm) * 0.02;
-      for (const n of all) {
-        const reach = calm * (n.from ? WANDER_PX.source : WANDER_PX.interest), pace = 0.5 + (n.phase % 1) * 0.3;
-        n.shownX = n.x + Math.sin(t * pace + n.phase) * reach;
-        n.shownY = n.y + Math.cos(t * pace * 0.8 + n.phase * 1.7) * reach;
-        // translate, not transform: scale (pop-in, hover) then works around the point itself, not the map's corner.
-        n.el.style.translate = `${n.shownX}px ${n.shownY}px`;
-      }
-      for (const item of interests) {
-        for (const [id, line] of item.lines) {
-          const s = sources.get(id);
-          line.setAttribute("x1", item.shownX); line.setAttribute("y1", item.shownY);
-          line.setAttribute("x2", s.shownX); line.setAttribute("y2", s.shownY);
-        }
-      }
-      requestAnimationFrame(frame);
-    }
-
-    // One step of the forces: springs to their places, drift, and overlapping points pushing apart.
-    function settle(all, life, t) {
-      const damping = 0.5 + 0.32 * life;
-      for (const n of all) {
-        n.goal = goal(n);
-        const gx = n.goal.x + Math.sin(t * 2.2 + n.phase) * 5 * life, gy = n.goal.y + Math.cos(t * 1.9 + n.phase) * 5 * life;
-        n.vx = (n.vx + (gx - n.x) * 0.035) * damping;
-        n.vy = (n.vy + (gy - n.y) * 0.035) * damping;
-      }
-      for (let i = 0; i < all.length; i++) {
-        for (let j = i + 1; j < all.length; j++) {
-          const a = all[i], b = all[j];
-          const ox = Math.min(a.x + a.box.r, b.x + b.box.r) - Math.max(a.x + a.box.l, b.x + b.box.l);
-          const oy = Math.min(a.y + a.box.b, b.y + b.box.b) - Math.max(a.y + a.box.t, b.y + b.box.t);
-          if (ox <= 0 || oy <= 0) continue;
-          // Out along the side that overlaps least.
-          if (oy < ox) {
-            const push = (Math.sign(b.y - a.y) || 1) * oy * 0.05;
-            a.vy -= push; b.vy += push;
-          } else {
-            const push = (Math.sign(b.x - a.x) || 1) * ox * 0.05;
-            a.vx -= push; b.vx += push;
-          }
-        }
-      }
-      const w = map.clientWidth, h = map.clientHeight;
-      for (const n of all) {
-        if (REDUCED) Object.assign(n, n.goal);
-        else { n.x += n.vx; n.y += n.vy; }
-        n.x = Math.min(Math.max(n.x, -n.box.l), w - n.box.r);
-        n.y = Math.min(Math.max(n.y, -n.box.t), h - n.box.b);
-      }
-    }
-
-    counted();
-    full();
-    earlier.forEach(add);
-    loadMap();
-    stir();
-  }
-
   // A new install's welcome popup opens on a hello; Get started swaps in the question. Without JS both show, one
   // under the other.
   function initWelcomeIntro() {
@@ -877,9 +500,8 @@
     intro.querySelector("[data-welcome-next]").addEventListener("click", next);
   }
 
-  // Settings saves as you go: any change in the form posts all of it, a moment later (so a dial you're turning or a
-  // run of ticks is one save), and the header says how that went. Saves go one at a time. Buttons with a place of
-  // their own to post to (Add a topic, Clear history, Start over) go there instead, after what's still to save.
+  // Settings saves as you go: a change posts the whole form a moment later, one save at a time.
+  // Buttons with their own formaction (Add a topic, Clear history, Start over) go there, after what's still to save.
   let saveNow = null;  // the open Settings page's pending save, for when you leave it
   function initAutosave() {
     const form = document.querySelector("[data-autosave]");
@@ -948,9 +570,8 @@
     if (e.key === "Escape" && backdrop && !e.defaultPrevented && !e.target.closest("[data-sure]")) Turbo.visit(backdrop.dataset.settingsClose);
   });
 
-  // Sources in Settings. The list holds every source, but shows the ones you follow; typing in the box searches
-  // them all, "Browse all" shows them all, and a feed's URL in the box offers to add it. One you untick stays in
-  // view, so you can tick it back.
+  // Sources in Settings: the list holds every source and shows the ones you follow. A word, a medium or a field
+  // searches them all; a feed URL offers to add it.
   function initSources() {
     const section = document.querySelector("[data-sources]");
     if (!section) return;
@@ -1043,10 +664,8 @@
     });
   }
 
-  // Which way the next page moves in (style.css): Back links go back, as does the browser's back button; another
-  // page goes forward; the same page again (tabs, views, a save) stays put and only crossfades.
+  // Which way the next page moves (style.css): forward, back (the browser's back button), or still (the same page).
   let shownPath = location.pathname;
-  document.addEventListener("click", (e) => { if (e.target.closest("[data-back]")) root.dataset.nav = "back"; });
   // To Settings and back is a plain, short crossfade (style.css).
   document.addEventListener("turbo:visit", (e) => {
     const to = new URL(e.detail.url).pathname;
@@ -1066,10 +685,9 @@
     initDials();
     initProgress();
     initPaging();
-    initRows();
     initRefresh();
     initTabsEditor();
-    initAboutMap();
+    initAboutMap({ REDUCED, move, fadeOut, reflow });  // map.js
     initWelcomeIntro();  // after the map: it hides the pane the map is in
     initSettingsNav();
     initAutosave();

@@ -1,6 +1,6 @@
 # Routes
 
-All routes are in `app/server.py`. Pages return HTML. Forms post and redirect (303). A POST from another site is
+All routes are in `app/server.py`. Topic matching is in `app/topics.py`, feed import parsing in `app/imports.py`. Pages return HTML. Forms post and redirect (303). A POST from another site is
 refused (403).
 
 ## Pages

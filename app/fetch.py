@@ -323,7 +323,7 @@ class Refresher:
         """Embed pending items in a child process; it logs to our stderr and takes the model's memory with it."""
         if time.monotonic() - self.embed_failed_at < EMBED_RETRY_SECONDS:
             return
-        # Also when there's nothing to embed yet but the model isn't here: it downloads during onboarding's first steps.
+        # Also when there's nothing to embed yet but the model isn't here: it downloads while the welcome popup is open.
         if model_downloaded() and not await asyncio.to_thread(lambda: pending(self.store) or pending_texts(self.store)):
             return
         child = await asyncio.create_subprocess_exec(

@@ -1,7 +1,5 @@
-{#- Settings is a panel over the homepage, which stays where it was behind it, dimmed (so this extends home.html and
-    only fills its overlay). Two columns: the four sections' names, and the one you picked (app.js: initSettingsNav;
-    without JS all four show, one under the other). One form: with JS every change is saved at once (initAutosave);
-    without, by the Save button at the bottom. A click beside the panel, Escape or the cross closes it. #}
+{#- Settings: a panel over the homepage, so this extends home.html and fills its overlay. One form; with JS
+    every change is saved at once and one section shows at a time, without it all show and Save is at the bottom. #}
 {% extends "home.html" %}
 {% block title %}Settings · okaeri{% endblock %}
 {% from "_tabs.html" import tab_editor with context %}

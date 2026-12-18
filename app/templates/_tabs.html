@@ -20,9 +20,8 @@
   <div class="tab-editor" data-tab-editor hidden>
     <input class="tab-name" type="text" value="{{ t.name }}" placeholder="Topic name" maxlength="100"
            aria-label="Topic name" data-tab-name>
-    {#- Every source there is, so one you start following (Sources) can be offered at once; app.js shows the ones
-        you follow. A tab from before, made by medium or field, has the sources that came to ticked: saving it
-        makes it a tab of those. #}
+    {#- Every source, so one you start following is offered at once; app.js shows the followed ones. An older
+        tab made by medium or field has the sources it came to ticked. #}
     <div class="tab-filter tab-filter-top">
       <span class="tab-filter-label">Sources</span>
       <span class="tag-group">

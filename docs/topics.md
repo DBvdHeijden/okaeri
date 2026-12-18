@@ -14,12 +14,12 @@ A new install opens the homepage with six starter sources and the welcome popup 
 
 Skip keeps the starter sources.
 
-The popup is in `home.html`. Its script is `initAboutMap` and `initWelcomeIntro` in `app.js`. It opens again at
+The popup is in `home.html`. Its script is `map.js` (the map) and `initWelcomeIntro` in `app.js` (the hello card). It opens again at
 `/?welcome=1`.
 
 ## How a topic finds its sources
 
-The topic's words and every source description are embedded. `related()` in `server.py` picks the sources:
+The topic's words and every source description are embedded. `related()` in `app/topics.py` picks the sources:
 
 - closeness to the topic of at least 0.67,
 - and at most 0.07 below the closest source,
@@ -63,5 +63,5 @@ It goes away when all three are done, or when you hide it.
 | `open` | Tabs are built. The guide pill shows |
 | `done` | Nothing shows |
 
-`home()` moves `picking` to `open` once `follow_interests()` succeeds, and `open` to `done` once every step is
+`home()` in `server.py` moves `picking` to `open` once `follow_interests()` succeeds, and `open` to `done` once every step is
 done. `POST /start-over` goes back to `welcome`.

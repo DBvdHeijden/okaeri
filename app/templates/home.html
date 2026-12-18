@@ -139,11 +139,8 @@
 </details>
 {% endif %}
 
-{#- The welcome popup. On a new install it opens on a hello; Get started swaps in the one question (app.js:
-    initWelcomeIntro; without JS both show, one under the other). From the guide and from Settings it's just the
-    question. Its answer makes your tabs and picks your sources; the feed behind it is the starter sources'. With JS
-    (app.js: initAboutMap) the inputs make way for a map, which opens with your first topic: your interests as
-    points, the sources about them around them. Hover a point to see what it is. #}
+{#- The welcome popup (docs/topics.md): a hello card on a new install, then the one question. With JS the
+    inputs make way for the map (map.js). #}
 {% if welcome %}
 <div class="welcome-backdrop">
   <form class="welcome" method="post" action="/welcome" role="dialog" aria-modal="true" aria-label="Welcome">

@@ -31,7 +31,7 @@ Run `uv run pytest` before you call a change done.
 ## Frontend
 
 - Server-rendered templates. No framework, no build step.
-- One script (`app/static/app.js`), one `init…` function per feature. Pages must work without it.
+- One main script (`app/static/app.js`), one `init…` function per feature; the welcome map is in `map.js`. Pages must work without them.
 - Animate size and position with `move()` (one spring); fades stay plain CSS. No other animation code.
 - CSS variables for colors; one stylesheet.
 - No new vendored library without asking. Turbo and Motion are the two we have.
