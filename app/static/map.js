@@ -197,9 +197,9 @@ function initAboutMap({ REDUCED, move, fadeOut, reflow }) {
     });
   }
 
-  // Also: the map only takes its room once there's a topic on it (style.css: .closed).
+  // Also: an empty map says what will come on it (style.css: .empty).
   const full = () => {
-    map.classList.toggle("closed", !interests.length);
+    map.classList.toggle("empty", !interests.length);
     input.disabled = interests.length >= max;
     input.placeholder = input.disabled ? "That's plenty to start with" : "Type a topic and press Enter, like: black holes";
   };

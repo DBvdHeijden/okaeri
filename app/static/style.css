@@ -517,7 +517,7 @@ h1 {
   z-index: 3;
   inset: 0;
   display: grid;
-  /* From a set height down, not centred: the card then grows downwards only when the map opens in it. */
+  /* From a set height down, not centred: the hello card and the question after it start at the same place. */
   place-items: start center;
   padding: min(16vh, 140px) 16px 16px;
   background: rgb(0 0 0 / 0.68);
@@ -547,12 +547,20 @@ h1 {
 /* The map has the popup's height to itself: the popup doesn't grow with it. */
 .welcome .about-map {
   flex: none;
-  height: min(340px, 100dvh - 520px);
+  height: min(340px, 100dvh - 570px);
   margin-bottom: 12px;
-  transition: height 1050ms var(--ease-out), margin 1050ms var(--ease-out), opacity 750ms ease;
 }
-/* Until the first topic there's just the field: the map opens when it has something to show. */
-.welcome .about-map.closed { height: 0; min-height: 0; margin-bottom: 0; opacity: 0; overflow: hidden; }
+/* The card keeps one size: the map has its room before the first topic, and says what comes there. */
+.about-map.empty:not(:has(.about-wait:not([hidden])))::after {
+  content: "Your topics come here, with the sources about them.";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 14px;
+  animation: fade-in 750ms ease both;
+}
 .welcome .about-field { max-width: none; margin: 0; }
 .welcome-actions { display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; margin-top: 24px; }
 .welcome-count { margin-right: auto; font: 13px var(--mono); color: var(--muted); }
@@ -634,7 +642,8 @@ h1 {
   font-size: 17px;
 }
 .about-input::placeholder { color: var(--muted); }
-.about-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+/* Room for a row of topics from the start, so the first one doesn't push the buttons down. */
+.about-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 36px; margin: 12px 0 0; padding: 0; list-style: none; }
 .about-chips .chip-btn { min-height: 36px; padding: 0 12px; font-size: 14px; }
 
 
