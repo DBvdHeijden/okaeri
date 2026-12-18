@@ -4,7 +4,7 @@
 {% block title %}Settings · okaeri{% endblock %}
 {% from "_tabs.html" import tab_editor with context %}
 {% from "_dials.html" import dials %}
-{% from "_about.html" import about_fields %}
+{% from "_about.html" import about_fields with context %}
 {% block overlay %}
 <div class="settings-backdrop" data-settings-close="/?tab={{ tab.slug }}">
 <div class="settings-panel" role="dialog" aria-modal="true" aria-label="Settings">

@@ -19,16 +19,24 @@
   <div class="tab-editor" data-tab-editor hidden>
     <input class="tab-name" type="text" value="{{ t.name }}" placeholder="Topic name" maxlength="100"
            aria-label="Topic name" data-tab-name>
-    {#- Every source, so one you start following is offered at once; app.js shows the followed ones. An older
-        tab made by medium or field has the sources it came to ticked. #}
-    <div class="tab-filter tab-filter-top">
-      <span class="tab-filter-label">Sources</span>
+    {#- The topic's sources, each a click away from leaving it; Add finds another among every source (app.js),
+        which you then follow too. Every source has its box here, shown once it's in the topic. An older tab
+        made by medium or field has the sources it came to ticked. #}
+    <div class="tab-sources">
       <span class="tag-group">
         {% for s in sources -%}
         {% set on = s.id in t.sources or (not t.sources and (t.media or t.topics) and s.id in selected and tab_covers(s, t)) %}
-        <label class="tag"{% if s.id not in selected and not on %} hidden{% endif %}><input type="checkbox" class="tag-check" data-pick="source" value="{{ s.id }}" {% if on %}checked{% endif %}><span>{{ s.name }}</span></label>
+        <label class="tag" title="Remove {{ s.name }} from this topic" data-find="{{ (s.name ~ ' ' ~ s.medium ~ ' ' ~ s.site ~ ' ' ~ s.tags | join(' ')) | lower }}" data-what="{{ s.medium }} · {{ s.site }}"{% if not on %} hidden{% endif %}><input type="checkbox" class="tag-check" data-pick="source" value="{{ s.id }}" {% if on %}checked{% endif %}><span>{{ s.name }}</span></label>
         {%- endfor %}
+        <button type="button" class="tag-add" data-add-source>+ Add source</button>
       </span>
+      <div class="pick" data-pick-box hidden>
+        <label class="search">
+          <span class="visually-hidden">Find a source to add to this topic</span>
+          <input type="search" placeholder="Find a source to add" autocomplete="off" data-pick-search>
+        </label>
+        <ul class="pick-list" data-pick-list></ul>
+      </div>
     </div>
     <p class="tab-tools">
       {{ row_tools(t) }}
