@@ -1,17 +1,26 @@
 {% extends "base.html" %}
 {% from "_about.html" import about_fields %}
 {#- With JS, app.js looks again ([data-refresh]) without a full reload. #}
-{% block head %}{% if pending and not articles %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}{% endblock %}
+{% block head %}{% if pending and not articles %}<noscript>
+  <meta http-equiv="refresh" content="3">
+</noscript>{% endif %}{% endblock %}
 {#- Permanent: Turbo keeps this canvas across tab switches, so the figure carries on. #}
-{% block aside %}<canvas class="lorenz" id="lorenz" data-lorenz data-turbo-permanent aria-hidden="true"></canvas>{% endblock %}
+{% block aside %}<canvas class="lorenz" id="lorenz" data-lorenz data-turbo-permanent aria-hidden="true"></canvas>{%
+endblock %}
 {% block actions %}
-  <a class="icon-btn" href="/settings?tab={{ tab.slug }}" aria-label="Settings">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-  </a>
+<a class="icon-btn" href="/settings?tab={{ tab.slug }}" aria-label="Settings">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+    aria-hidden="true">
+    <circle cx="12" cy="12" r="3" />
+    <path
+      d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+  </svg>
+</a>
 {% endblock %}
 {% from "_stats.html" import stat, points_icon, comments_icon %}
 {#- Where a story opens (Settings › General). In this tab it's a full page load: it leaves okaeri, so not Turbo's. #}
-{% set opens %}{% if links == "new" %} target="_blank" rel="noopener"{% else %} data-turbo="false"{% endif %}{% endset %}
+{% set opens %}{% if links == "new" %} target="_blank" rel="noopener"{% else %} data-turbo="false"{% endif %}{% endset
+%}
 {% block content %}
 <header class="masthead">
   <div>
@@ -24,7 +33,8 @@
 {% if tabs %}
 <nav class="tabs" aria-label="Filter by topic">
   {% for t in tabs %}
-  <a href="/?tab={{ t.slug }}" data-tab="{{ t.slug }}"{% if t.history %} data-history{% endif %} {% if t == tab %}aria-current="page"{% endif %}>{{ t.name }}</a>
+  <a href="/?tab={{ t.slug }}" data-tab="{{ t.slug }}" {% if t.history %} data-history{% endif %} {% if t==tab
+    %}aria-current="page" {% endif %}>{{ t.name }}</a>
   {% endfor %}
 </nav>
 {% endif %}
@@ -32,7 +42,7 @@
 {% if tab.history %}
 <nav class="view-switch" aria-label="Show">
   {% for view, label in history_views.items() %}
-  <a href="/?tab={{ tab.slug }}&amp;show={{ view }}" {% if view == show %}aria-current="page"{% endif %}>{{ label }}</a>
+  <a href="/?tab={{ tab.slug }}&amp;show={{ view }}" {% if view==show %}aria-current="page" {% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
 {% else %}
@@ -51,73 +61,101 @@
       <div class="row-text">
         {%- set has_summary = a.summary and a.summary != a.title %}
         {#- The preview card shows the whole title; without one, the tooltip does. #}
-        <a class="title" href="/r/{{ a.id }}"{{ opens }}{% if not has_summary %} title="{{ a.title }}"{% endif %}>{{ a.title }}</a>
+        <a class="title" href="/r/{{ a.id }}" {{ opens }}{% if not has_summary %} title="{{ a.title }}" {% endif %}>{{
+          a.title }}</a>
         {%- set thread = a.discussion_url if a.discussion_url and a.discussion_url != a.url else none %}
         {#- Without a comment count to link, the source / "also on" text links to the thread instead. #}
         {%- set link_names = thread and a.comments is none %}
         {#- One span per part; the stylesheet puts a dash between them. #}
         <p class="meta">
           {%- set medium = medium_of(a) %}
-          <span>{% if not tab.history and link_names and medium == "forum" %}<a href="/r/{{ a.id }}?to=thread"{{ opens }}>{{ a.source }}</a>{% else %}{{ a.source }}{% endif %}</span>
+          <span>{% if not tab.history and link_names and medium == "forum" %}<a href="/r/{{ a.id }}?to=thread" {{ opens
+              }}>{{ a.source }}</a>{% else %}{{ a.source }}{% endif %}</span>
           {%- if tab.history %}{% set when = a.published_at | ago %}
-          <span>{{ show }} <time datetime="{{ a.published_at.isoformat() }}">{{ "just now" if when == "now" else when ~ " ago" }}</time></span>
+          <span>{{ show }} <time datetime="{{ a.published_at.isoformat() }}">{{ "just now" if when == "now" else when ~
+              " ago" }}</time></span>
           {%- else %}
           <span><time datetime="{{ a.published_at.isoformat() }}">{{ a.published_at | ago }}</time></span>
           {%- if a.also_on %}
-          <span>{% if link_names and medium != "forum" %}<a href="/r/{{ a.id }}?to=thread"{{ opens }}>also on {{ a.also_on | join(", ") }}</a>{% else %}also on {{ a.also_on | join(", ") }}{% endif %}</span>
+          <span>{% if link_names and medium != "forum" %}<a href="/r/{{ a.id }}?to=thread" {{ opens }}>also on {{
+              a.also_on | join(", ") }}</a>{% else %}also on {{ a.also_on | join(", ") }}{% endif %}</span>
           {%- endif %}
           {%- if a.score is not none %}
           <span>{{ stat(a.score, "point", points_icon) }}</span>
           {%- endif %}
           {%- if a.comments is not none %}
-          <span>{% if a.discussion_url %}<a href="/r/{{ a.id }}?to=thread"{{ opens }}>{{ stat(a.comments, "comment", comments_icon) }}</a>{% else %}{{ stat(a.comments, "comment", comments_icon) }}{% endif %}</span>
+          <span>{% if a.discussion_url %}<a href="/r/{{ a.id }}?to=thread" {{ opens }}>{{ stat(a.comments, "comment",
+              comments_icon) }}</a>{% else %}{{ stat(a.comments, "comment", comments_icon) }}{% endif %}</span>
           {%- endif %}
           {%- endif %}
         </p>
       </div>
       {% if tab.history and show == "hidden" %}
-      <form method="post" action="/unhide/{{ a.id }}" class="history-undo"><button type="submit" class="link-btn">Unhide</button></form>
+      <form method="post" action="/unhide/{{ a.id }}" class="history-undo"><button type="submit"
+          class="link-btn">Unhide</button></form>
       {% elif tab.history and show == "liked" %}
-      <form method="post" action="/rate/{{ a.id }}" class="history-undo"><input type="hidden" name="rating" value="none"><button type="submit" class="link-btn">Remove</button></form>
+      <form method="post" action="/rate/{{ a.id }}" class="history-undo"><input type="hidden" name="rating"
+          value="none"><button type="submit" class="link-btn">Remove</button></form>
       {% elif not tab.history %}
       {#- The button's value is what a click asks for: a like, or (once liked) taking it back. #}
       <form method="post" action="/rate/{{ a.id }}" data-like>
-        <button type="submit" name="rating" value="{{ 'none' if a.key in liked else 'up' }}" class="icon-btn like-btn" aria-label="Like “{{ a.title }}”" aria-pressed="{{ 'true' if a.key in liked else 'false' }}">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>
+        <button type="submit" name="rating" value="{{ 'none' if a.key in liked else 'up' }}" class="icon-btn like-btn"
+          aria-label="Like “{{ a.title }}”" aria-pressed="{{ 'true' if a.key in liked else 'false' }}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+            stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" />
+          </svg>
         </button>
       </form>
       <form method="post" action="/hide/{{ a.id }}" data-hide>
         <button type="submit" class="icon-btn hide-btn" aria-label="Hide “{{ a.title }}”">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+            aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
         </button>
       </form>
       {% endif %}
     </div>
     {%- if has_summary %}
-    <div class="preview"><p class="preview-title" aria-hidden="true">{{ a.title }}</p><p>{{ a.summary }}</p></div>
+    <div class="preview">
+      <p class="preview-title" aria-hidden="true">{{ a.title }}</p>
+      <p>{{ a.summary }}</p>
+    </div>
     {%- endif %}
   </li>
   {% endfor %}
 </ol>
 {% else %}
-<p class="empty"{% if pending %} data-refresh{% endif %}>{% if tab.history %}{{ {"opened": "Nothing opened yet.", "liked": "Nothing liked yet.", "hidden": "Nothing hidden."}[show] }}{% elif tab.unmatched %}We didn't find sources about “{{ tab.name }}”. <a href="/settings#sources">Follow or add a source</a> that covers it, then pick it for this topic under <a href="/settings#topics">Topics</a>.{% elif pending %}Fetching your sources…{% else %}Nothing new here in the last two weeks.{% endif %}</p>
+<p class="empty" {% if pending %} data-refresh{% endif %}>{% if tab.history %}{{ {"opened": "Nothing opened yet.",
+  "liked": "Nothing liked yet.", "hidden": "Nothing hidden."}[show] }}{% elif tab.unmatched %}We didn't find sources
+  about “{{ tab.name }}”. <a href="/settings#sources">Follow or add a source</a> that covers it, then pick it for this
+  topic under <a href="/settings#topics">Topics</a>.{% elif pending %}Fetching your sources…{% else %}Nothing new here
+  in the last two weeks.{% endif %}</p>
 {% endif %}
 
 <nav class="pager" data-pager aria-label="Pages" hidden>
   <button type="button" class="icon-btn" data-prev aria-label="Previous page">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+      aria-hidden="true">
+      <path d="M15 6l-6 6 6 6" />
+    </svg>
   </button>
   <span class="page-num" data-page-num aria-live="polite"></span>
   <button type="button" class="icon-btn" data-next aria-label="Next page">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+      aria-hidden="true">
+      <path d="M9 6l6 6-6 6" />
+    </svg>
   </button>
 </nav>
 {% if more %}
-<nav class="pager" data-more><a class="link-btn" href="/?tab={{ tab.slug }}&amp;n={{ n + page_size }}#item-{{ n + 1 }}">Show more</a></nav>
+<nav class="pager" data-more><a class="link-btn"
+    href="/?tab={{ tab.slug }}&amp;n={{ n + page_size }}#item-{{ n + 1 }}">Show more</a></nav>
 {% endif %}
 
 {#- The guide: what's left to set up, as a small pill in a corner that opens on a click. It goes when you hide it,
-    or by itself once it's all done. #}
+or by itself once it's all done. #}
 {% if guide and not welcome %}
 <details class="guide">
   <summary>
@@ -126,22 +164,23 @@
   </summary>
   <ol class="guide-steps">
     {% for step in guide %}
-    <li{% if step.done %} class="done"{% endif %}>
+    <li{% if step.done %} class="done" {% endif %}>
       <span class="guide-mark" aria-hidden="true"></span>
       <span class="guide-text">
-        {%- if step.href and not step.done %}<a href="{{ step.href }}">{{ step.label }}</a>{% else %}{{ step.label }}{% endif %}
+        {%- if step.href and not step.done %}<a href="{{ step.href }}">{{ step.label }}</a>{% else %}{{ step.label }}{%
+        endif %}
         {%- if step.done %}<span class="visually-hidden"> (done)</span>{% endif %}
         {%- if step.note and not step.done %} <span class="guide-note">{{ step.note }}</span>{% endif %}
       </span>
-    </li>
-    {% endfor %}
+      </li>
+      {% endfor %}
   </ol>
   <form method="post" action="/guide/done"><button type="submit" class="link-btn">Hide this guide</button></form>
 </details>
 {% endif %}
 
 {#- The welcome popup (docs/topics.md): a hello card on a new install, then the one question. With JS the
-    inputs make way for the map (_about.html). #}
+inputs make way for the map (_about.html). #}
 {% if welcome %}
 <div class="welcome-backdrop">
   <form class="welcome" method="post" action="/welcome" role="dialog" aria-modal="true" aria-label="Welcome">
@@ -149,8 +188,12 @@
     {#- A small card of its own: while it shows, the popup is narrow and centred (style.css). #}
     <div class="welcome-intro" data-welcome-intro>
       <img class="welcome-mark" src="{{ static('favicon.svg') }}" alt="" width="44" height="44">
-      <h2>Hi, welcome to okaeri</h2>
-      <p class="welcome-lede">A calm homepage for what's new in science and tech. Tell it what you like to read, and it gathers the sources for you.</p>
+      <h2>Welcome to okaeri</h2>
+      <p class="welcome-lede">okaeri is a homepage for science and tech news that runs on your own computer. You tell
+        it what you like to read about, and it collects new stories from sources on those topics. It learns from what
+        you open and like, and shows more of that first. All of this stays on your computer.</p>
+      <p class="welcome-lede">Thank you for trying out okaeri! It's open source, on
+        <a href="https://github.com/DBvdHeijden/okaeri" target="_blank" rel="noopener">GitHub</a>.</p>
       {#- A plain button, shown by app.js. #}
       <button type="button" class="primary-btn" data-welcome-next autofocus hidden>Let's get started</button>
     </div>

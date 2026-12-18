@@ -396,9 +396,9 @@ def test_a_save_without_some_fields_leaves_them_alone(store):
 
 def test_links_open_where_you_chose(store):
     seed(store)
-    assert 'target="_blank"' in client.get("/").text
+    assert 'data-turbo="false"' not in client.get("/").text
     settings.set_links("same")
-    assert 'target="_blank"' not in client.get("/").text
+    assert 'data-turbo="false"' in client.get("/").text
 
 
 def test_sort_is_saved_per_tab(store):
