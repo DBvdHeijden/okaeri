@@ -296,14 +296,14 @@ def tab_editor_context() -> dict:
     return {"tabs": settings.all_tabs()}
 
 
-templates.env.filters["source_name"] = lambda id: BY_ID[id].name
 templates.env.globals["tab_covers"] = tab_covers
 templates.env.globals["custom_problems"] = CUSTOM_PROBLEMS
 
 
 @app.get("/settings", response_class=HTMLResponse)
-def settings_page(request: Request, tab: str = ""):
-    """Settings is a panel over the homepage: the feed you came from (`tab`) is drawn behind it, dimmed."""
+def settings_page(request: Request, tab: str = "", add: bool = False):
+    """Settings is a panel over the homepage: the feed you came from (`tab`) is drawn behind it, dimmed.
+    `add` opens the popup that adds topics."""
     if settings.guide() != "done":
         settings.see_guide_step("settings")  # coming here ticks the guide's step
     enabled = settings.enabled_sources()
@@ -316,7 +316,8 @@ def settings_page(request: Request, tab: str = ""):
             **feed_context(tab) | {"pending": False},
             **context,
             **ranking_context(),
-            "room_for_topic": sum(not t["builtin"] for t in context["tabs"]) < settings.MAX_TABS,
+            "room_for_topics": (room := settings.MAX_TABS - sum(not t["builtin"] for t in context["tabs"])),
+            "adding": add and room > 0,
             # The ones you follow first, each lot by name.
             "sources": sorted(spoken_sources(), key=lambda s: (s.id not in enabled, s.name.lower())),
             "selected": enabled,
@@ -365,16 +366,21 @@ def settings_submit(
 
 
 @app.post("/topics")
-async def add_topic(request: Request, text: Annotated[str, Form()] = ""):
-    """A topic added in Settings, in your own words: a tab of the sources about it, which you then follow. Without
-    the model (still downloading on a new install) the tab comes without sources, and says so."""
-    text = text.strip()[:100]
-    tabs = settings.all_tabs()
-    room = sum(not t["builtin"] for t in tabs) < settings.MAX_TABS
-    if text and room and settings.slug(text) not in {t["slug"] for t in tabs}:
-        found = sources_about(await vector_for(about_document(text))) if model_downloaded() else []
-        settings.add_topic(text, found)
-        wake_refresher(request)
+async def add_topics(
+    request: Request,
+    about: Annotated[list[str] | None, Form()] = None,
+    drop: Annotated[list[str] | None, Form()] = None,  # the sources you clicked away on the map
+):
+    """Topics added in Settings, as in the welcome popup: each a tab of the sources about it, which you then
+    follow. Without JS they come in one field, separated by commas. Without the model (still downloading on a
+    new install) a tab comes without sources, and says so."""
+    for text in dict.fromkeys(part.strip()[:100] for a in about or [] for part in a.split(",")):
+        tabs = settings.all_tabs()
+        room = sum(not t["builtin"] for t in tabs) < settings.MAX_TABS
+        if text and room and settings.slug(text) not in {t["slug"] for t in tabs}:
+            found = sources_about(await vector_for(about_document(text))) if model_downloaded() else []
+            settings.add_topic(text, [i for i in found if i not in (drop or [])])
+    wake_refresher(request)
     return RedirectResponse("/settings#topics", status_code=303)
 
 

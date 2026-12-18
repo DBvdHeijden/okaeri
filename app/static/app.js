@@ -418,8 +418,8 @@
     const update = () => {
       for (const row of rows().filter((row) => !row.dataset.builtin)) {
         row.querySelector("[data-tab-title]").textContent = row.querySelector("[data-tab-name]").value.trim() || "Topic";
-        row.querySelector("[data-tab-summary]").textContent =
-          picked(row).map((c) => c.closest("label").textContent.trim()).join(" · ") || "No sources yet";
+        const n = picked(row).length;
+        row.querySelector("[data-tab-summary]").textContent = n ? `${n} ${n === 1 ? "source" : "sources"}` : "No sources yet";
       }
     };
     // Follow a source (Sources) and every topic offers it; stop, and it goes from them.
@@ -441,11 +441,6 @@
 
     list.addEventListener("click", (e) => {
       const row = e.target.closest("[data-tab-row]");
-      const sortBtn = e.target.closest("[data-sort-tab]");
-      if (sortBtn) {
-        sortBtn.dataset.sort = sortBtn.dataset.sort === "recommended" ? "latest" : "recommended";
-        return changed();
-      }
       if (e.target.closest("[data-hide-tab]")) {
         const hidden = row.classList.toggle("is-hidden");
         e.target.textContent = hidden ? "Show" : "Hide";
@@ -475,7 +470,7 @@
         name: row.querySelector("[data-tab-name]")?.value.trim(),
         sources: picked(row).map((c) => c.value),
         hidden: row.classList.contains("is-hidden"),
-        sort: row.querySelector("[data-sort-tab]")?.dataset.sort,
+        sort: row.dataset.sort,
       })));
     });
   }
@@ -501,7 +496,7 @@
   }
 
   // Settings saves as you go: a change posts the whole form a moment later, one save at a time.
-  // Buttons with their own formaction (Add a topic, Clear history, Start over) go there, after what's still to save.
+  // Buttons with their own formaction (Clear history, Start over) go there, after what's still to save.
   let saveNow = null;  // the open Settings page's pending save, for when you leave it
   function initAutosave() {
     const form = document.querySelector("[data-autosave]");
@@ -566,7 +561,7 @@
   }
   // So does Escape, unless it's being used for something in the panel (a "sure?" you're backing out of).
   document.addEventListener("keydown", (e) => {
-    const backdrop = document.querySelector("[data-settings-close]");
+    const backdrop = [...document.querySelectorAll("[data-settings-close]")].at(-1);  // the popup over the panel first
     if (e.key === "Escape" && backdrop && !e.defaultPrevented && !e.target.closest("[data-sure]")) Turbo.visit(backdrop.dataset.settingsClose);
   });
 
@@ -653,14 +648,6 @@
       body.append("file", file.files[0]);
       post("/sources/import-file", body, (data) => `Imported ${data.imported_count} sources. You follow them now.`);
       file.value = "";
-    });
-
-    // Enter in "Add a topic" presses its Add, not the form.
-    const topic = document.querySelector("[data-add-topic]");
-    topic?.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter") return;
-      e.preventDefault();
-      if (topic.value.trim()) topic.nextElementSibling.click();
     });
   }
 

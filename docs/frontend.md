@@ -11,6 +11,7 @@ with less comfort.
 | `home.html` | The homepage: tabs, the feed, the guide pill, the welcome popup |
 | `settings.html` | Settings. Extends `home.html` and fills its `overlay` block, so the feed stays behind the panel |
 | `_tabs.html` | The topic rows and their editor |
+| `_about.html` | The topic input and map, for the welcome popup and Settings › Add a topic |
 | `_dials.html` | The ranking dials |
 | `_stats.html` | Points and comments on a story |
 

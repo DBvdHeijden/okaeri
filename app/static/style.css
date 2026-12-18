@@ -748,9 +748,8 @@ body:has(.settings-backdrop) .row.entering { animation: none; }
 
 /* ═══ Settings: topics ═══ */
 
-.add-topic { display: flex; gap: 8px; margin: 16px 0 8px; }
-.add-topic .about-input { flex: 1; min-width: 0; }
-.add-topic .chip-btn { min-height: 48px; }
+.add-topic { margin: 16px 0 8px; }
+.add-topic .chip-btn { display: inline-flex; align-items: center; text-decoration: none; }
 /* Nested medium sections sit indented inside Sources */
 
 .tab-list { list-style: none; margin: 0; padding: 0; }
@@ -760,10 +759,6 @@ body:has(.settings-backdrop) .row.entering { animation: none; }
 .tab-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono); color: var(--muted); }
 .tab-row-head .link-btn { color: var(--muted); font-size: 14px; }
 .tab-row-head .link-btn:hover { color: var(--text); }
-.sort-btn { display: inline-grid; justify-items: start; align-items: center; }
-.sort-btn > span { grid-area: 1 / 1; transition: opacity 140ms ease, visibility 140ms; }
-.sort-btn:not([data-sort="latest"]) > [data-label="latest"],
-.sort-btn:not([data-sort="recommended"]) > [data-label="recommended"] { opacity: 0; visibility: hidden; }
 .tab-title, .tab-summary { transition: opacity 160ms ease; }
 .tab-row.is-hidden .tab-title, .tab-row.is-hidden .tab-summary { opacity: 0.45; }
 .tab-editor { padding: 0 0 12px 16px; }

@@ -4,6 +4,7 @@
 {% block title %}Settings · okaeri{% endblock %}
 {% from "_tabs.html" import tab_editor with context %}
 {% from "_dials.html" import dials %}
+{% from "_about.html" import about_fields %}
 {% block overlay %}
 <div class="settings-backdrop" data-settings-close="/?tab={{ tab.slug }}">
 <div class="settings-panel" role="dialog" aria-modal="true" aria-label="Settings">
@@ -23,14 +24,7 @@
     <h2>Topics</h2>
     <p class="why-note">Each topic is a tab on your homepage.</p>
     {{ tab_editor() }}
-    {% if room_for_topic %}
-    {#- formaction: this sits inside the settings form, and forms can't nest. #}
-    <div class="add-topic">
-      <input type="text" name="text" class="about-input" maxlength="100" autocomplete="off"
-             placeholder="Add a topic, like: black holes" aria-label="A topic to add" data-add-topic>
-      <button type="submit" class="chip-btn" formaction="/topics">Add</button>
-    </div>
-    {% endif %}
+    {% if room_for_topics %}<p class="add-topic"><a class="chip-btn" href="/settings?tab={{ tab.slug }}&add=1#topics">Add a topic</a></p>{% endif %}
   </section>
 
   <section class="settings-section" id="sources" data-sources>
@@ -123,4 +117,19 @@
 </a>
 </div>
 </div>
+{#- Add a topic: the welcome popup's question and map again, over the panel. #}
+{% if adding %}
+<div class="welcome-backdrop" data-settings-close="/settings?tab={{ tab.slug }}#topics">
+  <form class="welcome" method="post" action="/topics" role="dialog" aria-modal="true" aria-label="Add a topic">
+    <h2>What else do you like to read about?</h2>
+    <p class="welcome-lede">A few words each. Every topic becomes a tab.</p>
+    {{ about_fields(room_for_topics) }}
+    <div class="welcome-actions">
+      <button type="submit" class="primary-btn">Add</button>
+      <a class="quiet-btn" href="/settings?tab={{ tab.slug }}#topics">Cancel</a>
+      <span class="welcome-count" data-about-count aria-live="polite"></span>
+    </div>
+  </form>
+</div>
+{% endif %}
 {% endblock %}

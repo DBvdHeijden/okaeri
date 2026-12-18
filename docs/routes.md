@@ -8,7 +8,7 @@ refused (403).
 | Route | Shows |
 |---|---|
 | `GET /` | The homepage: one tab's stories. `tab` picks the tab, `show` the History view (`opened`, `liked`, `hidden`), `welcome=1` opens the welcome popup |
-| `GET /settings` | Settings, as a panel over the homepage. `tab` is the tab drawn behind it |
+| `GET /settings` | Settings, as a panel over the homepage. `tab` is the tab drawn behind it; `add=1` opens the popup that adds topics |
 | `GET /r/{id}` | Records an open, then redirects to the story. `to=thread` goes to its discussion |
 
 ## Stories
@@ -26,7 +26,7 @@ refused (403).
 | Route | Does |
 |---|---|
 | `POST /settings` | Saves the whole Settings form. The script posts it after every change |
-| `POST /topics` | Adds a topic from a few words (`text`) |
+| `POST /topics` | Adds topics from Settings: `about` (topics), `drop` (sources clicked away) |
 | `POST /sources/add-url` | Adds a feed by URL and follows it. Returns JSON |
 | `POST /sources/import-file` | Imports an OPML or glance.yml file. Returns JSON |
 | `POST /start-over` | Resets `settings.json` and takes back likes and hides |

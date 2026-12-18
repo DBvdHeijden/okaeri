@@ -1,17 +1,16 @@
 {#- The topics editor in Settings: a row per tab; import it with context. Needs tabs, sources and selected;
-    app.js ([data-tabs]) runs it and fills the "tabs" field whenever the form is saved. #}
+    app.js ([data-tabs]) runs it and fills the "tabs" field whenever the form is saved. A tab's sort is set on
+    the homepage; data-sort carries it through a save. #}
 {% macro row_tools(t) %}
-    {#- Both labels, one shown: the button keeps the longer one's width, so the buttons beside it stay put. #}
-    {% if not t.history %}<button type="button" class="link-btn sort-btn" data-sort-tab data-sort="{{ t.sort }}">{% for sort in ("latest", "recommended") %}<span data-label="{{ sort }}">Sort: {{ sort }}</span>{% endfor %}</button>{% endif %}
     <button type="button" class="link-btn" data-hide-tab>{{ "Show" if t.hidden else "Hide" }}</button>
 {%- endmacro %}
 
 {% macro tab_row(t) %}
-<li class="tab-row{% if t.hidden %} is-hidden{% endif %}" data-tab-row{% if t.builtin %} data-builtin="{{ t.slug }}"{% endif %}>
+<li class="tab-row{% if t.hidden %} is-hidden{% endif %}" data-tab-row{% if not t.history %} data-sort="{{ t.sort }}"{% endif %}{% if t.builtin %} data-builtin="{{ t.slug }}"{% endif %}>
   <div class="tab-row-head">
     <span class="tab-title" data-tab-title>{{ t.name }}</span>
     <span class="tab-summary" data-tab-summary>
-      {%- if t.history %}Links you opened{% elif t.media or t.topics or t.sources %}{{ ((t.media | list) + (t.topics | list) + (t.sources | map("source_name") | list)) | join(" · ") }}{% elif t.builtin %}Everything{% else %}No sources yet{% endif -%}
+      {%- if t.history %}Links you opened{% elif t.builtin %}Everything{% elif t.sources %}{{ t.sources | length }} {{ "source" if t.sources | length == 1 else "sources" }}{% elif not (t.media or t.topics) %}No sources yet{% endif -%}
     </span>
     {#- A topic of yours has one button, Edit, with the rest behind it; All and History have nothing to edit. #}
     {% if t.builtin %}{{ row_tools(t) }}{% else %}<button type="button" class="link-btn" data-edit-tab>Edit</button>{% endif %}

@@ -14,7 +14,7 @@ A new install opens the homepage with six starter sources and the welcome popup 
 
 Skip keeps the starter sources.
 
-The popup is in `home.html`. Its script is `map.js` (the map) and `initWelcomeIntro` in `app.js` (the hello card). It opens again at
+The popup is in `home.html`; the input and map are in `_about.html`. Its script is `map.js` (the map) and `initWelcomeIntro` in `app.js` (the hello card). It opens again at
 `/?welcome=1`.
 
 ## How a topic finds its sources
@@ -34,11 +34,14 @@ field, plus feeds you added yourself.
 
 Settings › Topics lists All, your topics and History.
 
-- **Add**: type a few words. Sources are matched as above.
+- **Add a topic**: opens the popup's question and map again (`/settings?add=1`). Type topics, click sources away, Add.
+  Each topic becomes a tab and its sources are followed. Your other topics and sources stay.
 - **Edit**: change the name and tick sources. Every source you follow is offered.
-- **Sort, Hide, Move up, Delete**: per topic.
+- **Hide, Move up, Delete**: per topic.
 
-At most 6 topics. All and History can be hidden and sorted, not removed.
+A tab's sort (Latest or Recommended) is set on the homepage, with the switch above the feed.
+
+At most 6 topics. All and History can be hidden, not removed.
 
 A topic also ranks by its own name and its own ratings. See [ranking.md](ranking.md#topics).
 

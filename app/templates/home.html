@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_about.html" import about_fields %}
 {#- With JS, app.js looks again ([data-refresh]) without a full reload. #}
 {% block head %}{% if pending and not articles %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}{% endblock %}
 {#- Permanent: Turbo keeps this canvas across tab switches, so the figure carries on. #}
@@ -140,7 +141,7 @@
 {% endif %}
 
 {#- The welcome popup (docs/topics.md): a hello card on a new install, then the one question. With JS the
-    inputs make way for the map (map.js). #}
+    inputs make way for the map (_about.html). #}
 {% if welcome %}
 <div class="welcome-backdrop">
   <form class="welcome" method="post" action="/welcome" role="dialog" aria-modal="true" aria-label="Welcome">
@@ -157,24 +158,7 @@
     <div data-welcome-ask>
       <h2>What do you like to read about?</h2>
       <p class="welcome-lede">A few words each. Every topic becomes a tab.</p>
-      <div class="about-map" data-about-map data-max="{{ max_interests }}" hidden>
-        <svg class="about-links" aria-hidden="true"></svg>
-        <p class="about-wait" data-about-wait hidden>Getting the map ready. The first time, that takes a minute or two.</p>
-        <div class="about-tip" data-about-tip hidden></div>
-      </div>
-      <div class="about-entry" data-about-entry hidden>
-        <input type="text" class="about-input" data-about-input maxlength="100" autocomplete="off"{% if not intro %} autofocus{% endif %}
-               placeholder="Type a topic and press Enter, like: black holes" aria-label="Something you'd like to read about">
-        <ul class="about-chips" data-about-chips aria-label="Your interests"></ul>
-      </div>
-      {#- Without JS: one field each for the ones you gave before, and one for more, separated by commas. #}
-      <fieldset class="about-field" data-about-fallback>
-        <legend class="visually-hidden">Your interests</legend>
-        {%- for a in about %}
-        <input type="text" name="about" value="{{ a }}" maxlength="100" aria-label="Interest {{ loop.index }}">
-        {%- endfor %}
-        <input type="text" name="about" maxlength="400" placeholder="Like: black holes, Rust compilers, Dutch politics" aria-label="More interests, separated by commas">
-      </fieldset>
+      {{ about_fields(max_interests, about, not intro) }}
       {#- Start first: Enter in a field sends the form's first button. The stylesheet puts it on the right. #}
       <div class="welcome-actions">
         <button type="submit" class="primary-btn">Start</button>
