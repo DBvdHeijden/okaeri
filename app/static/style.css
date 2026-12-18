@@ -550,17 +550,7 @@ h1 {
   height: min(340px, 100dvh - 570px);
   margin-bottom: 12px;
 }
-/* The card keeps one size: the map has its room before the first topic, and says what comes there. */
-.about-map.empty:not(:has(.about-wait:not([hidden])))::after {
-  content: "Your topics come here, with the sources about them.";
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-  font-size: 14px;
-  animation: fade-in 750ms ease both;
-}
+/* The card keeps one size: the map has its room before the first topic. */
 .welcome .about-field { max-width: none; margin: 0; }
 .welcome-actions { display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; margin-top: 24px; }
 .welcome-count { margin-right: auto; font: 13px var(--mono); color: var(--muted); }
