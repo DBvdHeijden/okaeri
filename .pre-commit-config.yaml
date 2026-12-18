@@ -1,5 +1,5 @@
 # Install once: uv run pre-commit install. Run on everything: uv run pre-commit run --all-files
-exclude: ^app/static/turbo\.js$  # vendored, minified
+exclude: ^app/static/(turbo|motion)\.js$  # vendored, minified
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

@@ -32,6 +32,8 @@ package = false
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+# tests/app mirrors app/: without this, pytest would take tests/app for the package.
+addopts = "--import-mode=importlib"
 
 [tool.ruff]
 line-length = 120
@@ -40,3 +42,6 @@ line-length = 120
 select = ["E", "F", "W", "I", "B", "UP"]
 # E501: long strings and comments the formatter can't wrap. B905: zip(strict=) everywhere is noise here.
 ignore = ["E501", "B905"]
+
+[tool.coverage.report]
+fail_under = 95  # the rest is loading the real model (app/embed.py), which tests never do

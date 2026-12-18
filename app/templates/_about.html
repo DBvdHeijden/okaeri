@@ -1,0 +1,22 @@
+{#- Where you type topics: the welcome popup and Settings › Add a topic. With JS the inputs make way for the
+    map (map.js); the form around it gets them as "about", and the sources you clicked away as "drop". #}
+{% macro about_fields(max, about=[], autofocus=true) %}
+<div class="about-map" data-about-map data-max="{{ max }}" hidden>
+  <svg class="about-links" aria-hidden="true"></svg>
+  <p class="about-wait" data-about-wait hidden>Getting the map ready. The first time, that takes a minute or two.</p>
+  <div class="about-tip" data-about-tip hidden></div>
+</div>
+<div class="about-entry" data-about-entry hidden>
+  <input type="text" class="about-input" data-about-input maxlength="100" autocomplete="off"{% if autofocus %} autofocus{% endif %}
+         placeholder="Type a topic and press Enter, like: black holes" aria-label="Something you'd like to read about">
+  <ul class="about-chips" data-about-chips aria-label="Your topics"></ul>
+</div>
+{#- Without JS: one field each for the ones you gave before, and one for more, separated by commas. #}
+<fieldset class="about-field" data-about-fallback>
+  <legend class="visually-hidden">Your topics</legend>
+  {%- for a in about %}
+  <input type="text" name="about" value="{{ a }}" maxlength="100" aria-label="Topic {{ loop.index }}">
+  {%- endfor %}
+  <input type="text" name="about" maxlength="400" placeholder="Like: black holes, Rust compilers, Dutch politics" aria-label="Topics, separated by commas">
+</fieldset>
+{% endmacro %}

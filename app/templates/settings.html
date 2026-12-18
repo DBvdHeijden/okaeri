@@ -1,95 +1,135 @@
-{% extends "base.html" %}
+{#- Settings: a panel over the homepage, so this extends home.html and fills its overlay. One form; with JS
+    every change is saved at once and one section shows at a time, without it all show and Save is at the bottom. #}
+{% extends "home.html" %}
 {% block title %}Settings · okaeri{% endblock %}
-{% block actions %}
-  <a class="icon-btn" href="/" aria-label="Back to feed" data-back>
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-  </a>
-{% endblock %}
 {% from "_tabs.html" import tab_editor with context %}
 {% from "_dials.html" import dials %}
-{% block content %}
-<header class="masthead">
-  <div>
-    <p class="kicker" lang="ja">設定</p>
-    <h1>Settings</h1>
-    {#- A post, not a link: starting over resets your settings, likes and dislikes. #}
-    <form class="date" method="post" action="/onboarding/redo">Following {{ selected | length | count("source") }} · <span data-confirm><button type="submit" class="date-link" data-ask>Redo onboarding</button><span data-sure hidden>Start over? <button type="submit" class="date-link">Yes</button> · <button type="button" class="date-link" data-cancel>No</button></span></span></form>
-  </div>
-</header>
+{% from "_about.html" import about_fields %}
+{% block overlay %}
+<div class="settings-backdrop" data-settings-close="/?tab={{ tab.slug }}">
+<div class="settings-panel" role="dialog" aria-modal="true" aria-label="Settings">
+<nav class="settings-nav" aria-label="Settings" data-settings-nav>
+  <p class="kicker" lang="ja">設定</p>
+  <a href="#topics">Topics</a>
+  <a href="#sources">Sources</a>
+  <a href="#ranking">Ranking</a>
+  <a href="#general">General</a>
+  <span class="settings-saved" data-saved aria-live="polite"></span>
+</nav>
+<form method="post" action="/settings" class="settings" data-autosave>
+  {#- First in the form: Enter in a field would otherwise press its first button, the topics' Add. #}
+  <button type="submit" hidden></button>
 
-<form method="post" action="/settings" class="folds" data-onboarding>
-  <details class="fold">
-    <summary>
-      <span class="fold-label">Ranking</span>
-      <span class="fold-count">for Recommended</span>
-    </summary>
-    {{ dials(weights) }}
-    {% if has_history %}
-    {#- formaction: this sits inside the settings form, and forms can't nest. #}
-    <p class="weight-foot" data-confirm><button type="submit" class="date-link" formaction="/history/clear" data-ask>Clear history</button><span data-sure hidden>Forget all history? <button type="submit" class="date-link" formaction="/history/clear">Yes</button> · <button type="button" class="date-link" data-cancel>No</button></span></p>
-    {% endif %}
-  </details>
-
-  <details class="fold" data-tabs data-max="{{ max_tabs }}">
-    <summary>
-      <span class="fold-label">Tabs</span>
-      <span class="fold-count" data-tabs-count>{{ tabs | rejectattr("hidden") | list | length }} shown</span>
-    </summary>
+  <section class="settings-section" id="topics" data-tabs>
+    <h2>Topics</h2>
+    <p class="why-note">Each topic is a tab on your homepage.</p>
     {{ tab_editor() }}
-  </details>
+    {% if room_for_topics %}<p class="add-topic"><a class="chip-btn" href="/settings?tab={{ tab.slug }}&add=1#topics">Add a topic</a></p>{% endif %}
+  </section>
 
-  <details class="fold">
-    <summary>
-      <span class="fold-label">Languages</span>
-      <span class="fold-count">{{ spoken | map("language_name") | join(", ") }}</span>
-    </summary>
-    <p class="why-note">Only sources in these languages are listed and followed. Keep at least one.</p>
-    <span class="tag-group">
-      {%- for code, name in languages.items() %}
-      <label class="tag"><input type="checkbox" class="tag-check" name="languages" value="{{ code }}" {% if code in spoken %}checked{% endif %}><span>{{ name }}</span></label>
-      {%- endfor %}
-    </span>
-  </details>
-
-  <details class="fold">
-    <summary>
-      <span class="fold-label">Sources</span>
-      <span class="fold-count" data-selected-count>0 selected</span>
-    </summary>
-    {% include "_imports.html" %}
-    <label class="search">
-      <span class="visually-hidden">Search sources</span>
-      <input type="search" placeholder="Search sources" autocomplete="off" data-source-search>
-    </label>
-    <div class="subfolds">
-      {% for label, sources in groups %}
-      <details class="fold" data-group>
-        <summary>
-          <span class="fold-label">{{ label }}</span>
-          <span class="fold-count" data-group-count>{{ sources | selectattr("id", "in", selected) | list | length }} of {{ sources | length }}</span>
-        </summary>
-        <ul class="sources">
-          {% for s in sources %}
-          <li>
-            <label class="source" data-name="{{ (s.name ~ ' ' ~ s.description ~ ' ' ~ s.site ~ ' ' ~ s.language) | lower }}">
-              <span class="source-text">
-                <span class="source-name">{{ s.name }} <span class="source-site">{{ s.site }} · {{ s.language }}</span></span>
-                <span class="source-desc">{{ s.description }}</span>
-              </span>
-              <input type="checkbox" class="check" aria-label="{{ s.name }}" name="sources" value="{{ s.id }}" {% if s.id in selected %}checked{% endif %}>
-            </label>
-          </li>
-          {% endfor %}
-        </ul>
-      </details>
-      {% endfor %}
-      <p class="empty" hidden data-no-results>No sources match.</p>
+  <section class="settings-section" id="sources" data-sources>
+    <h2>Sources <span class="section-count" data-following>{{ selected | length }} followed</span></h2>
+    {#- Find one to follow: by word, by kind (the two lists, shown by app.js, which does the filtering), or a feed
+        of your own by its URL. #}
+    <div class="source-find">
+      <label class="search">
+        <span class="visually-hidden">Search sources, or paste a feed's URL</span>
+        <input type="search" placeholder="Search, or paste a feed URL" autocomplete="off" data-source-search>
+      </label>
+      <select aria-label="Medium" data-source-filter="medium" hidden>
+        <option value="">Any medium</option>
+        {% for m in media %}<option>{{ m }}</option>{% endfor %}
+      </select>
+      <select aria-label="Field" data-source-filter="topics" hidden>
+        <option value="">Any field</option>
+        {% for topic in topics %}<option>{{ topic }}</option>{% endfor %}
+      </select>
     </div>
-  </details>
+    <p class="source-tools" hidden data-add-feed><button type="button" class="chip-btn">Add this feed</button></p>
+    {% for problem in custom_problems %}<p class="notice">{{ problem }}</p>{% endfor %}
+    <p class="notice" role="status" aria-live="polite" data-notice></p>
+    {#- Every source in your languages, the ones you follow first. With JS only those show, until you search or
+        browse. #}
+    <ul class="sources" data-source-list>
+      {% for s in sources %}
+      <li data-name="{{ (s.name ~ ' ' ~ s.description ~ ' ' ~ s.site ~ ' ' ~ s.language ~ ' ' ~ s.medium ~ ' ' ~ s.tags | join(' ')) | lower }}" data-medium="{{ s.medium }}" data-topics="{{ s.tags | join(' ') }}">
+        {#- One line each; what it is shows as its tooltip. #}
+        <label class="source" title="{{ s.description }}">
+          <span class="source-text">
+            <span class="source-name">{{ s.name }} <span class="source-site">{{ s.medium }} · {{ s.site }}</span></span>
+          </span>
+          <input type="checkbox" class="check" aria-label="{{ s.name }}" name="sources" value="{{ s.id }}" {% if s.id in selected %}checked{% endif %}>
+        </label>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="empty" hidden data-no-results>No sources match that.</p>
+    <p class="source-tools">
+      <button type="button" class="link-btn" data-browse hidden>Browse all {{ sources | length }}</button>
+      <input type="file" accept=".yml,.yaml,.opml,.xml" hidden data-import-file>
+      <button type="button" class="link-btn" data-import=".opml,.xml">Import OPML</button>
+      <button type="button" class="link-btn" data-import=".yml,.yaml">Import glance.yml</button>
+    </p>
+  </section>
 
-  <div class="footer-bar">
-    <span class="footer-note" data-progress aria-live="polite">{{ progress }}</span>
-    <button type="submit" class="primary-btn">Save</button>
-  </div>
+  <section class="settings-section" id="ranking">
+    <h2>Ranking</h2>
+    <p class="why-note">What Recommended goes by.</p>
+    {{ dials(weights) }}
+    <p class="footer-note" data-progress aria-live="polite">{{ progress }}</p>
+  </section>
+
+  <section class="settings-section" id="general">
+    <h2>General</h2>
+    <div class="setting">
+      <label class="setting-label" for="name">Your name</label>
+      <label class="name-field"><input type="text" id="name" name="name" value="{{ name }}" placeholder="Your first name" maxlength="40" autocomplete="given-name"></label>
+    </div>
+    <div class="setting">
+      <span class="setting-label">Languages <span class="weight-what">only sources in these are listed and followed</span></span>
+      <span class="tag-group">
+        {%- for code, language in languages.items() %}
+        <label class="tag"><input type="checkbox" class="tag-check" name="languages" value="{{ code }}" {% if code in spoken %}checked{% endif %}><span>{{ language }}</span></label>
+        {%- endfor %}
+      </span>
+    </div>
+    <div class="setting">
+      <span class="setting-label">Stories open <span class="weight-what">when you click one</span></span>
+      <span class="tag-group">
+        <label class="tag"><input type="radio" class="tag-check" name="links" value="new" {% if links == "new" %}checked{% endif %}><span>in a new tab</span></label>
+        <label class="tag"><input type="radio" class="tag-check" name="links" value="same" {% if links == "same" %}checked{% endif %}><span>in this tab</span></label>
+      </span>
+    </div>
+
+    {#- What can't be taken back, together and apart from the rest. formaction, as above. #}
+    <div class="danger">
+      {% if has_history %}
+      <p data-confirm><button type="submit" class="date-link" formaction="/history/clear" data-ask>Clear history</button><span data-sure hidden>Forget every story you opened, liked or hid? <button type="submit" class="date-link" formaction="/history/clear">Yes</button> · <button type="button" class="date-link" data-cancel>No</button></span></p>
+      {% endif %}
+      <p data-confirm><button type="submit" class="date-link" formaction="/start-over" data-ask>Start over</button><span data-sure hidden>Reset every setting, and your likes and hides? <button type="submit" class="date-link" formaction="/start-over">Yes</button> · <button type="button" class="date-link" data-cancel>No</button></span></p>
+    </div>
+  </section>
+
+  <noscript><div class="footer-bar"><span></span><button type="submit" class="primary-btn">Save</button></div></noscript>
 </form>
+<a class="icon-btn settings-close" href="/?tab={{ tab.slug }}" aria-label="Close settings">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+</a>
+</div>
+</div>
+{#- Add a topic: the welcome popup's question and map again, over the panel. #}
+{% if adding %}
+<div class="welcome-backdrop" data-settings-close="/settings?tab={{ tab.slug }}#topics">
+  <form class="welcome" method="post" action="/topics" role="dialog" aria-modal="true" aria-label="Add a topic">
+    <h2>What else do you like to read about?</h2>
+    <p class="welcome-lede">A few words each. Every topic becomes a tab.</p>
+    {{ about_fields(room_for_topics) }}
+    <div class="welcome-actions">
+      <button type="submit" class="primary-btn">Add</button>
+      <a class="quiet-btn" href="/settings?tab={{ tab.slug }}#topics">Cancel</a>
+      <span class="welcome-count" data-about-count aria-live="polite"></span>
+    </div>
+  </form>
+</div>
+{% endif %}
 {% endblock %}

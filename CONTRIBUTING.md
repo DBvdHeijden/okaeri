@@ -19,7 +19,7 @@ On Windows, set variables in PowerShell first, like `$env:OKAERI_DB = "$env:TEMP
 only runs on the default port. Windows support is new and lightly tested, so bug reports and fixes from Windows
 users are especially welcome.
 
-On first run you're sent to onboarding. Nothing is fetched until you pick sources.
+On first run the homepage opens with a few starter sources (`app/defaults.json`) and the welcome popup.
 
 To see what the embeddings consider close:
 
@@ -28,7 +28,7 @@ uv run scripts/similar.py "protein folding"   # feed items nearest to a search q
 uv run scripts/similar.py --item <id>         # nearest to an article; the id is the one in /r/<id>
 ```
 
-[docs/architecture.md](docs/architecture.md) shows how the pieces fit together.
+[docs/](docs/README.md) explains how okaeri works. Start with [docs/architecture.md](docs/architecture.md).
 
 ## How we write code
 
@@ -54,7 +54,7 @@ Using an AI agent or vibe coding is fine. A lot of okaeri was built that way. Bu
 ## Common changes
 
 - **Adding a source:** add an entry to `catalog/sources.json`, with one medium and up to two topics from
-  `catalog/tags.json`. Then run `uv run scripts/sample_sources.py`, so onboarding can match against its titles. It
+  `catalog/tags.json`. Then run `uv run scripts/sample_sources.py`, so topics can match against its titles. It
   also writes `catalog/vectors.npz`; after editing just a description, `uv run python -m app.embed catalog` does that.
 - **Changing the ranking:** all of it goes through `rank()` in `app/rank.py`. Update
   [docs/ranking.md](docs/ranking.md) in the same PR.

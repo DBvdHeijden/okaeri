@@ -1,5 +1,5 @@
-"""Write each source's latest titles into catalog/sources.json, so onboarding can match your interests against what a
-source actually publishes, not just its description. Then embed the catalog into catalog/vectors.npz, so onboarding's
+"""Write each source's latest titles into catalog/sources.json, so the welcome popup can match your topics against what a
+source actually publishes, not just its description. Then embed the catalog into catalog/vectors.npz, so the popup's
 map doesn't have to. Rerun when you add sources, or now and then.
 
     uv run scripts/sample_sources.py

@@ -16,8 +16,8 @@
   {%- for font in ("plex-sans", "plex-mono-400", "plex-mono-500", "plex-sans-jp-500") %}
   <link rel="preload" href="/static/fonts/{{ font }}.woff2" as="font" type="font/woff2" crossorigin>
   {%- endfor %}
-  {#- Turbo fetches each next page and swaps it into this one, so the window is never blank between pages (Firefox
-      flashes one between whole page loads). "reload": a page that comes with a changed file is loaded in full. #}
+  {#- Turbo swaps pages in place, so the window is never blank between them. "reload": a changed file loads the
+       page in full. #}
   <meta name="view-transition" content="same-origin">
   <meta name="turbo-cache-control" content="no-preview">
   <link rel="stylesheet" href="{{ static('style.css') }}" data-turbo-track="reload">
@@ -25,6 +25,8 @@
       drawn unstyled. Firefox otherwise may paint before style.css is in. #}
   <script>0</script>
   <script src="{{ static('turbo.js') }}" defer data-turbo-track="reload"></script>
+  <script src="{{ static('motion.js') }}" defer data-turbo-track="reload"></script>
+  <script src="{{ static('map.js') }}" defer data-turbo-track="reload"></script>
   <script src="{{ static('app.js') }}" defer data-turbo-track="reload"></script>
   <script src="{{ static('lorenz.js') }}" defer data-turbo-track="reload"></script>
 </head>

@@ -378,3 +378,7 @@ def _merge(groups: dict[str, list[tuple]], sources: dict[str, Source]) -> list[A
 @cache
 def open_store(path: Path) -> Store:
     return Store(path)
+
+
+def store() -> Store:
+    return open_store(default_path())

@@ -1,26 +1,27 @@
-/* Served from here rather than Google Fonts: no wait on another site before the page can draw.
-   The Japanese file holds only the glyphs of the kickers (おかえり, はじめまして, 設定); add new ones to it. */
+/* ═══ Fonts and colours ═══ */
+
+/* Fonts are served locally. The Japanese file holds only the kickers' glyphs (おかえり, 設定): add new ones to it. */
 @font-face { font-family: "IBM Plex Sans"; font-weight: 400 600; font-display: swap; src: url(fonts/plex-sans.woff2) format("woff2"); }
 @font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url(fonts/plex-mono-400.woff2) format("woff2"); }
 @font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url(fonts/plex-mono-500.woff2) format("woff2"); }
 @font-face { font-family: "IBM Plex Sans JP"; font-weight: 500; font-display: swap; src: url(fonts/plex-sans-jp-500.woff2) format("woff2"); }
-
 :root {
-  --bg: #FBFBFA;
-  --text: #22221F;
-  --muted: #6B6B66;
-  --line: #E8E8E5;
-  --chip: #EFEFEC;
-  --warm: #CC6526;      /* the name, the top of the figure, and what's highlighted */
+  /* Light: warm paper rather than white, so a window full of it isn't glaring. */
+  --bg: #F4F1EA;
+  --text: #2A2722;
+  --muted: #6A665E;
+  --line: #E1DCD0;
+  --chip: #EAE6DB;
+  --warm: #C25A1E;      /* the name, the top of the figure, and what's highlighted */
   --warm-end: #D98A22;  /* where the figure's gradient ends */
   --accent: var(--warm);  /* focus, hover, notes: follows the theme's --warm */
   --dim: rgb(0 0 0 / 0.06);  /* over the page, around a story's preview card */
   --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", "IBM Plex Sans JP", ui-monospace, "SF Mono", Menlo, monospace;
-  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);  /* things arriving: quick, then settling */
+  /* For arrivals. The curve of app.js's SPRING: String(Motion.spring(0.32, 0)). */
+  --ease-out: linear(0, 0.0953, 0.2765, 0.4588, 0.6118, 0.7294, 0.8153, 0.876, 0.9177, 0.946, 0.9648, 0.9773, 0.9854, 0.9907, 0.9941, 0.9962, 0.9976, 0.9985, 0.9991, 1);
   color-scheme: light;
 }
-
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #191918;
@@ -34,7 +35,6 @@
     color-scheme: dark;
   }
 }
-
 :root[data-theme="dark"] {
   --bg: #191918;
   --text: #D4D4CF;
@@ -46,7 +46,6 @@
   --dim: rgb(0 0 0 / 0.22);
   color-scheme: dark;
 }
-
 /* Theme button: a sun in light mode, a moon in dark, by the same rules as the colours above. */
 .theme-moon { display: none; }
 @media (prefers-color-scheme: dark) {
@@ -56,11 +55,14 @@
 :root[data-theme="dark"] .theme-sun { display: none; }
 :root[data-theme="dark"] .theme-moon { display: block; }
 
+
+/* ═══ Base ═══ */
+
 *, *::before, *::after { box-sizing: border-box; }
-
-/* Stable: pages that scroll and pages that don't keep the column in the same place. */
-html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
-
+html { -webkit-text-size-adjust: 100%; }
+/* No scroll bars, anywhere: what's longer than its box still scrolls (wheel, trackpad, keys), without a bar. */
+* { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
 body {
   margin: 0;
   background: var(--bg);
@@ -68,47 +70,13 @@ body {
   font: 400 16px/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
 }
-
 a { color: inherit; }
-
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 6px;
 }
-
 button { font: inherit; color: inherit; }
-
-/* Hover states ease in rather than snap; buttons give a little when pressed. */
-:is(.icon-btn, .tabs a, .view-switch :is(a, button), .quiet-btn, .chip-btn, .link-btn, .title, .meta a, .date-link) {
-  transition: background-color 140ms ease, color 140ms ease, font-weight 140ms ease, transform 100ms ease;
-}
-:is(.icon-btn, .chip-btn):active { transform: scale(0.96); }
-
-/* Page changes (Turbo, see base.html): the header, the top buttons and the footer stay where they are and change in
-   place, while the rest moves on: left for a step forward, right for a step back (app.js sets data-nav). Staying on
-   the same page (tabs, views, saving) only crossfades. The theme switch has its own, further down. */
-.masthead { view-transition-name: masthead; }
-.top-actions { view-transition-name: actions; }
-.footer-bar { view-transition-name: footer; }
-::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
-  animation-duration: 220ms;
-  animation-timing-function: var(--ease-out);
-}
-/* At their own size, not stretched to the other page's: onboarding is wider, and the top buttons vary in number. */
-::view-transition-old(masthead), ::view-transition-new(masthead),
-::view-transition-old(footer), ::view-transition-new(footer) { width: auto; }
-::view-transition-old(actions), ::view-transition-new(actions) { width: auto; left: auto; right: 0; }
-:root[data-nav="forward"] { --page-shift: 16px; }
-:root[data-nav="back"] { --page-shift: -16px; }
-::view-transition-old(root) { animation-name: page-out; }
-::view-transition-new(root) { animation-name: page-in; }
-@keyframes page-out { to { opacity: 0; translate: calc(var(--page-shift, 0px) * -1) 0; } }
-@keyframes page-in { from { opacity: 0; translate: var(--page-shift, 0px) 0; } }
-
-/* Shown by Turbo when a page takes a moment to come. */
-.turbo-progress-bar { height: 2px; background: var(--accent); }
-
 .visually-hidden {
   position: absolute;
   width: 1px; height: 1px;
@@ -116,39 +84,25 @@ button { font: inherit; color: inherit; }
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* Shown by Turbo when a page takes a moment to come. */
+.turbo-progress-bar { height: 2px; background: var(--accent); }
 
+
+/* ═══ Page layout ═══ */
+
+/* The homepage doesn't scroll: app.js cuts the feed into pages (data-paged). Without JS it scrolls. */
+html:has(.feed[data-paged]) { overflow: hidden; overscroll-behavior: none; }
 .page {
   max-width: 680px;
   margin-left: clamp(0px, 10vw, 160px);
   padding: 40px 16px 48px;
 }
+/* A quiet button on the left lines its text up with the column, not its hover background. */
 
-/* Onboarding uses the full width, in columns, so each step fits on fewer screens. */
-.page.wide { max-width: 1040px; }
-/* The footer sits at the bottom of the window on every step, short or long, so Next doesn't move.
-   No bottom padding: a short page then puts it exactly where sticky holds it on a long one. */
-.page.wide { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 0; }
-.page.wide > form { flex: 1; display: flex; flex-direction: column; gap: 40px; }
-.page.wide .footer-bar { margin-top: auto; }
-.page.wide .footer-bar .primary-btn { min-width: 104px; justify-content: center; }  /* Next and Done: same size, so Back stays put */
-/* Steps 6 and 7: the stories on the left; on the right a butterfly that fills in as you rate (6), or the dials
-   that pick the stories (7). Stacked when narrow. */
-.rate-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 48px; align-items: start; margin-bottom: 40px; }
-.learning { display: block; width: 100%; max-width: 360px; aspect-ratio: 1; margin: 0 auto; }  /* about the homepage's size */
-@media (max-width: 760px) {
-  .rate-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+@media (max-width: 480px) {
+  .page { padding-top: 24px; }
+  h1 { font-size: 24px; }
 }
-.columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 48px;
-  align-items: start;
-}
-@media (max-width: 680px) { .columns { grid-template-columns: minmax(0, 1fr); } }
-/* One list in two columns (step 4's fields), so it fits the window like two lists side by side. */
-.sources.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; }
-@media (max-width: 680px) { .sources.split { grid-template-columns: minmax(0, 1fr); } }
-
 .top-actions {
   position: absolute;
   z-index: 1;
@@ -157,7 +111,31 @@ button { font: inherit; color: inherit; }
   display: flex;
   gap: 4px;
 }
+/* Header */
 
+.masthead .name { color: var(--warm); }
+.masthead { margin-bottom: 20px; }
+.kicker {
+  margin: 0 0 6px;
+  font: 500 13px/1 var(--mono);
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+h1 {
+  margin: 0;
+  text-wrap: balance;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.date {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+.date a, .date-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.date-link { padding: 0; border: 0; background: none; cursor: pointer; }
+.date a:hover, .date-link:hover { color: var(--text); }
 /* Lorenz attractor in the empty space right of the column (wide screens only) */
 
 .lorenz {
@@ -171,44 +149,34 @@ button { font: inherit; color: inherit; }
   /* Own transition layer, so the theme switch doesn't freeze it in a snapshot. */
   view-transition-name: lorenz;
 }
-
-:root[data-theme-transition]::view-transition-old(lorenz) { display: none; }
-:root[data-theme-transition]::view-transition-new(lorenz) { animation: none; }
-
 @media (min-width: 1200px) {
   .lorenz { display: block; }
 }
+/* What a step still needs before Next: in the footer, beside the count. */
 
-/* Header */
-
-.masthead .name { color: var(--warm); }
-
-.masthead { margin-bottom: 20px; }
-
-.kicker {
-  margin: 0 0 6px;
-  font: 500 13px/1 var(--mono);
-  color: var(--muted);
-  letter-spacing: 0.04em;
-}
-
-h1 {
-  margin: 0;
-  text-wrap: balance;
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.date {
-  margin: 2px 0 0;
+.footer-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 40px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
   color: var(--muted);
 }
-.date a, .date-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.date-link { padding: 0; border: 0; background: none; cursor: pointer; }
-.date a:hover, .date-link:hover { color: var(--text); }
+.footer-note { font: 13px var(--mono); color: var(--muted); }
 
+
+/* ═══ Controls: buttons, chips, fields ═══ */
+
+/* Hover states ease in rather than snap; buttons give a little when pressed. */
+:is(.icon-btn, .tabs a, .view-switch :is(a, button), .quiet-btn, .chip-btn, .link-btn, .title, .meta a, .date-link) {
+  transition: background-color 140ms ease, color 140ms ease, font-weight 140ms ease, transform 100ms ease;
+}
+:is(.icon-btn, .chip-btn):active { transform: scale(0.96); }
 .icon-btn {
   display: inline-grid;
   place-items: center;
@@ -223,186 +191,6 @@ h1 {
   text-decoration: none;
 }
 .icon-btn:hover { background: var(--chip); color: var(--text); }
-
-/* Tabs */
-
-.tabs {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.tabs a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 8px;
-  color: var(--muted);
-  text-decoration: none;
-  white-space: nowrap;
-  font-size: 15px;
-}
-.tabs a:hover { color: var(--text); background: var(--chip); }
-.tabs a[aria-current="page"] { color: var(--text); font-weight: 500; }
-.tabs a[aria-current="page"]:hover { background: none; }
-.tabs a[data-history]:last-child { margin-left: auto; }
-
-/* Under the tabs: Latest · Recommended, or History's Opened · Liked · Hidden. Quieter than the tabs. */
-.view-switch { display: flex; gap: 2px; margin: 0 0 8px -10px; }
-.view-switch a, .view-switch button {
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  font: 13px var(--mono);
-  color: var(--muted);
-  text-decoration: none;
-  cursor: pointer;
-}
-.view-switch :is(a, button):hover { color: var(--text); background: var(--chip); }
-.view-switch [aria-current] { color: var(--text); }
-.view-switch [aria-current]:hover { background: none; }
-.field-count { color: var(--muted); }
-.history-undo { align-self: center; }
-
-/* Feed */
-
-.feed {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--line);
-}
-
-.row { border-bottom: 1px solid var(--line); }
-.row form { display: contents; }
-
-.row-body {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 6px 0;
-  min-height: 44px;
-}
-
-.row-text { flex: 1; min-width: 0; }
-
-.title {
-  font-weight: 500;
-  line-height: 1.35;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-/* A story title always takes two lines: a short one keeps the space, a long one ends in "…" (the whole title is its
-   tooltip). With the meta line kept to one, every story row is as tall as the next, so lists don't jump as stories
-   come and go, and step 7's dials stay put. */
-.title, .rate-row .source-name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  height: 2lh;
-}
-/* On the homepage the row keeps that two-line height, but a one-line title sits in the middle of it, not at the top. */
-.row-text { display: flex; flex-direction: column; justify-content: center; height: calc(2 * 1.35em + 1px + 12.5px * 1.4); }
-.row .title { height: auto; }
-.title:hover { color: var(--accent); }
-.title:visited { color: var(--muted); }
-
-/* Under a title: quieter than the muted text elsewhere, its parts split by a dash (one span each). */
-.meta {
-  display: flex;
-  column-gap: 0.4em;
-  white-space: nowrap;
-  overflow: hidden;
-  margin: 1px 0 0;
-  color: color-mix(in srgb, var(--muted) 75%, var(--bg));
-  font-size: 12.5px;
-  line-height: 1.4;
-}
-.meta > span + span::before { content: "\2013"; margin-right: 0.4em; }
-.meta a { color: inherit; text-decoration: none; }
-.stat svg { vertical-align: -2px; margin-right: 3px; }  /* inline, so the dash before it stays on the line */
-.meta a:hover { color: var(--text); }
-
-/* .row: to outrank the shared hover transition above, which would drop the fade. */
-.row .hide-btn {
-  align-self: center;
-  margin: -6px -8px -6px 0;
-  opacity: 0;
-  transition: opacity 120ms ease, background-color 140ms ease, color 140ms ease, transform 100ms ease;
-}
-.row:hover .hide-btn,
-.row:focus-within .hide-btn { opacity: 1; }
-@media (hover: none) { .row .hide-btn { opacity: 1; } }
-
-/* Hovering a story shows the start of it, as the feed gave it, in a card: to its right where there's room, else over
-   the rows below (app.js sets data-beside, and data-above for stories low in the window, where the card opens upwards).
-   It waits a moment, so skimming down the list doesn't flash cards, and lets the mouse through, so moving on hands
-   over to the next story's card. On the homepage and in onboarding (steps 6 and 7). */
-:is(.row, .rate-row) { position: relative; }
-.preview { display: none; }
-@media (hover: hover) {
-  .preview {
-    display: block;
-    position: absolute;
-    top: 100%;
-    left: -16px;
-    right: -16px;
-    z-index: 2;
-    padding: 12px 16px;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 1.5;
-    pointer-events: none;
-    visibility: hidden;
-    opacity: 0;
-    translate: 0 4px;  /* it rises into place; one opening upwards comes down */
-    transition: opacity 120ms ease, translate 120ms ease, visibility 0s 120ms;
-  }
-  [data-above] > .preview { top: auto; bottom: 100%; translate: 0 -4px; }
-  [data-beside] > .preview { top: 0; bottom: auto; left: calc(100% + 32px); right: auto; width: 320px; }
-  [data-beside][data-above] > .preview { top: auto; bottom: 0; }
-  /* The screen dims a little around the card, the story too: a layer over the story, under the card, whose shadow
-     covers the rest. It fades on its own time (the card's fade would take a shadow of its own along). The story
-     stays on top until the dim has gone. */
-  :is(.row, .rate-row):has(> .preview) { transition: z-index 0s 300ms; }
-  :is(.row, .rate-row):has(> .preview)::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    background: var(--dim);
-    box-shadow: 0 0 0 100vmax var(--dim);
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 300ms ease;
-  }
-  :is(.row, .rate-row):is(:hover, :has(:is(.title, .source-name):focus-visible))::after {
-    opacity: 1;
-    transition: opacity 300ms ease 350ms;
-  }
-  /* Each row is its own layer (its entrance animation stays applied), so the open one has to come first. */
-  :is(.row, .rate-row):is(:hover, :has(:is(.title, .source-name):focus-visible)) { z-index: 1; }
-  :is(.row, .rate-row):is(:hover, :has(:is(.title, .source-name):focus-visible)) > .preview {
-    visibility: visible;
-    opacity: 1;
-    translate: none;
-    transition: opacity 160ms ease 350ms, translate 220ms var(--ease-out) 350ms, visibility 0s 350ms;
-  }
-}
-.preview p { margin: 0; overflow-wrap: anywhere; }
-.preview .preview-title { color: var(--text); font-weight: 500; margin-bottom: 4px; }
-
-
 .link-btn {
   min-height: 44px;
   padding: 0 4px;
@@ -412,47 +200,6 @@ h1 {
   cursor: pointer;
 }
 .link-btn:hover { color: var(--text); text-decoration: underline; }
-
-/* JS fits the feed to the viewport (see app.js); hold it back until then so it doesn't flash.
-   Without JS the list scrolls and "Show more" links to the next ?n=. */
-@media (scripting: enabled) { .feed:not([data-paged]) { visibility: hidden; } }
-.feed[data-paged] ~ [data-more] { display: none; }
-
-/* Rows load in top to bottom (--i is the row's position on the page, set by app.js), the feed's and onboarding's;
-   a story that replaces one you rated has no --i, so it comes in at once. */
-:is(.row, .rate-row).entering { animation: row-in 260ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 25ms); }
-:is(.row, .rate-row).leaving { animation: row-out 120ms ease-in both; }
-@keyframes row-in { from { opacity: 0; transform: translateY(6px); } }
-@keyframes row-out { to { opacity: 0; transform: translateY(-3px); } }
-.row[data-off] { display: none; }
-
-.pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  margin-top: 8px;
-}
-.pager[hidden] { display: none; }
-
-.page-num {
-  min-width: 2ch;
-  text-align: center;
-  font: 400 13px/1 var(--mono);
-  color: var(--muted);
-}
-
-.empty { color: var(--muted); padding: 24px 0; }
-
-/* Onboarding */
-
-.imports {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
 .chip-btn {
   min-height: 44px;
   padding: 0 16px;
@@ -463,34 +210,49 @@ h1 {
   font-size: 15px;
 }
 .chip-btn:hover { background: var(--chip); }
-
-.add-url {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  flex-basis: 100%;
-}
-.add-url[hidden] { display: none; }
-.add-url :is(input, select) {
+.primary-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
+  padding: 0 22px;
+  border: 0;
   border-radius: 8px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 500;
+  cursor: pointer;
 }
-.add-url input { flex: 1 1 280px; }
-.add-url input:focus-visible, .add-url select:focus-visible { border-color: var(--accent); outline-offset: 0; }
-
-.notice {
-  flex-basis: 100%;
-  margin: 0;
+.primary-btn { transition: opacity 140ms ease, transform 100ms ease; }
+.primary-btn:hover { opacity: 0.88; }
+.primary-btn:active { transform: scale(0.98); }
+/* A secondary action next to .primary-btn: quiet like the tabs until hovered. */
+.quiet-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
   color: var(--muted);
-  font-size: 14px;
-  min-height: 1.5em;
+  text-decoration: none;
+  font-size: 15px;
 }
-
+.quiet-btn:hover { color: var(--text); background: var(--chip); }
+.tag-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { position: relative; display: inline-flex; align-items: center; min-height: 36px; cursor: pointer; }
+.tag[hidden] { display: none; }
+.tag-check { position: absolute; opacity: 0; pointer-events: none; }
+.tag span {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font: 12px var(--mono);
+  color: var(--muted);
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.tag:hover span { border-color: var(--muted); }
+.tag-check:checked + span { background: var(--text); border-color: var(--text); color: var(--bg); }
+.tag-check:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .search input {
   width: 100%;
   min-height: 44px;
@@ -504,8 +266,7 @@ h1 {
 .search input::placeholder { color: var(--muted); }
 :is(.search input, .name-field input, .about-field input, .about-input, .tab-name) { transition: border-color 140ms ease; }
 .search input:focus-visible { border-color: var(--accent); outline-offset: 0; }
-
-/* Onboarding step 1: one field, like the search box but bigger. */
+/* A text field for a name. */
 .name-field { display: block; max-width: 420px; }
 .name-field input {
   width: 100%;
@@ -532,9 +293,279 @@ h1 {
 }
 :is(.name-field, .about-field) input::placeholder { color: var(--muted); }
 :is(.name-field, .about-field, .about-entry) input:focus-visible { border-color: var(--accent); outline-offset: 0; }
+.notice {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  min-height: 1.5em;
+}
+.notice:empty { display: none; }
 
-/* Step 3's map (app.js: initAboutMap): your interests as warm points, their sources around them as small dots with
-   a thread back. Everything is placed by translate from the top left corner. */
+
+/* ═══ Homepage: tabs and views ═══ */
+
+/* Tabs */
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 8px;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: 15px;
+}
+.tabs a:hover { color: var(--text); background: var(--chip); }
+.tabs a[aria-current="page"] { color: var(--text); font-weight: 500; }
+.tabs a[aria-current="page"]:hover { background: none; }
+.tabs a[data-history]:last-child { margin-left: auto; }
+/* Under the tabs: Latest · Recommended, or History's Opened · Liked · Hidden. Quieter than the tabs. */
+.view-switch { display: flex; gap: 2px; margin: 0 0 8px -10px; }
+.view-switch a, .view-switch button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: 13px var(--mono);
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+.view-switch :is(a, button):hover { color: var(--text); background: var(--chip); }
+.view-switch [aria-current] { color: var(--text); }
+.view-switch [aria-current]:hover { background: none; }
+.history-undo { align-self: center; }
+
+
+/* ═══ Homepage: the feed ═══ */
+
+/* Feed */
+
+.feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.row { border-bottom: 1px solid var(--line); }
+.row form { display: contents; }
+.row-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 6px 0;
+  min-height: 44px;
+}
+.row-text { flex: 1; min-width: 0; }
+.title {
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+/* A title takes two lines at most; a longer one ends in "…". Rows are equally tall, so lists don't jump. */
+.title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  height: 2lh;
+}
+/* A one-line title sits in the middle of the row. */
+.row-text { display: flex; flex-direction: column; justify-content: center; height: calc(2 * 1.35em + 1px + 12.5px * 1.4); }
+.row .title { height: auto; }
+.title:hover { color: var(--accent); }
+.title:visited { color: var(--muted); }
+/* Under a title: quieter than the muted text elsewhere, its parts split by a dash (one span each). */
+.meta {
+  display: flex;
+  column-gap: 0.4em;
+  white-space: nowrap;
+  overflow: hidden;
+  margin: 1px 0 0;
+  color: color-mix(in srgb, var(--muted) 75%, var(--bg));
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.meta > span + span::before { content: "\2013"; margin-right: 0.4em; }
+.meta a { color: inherit; text-decoration: none; }
+.stat svg { vertical-align: -2px; margin-right: 3px; }
+  /* inline, so the dash before it stays on the line */
+.meta a:hover { color: var(--text); }
+/* .row: to outrank the shared hover transition above, which would drop the fade. */
+.row .hide-btn {
+  align-self: center;
+  margin: -6px -8px -6px 0;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 140ms ease, color 140ms ease, transform 100ms ease;
+}
+.row:hover .hide-btn,
+.row:focus-within .hide-btn { opacity: 1; }
+@media (hover: none) { .row .hide-btn { opacity: 1; } }
+/* Like sits beside hide and shows with it; a story you liked keeps its heart, filled. */
+.row .like-btn {
+  align-self: center;
+  margin: -6px -4px -6px 0;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 140ms ease, color 140ms ease, transform 100ms ease;
+}
+.row:hover .like-btn,
+.row:focus-within .like-btn,
+.row .like-btn[aria-pressed="true"] { opacity: 1; }
+.like-btn[aria-pressed="true"] { color: var(--warm); }
+.like-btn[aria-pressed="true"] svg { fill: currentColor; }
+@media (hover: none) { .row .like-btn { opacity: 1; } }
+/* Hovering a story shows its summary in a card: beside it if there's room, else below or above (app.js sets
+   data-beside, data-above). It waits a moment, so skimming doesn't flash cards. */
+.row { position: relative; }
+.preview { display: none; }
+@media (hover: hover) {
+  .preview {
+    display: block;
+    position: absolute;
+    top: 100%;
+    left: -16px;
+    right: -16px;
+    z-index: 2;
+    padding: 12px 16px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    translate: 0 4px;  /* it rises into place; one opening upwards comes down */
+    transition: opacity 120ms ease, translate 120ms ease, visibility 0s 120ms;
+  }
+  [data-above] > .preview { top: auto; bottom: 100%; translate: 0 -4px; }
+  [data-beside] > .preview { top: 0; bottom: auto; left: calc(100% + 32px); right: auto; width: 320px; }
+  [data-beside][data-above] > .preview { top: auto; bottom: 0; }
+  /* The page dims a little around the card and its story. */
+  .row:has(> .preview) { transition: z-index 0s 300ms; }
+  .row:has(> .preview)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: var(--dim);
+    box-shadow: 0 0 0 100vmax var(--dim);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 300ms ease;
+  }
+  .row:is(:hover, :has(:is(.title, .source-name):focus-visible))::after {
+    opacity: 1;
+    transition: opacity 300ms ease 350ms;
+  }
+  /* Each row is its own layer (its entrance animation stays applied), so the open one has to come first. */
+  .row:is(:hover, :has(:is(.title, .source-name):focus-visible)) { z-index: 1; }
+  .row:is(:hover, :has(:is(.title, .source-name):focus-visible)) > .preview {
+    visibility: visible;
+    opacity: 1;
+    translate: none;
+    transition: opacity 160ms ease 350ms, translate 220ms var(--ease-out) 350ms, visibility 0s 350ms;
+  }
+}
+.preview p { margin: 0; overflow-wrap: anywhere; }
+.preview .preview-title { color: var(--text); font-weight: 500; margin-bottom: 4px; }
+/* Hidden until app.js has paged the feed, so it doesn't flash. Without JS "Show more" links to the next ?n=. */
+@media (scripting: enabled) { .feed:not([data-paged]) { visibility: hidden; } }
+.feed[data-paged] ~ [data-more] { display: none; }
+/* Rows load in top to bottom. --i is the row's place on the page (app.js). */
+.row.entering { animation: row-in 260ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 25ms); }
+.row.leaving { animation: row-out 120ms ease-in both; }
+@keyframes row-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes row-out { to { opacity: 0; transform: translateY(-3px); } }
+.row[data-off] { display: none; }
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+.pager[hidden] { display: none; }
+.page-num {
+  min-width: 2ch;
+  text-align: center;
+  font: 400 13px/1 var(--mono);
+  color: var(--muted);
+}
+.empty { color: var(--muted); padding: 24px 0; }
+
+
+/* ═══ Welcome popup ═══ */
+
+/* The welcome popup: a card over the dimmed homepage. */
+.welcome-backdrop {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  /* From a set height down, not centred: the card then grows downwards only when the map opens in it. */
+  place-items: start center;
+  padding: min(16vh, 140px) 16px 16px;
+  background: rgb(0 0 0 / 0.68);
+  animation: fade-in 750ms ease both;
+}
+.welcome {
+  width: min(760px, 100%);
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 24px 64px -16px rgb(0 0 0 / 0.5);
+  animation: welcome-in 1050ms var(--ease-out) both;
+}
+/* The hello card before the question: small and centred. */
+.welcome:has([data-welcome-ask][hidden]) { width: min(400px, 100%); padding: 40px 32px 32px; }
+.welcome-intro { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.welcome-intro[hidden] { display: none; }
+.welcome-mark { margin-bottom: 20px; border-radius: 10px; }
+.welcome-intro .welcome-lede { margin: 10px 0 28px; text-wrap: balance; }
+.welcome-intro .primary-btn { align-self: stretch; justify-content: center; }
+.welcome-intro .primary-btn[hidden] { display: none; }
+.welcome h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.welcome-lede { margin: 8px 0 12px; color: var(--muted); }
+/* Without JS the intro and the question show together: some air between them. */
+[data-welcome-intro] + [data-welcome-ask]:not([hidden]) { margin-top: 32px; }
+/* The map has the popup's height to itself: the popup doesn't grow with it. */
+.welcome .about-map {
+  flex: none;
+  height: min(340px, 100dvh - 520px);
+  margin-bottom: 12px;
+  transition: height 1050ms var(--ease-out), margin 1050ms var(--ease-out), opacity 750ms ease;
+}
+/* Until the first topic there's just the field: the map opens when it has something to show. */
+.welcome .about-map.closed { height: 0; min-height: 0; margin-bottom: 0; opacity: 0; overflow: hidden; }
+.welcome .about-field { max-width: none; margin: 0; }
+.welcome-actions { display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; margin-top: 24px; }
+.welcome-count { margin-right: auto; font: 13px var(--mono); color: var(--muted); }
+.welcome-actions .quiet-btn { border: 0; background: none; cursor: pointer; }
+.welcome-actions .quiet-btn:hover { background: var(--chip); }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes welcome-in { from { opacity: 0; transform: translateY(6px); } }
+
+
+/* ═══ Welcome popup: the map ═══ */
+
+/* The welcome popup's map (map.js): topics as warm points, their sources as small dots with a
+   thread back. Everything is placed by translate from the top left. */
 /* It takes the height the rest of the step leaves, so more chips make it smaller instead of the page longer. */
 .about-map { position: relative; flex: 1 1 0; min-height: 180px; max-height: 560px; }
 .about-links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
@@ -561,8 +592,12 @@ h1 {
   animation: point-in 300ms ease-out backwards;
   transition: opacity 300ms ease, scale 200ms var(--ease-out), background-color 200ms ease;
 }
+.about-source { cursor: pointer; }
 .about-source.leaving { opacity: 0; }
-/* Hovering a point (app.js: focus) lights it, its threads and the points at their other ends; the rest steps back. */
+/* Left out (a click): a ring instead of a dot. */
+.about-source.off, .about-source.off.lit { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--muted); }
+.about-hint { display: block; margin-top: 4px; font: 12.5px var(--mono); color: var(--muted); }
+/* Hovering a point lights it and what it's tied to; the rest steps back. */
 .about-map.focused :is(.about-point, .about-source):not(.lit) { opacity: 0.35; }
 .about-map.focused .about-links line:not(.lit) { opacity: 0.25; }
 .about-links line.lit { stroke: color-mix(in srgb, var(--warm) 80%, transparent); }
@@ -601,67 +636,121 @@ h1 {
 .about-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
 .about-chips .chip-btn { min-height: 36px; padding: 0 12px; font-size: 14px; }
 
-.group {
-  margin: 32px 0 0;
-  padding: 0;
-  border: 0;
+
+/* ═══ Setup guide ═══ */
+
+/* The guide: a pill in the corner that opens into a checklist. */
+.guide {
+  position: fixed;
+  z-index: 2;
+  right: 20px;
+  bottom: 20px;
+  padding: 0 16px;
+  border: 1px solid color-mix(in srgb, var(--warm) 22%, var(--line));
+  border-radius: 20px;  /* half the pill's height: round ends */
+  background: var(--chip);
+  /* The second shadow is a faint glow in the highlight colour, so the pill is found without asking for attention. */
+  box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.35), 0 0 22px -6px color-mix(in srgb, var(--warm) 45%, transparent);
+  font-size: 15px;
+  transition: border-radius 380ms var(--ease-out);
 }
-.group[hidden] { display: none; }
-
-.group legend {
-  padding: 0;
-  margin-bottom: 12px;
-  font: 500 12px/1 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
+/* app.js animates its size (data-closing while it shrinks). The inside keeps the open width, so it doesn't rewrap. */
+.guide[open]:not([data-closing]) { border-radius: 12px; }
+.guide > :not(summary) { width: calc(min(280px, 100vw - 40px) - 34px); }
+.guide summary { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; list-style: none; white-space: nowrap; }
+.guide summary::-webkit-details-marker { display: none; }
+.guide-title { font-weight: 600; }
+.guide-steps { margin: 0; padding: 4px 0 0; list-style: none; border-top: 1px solid var(--line); }
+.guide-steps li { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; }
+.guide-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+  translate: 0 2px;
 }
+.guide-steps .done .guide-mark { border-color: var(--warm); background: var(--warm); }
+.guide-steps .done .guide-text { color: var(--muted); }
+.guide-steps a { text-underline-offset: 3px; }
+.guide-steps a:hover { color: var(--accent); }
+.guide-note { margin-left: 4px; font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; }
+.guide .link-btn { min-height: 40px; padding: 0; font-size: 13px; }
 
-/* Settings: collapsible sections (Tabs, Sources, and a nested one per medium), closed on load */
 
-.folds { margin-top: 32px; }
+/* ═══ Settings: the panel ═══ */
 
-.fold { border-bottom: 1px solid var(--line); }
-.folds > .fold:first-of-type { border-top: 1px solid var(--line); }
-.fold[hidden] { display: none; }
-
-.fold summary {
+/* Settings: a panel over the dimmed homepage. Left the section names, right the one section, which scrolls.
+   Narrow, the names go in a row on top. */
+.settings-backdrop {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.6);
+}
+.settings-panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  width: min(880px, 100%);
+  height: min(680px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 24px 64px -16px rgb(0 0 0 / 0.5);
+}
+.settings-close { position: absolute; top: 12px; right: 12px; }
+.settings-nav { display: flex; flex-direction: column; gap: 2px; padding: 28px 12px 16px; background: var(--chip); border-right: 1px solid var(--line); }
+.settings-nav .kicker { margin: 0 0 16px 14px; }
+.settings-nav a {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  cursor: pointer;
-  list-style: none;
+  min-height: 40px;
+  padding: 0 12px;
+  border-left: 2px solid transparent;
+  border-radius: 0 8px 8px 0;
+  color: var(--muted);
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
-.fold summary::-webkit-details-marker { display: none; }
-.fold summary::after {
-  content: "";
-  width: 7px;
-  height: 7px;
-  margin: 0 4px 3px 0;
-  border: solid var(--muted);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
-  transition: transform 220ms var(--ease-out);
+.settings-nav a:hover { color: var(--text); }
+.settings-nav a[aria-current] { color: var(--text); font-weight: 500; background: var(--bg); border-left-color: var(--warm); }
+.settings-saved { margin: auto 0 0 14px; font: 12.5px var(--mono); color: var(--muted); }
+.settings-panel > .settings { overflow-y: auto; padding: 32px 40px 40px; }
+@media (max-width: 760px) {
+  .settings-backdrop { padding: 0; }
+  .settings-panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); width: 100%; height: 100%; border: 0; border-radius: 0; }
+  .settings-nav { flex-direction: row; align-items: center; padding: 8px 56px 0 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .settings-nav .kicker, .settings-saved { display: none; }
+  .settings-nav a { border-left: 0; border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0; }
+  .settings-nav a[aria-current] { border-bottom-color: var(--warm); }
+  .settings-panel > .settings { padding: 24px 16px; }
 }
-/* data-closing: app.js keeps a fold open while it slides shut; the arrow turns at once. */
-.fold[open]:not([data-closing]) > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
-/* What a fold opens fades in, just under where it ends up. */
-.fold[open] > :not(summary), .tab-sources[open] > :not(summary) { animation: fold-in 200ms var(--ease-out); }
-@keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } }
-.fold summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+/* Behind the panel the feed just stands there: its rows don't load in again. */
+body:has(.settings-backdrop) .row.entering { animation: none; }
+.settings { display: flex; flex-direction: column; gap: 56px; }
+.settings-section[hidden] { display: none; }
+/* Sources here are one line each. */
+.settings .source { min-height: 44px; padding-top: 4px; padding-bottom: 4px; }
+.settings-section { scroll-margin-top: 24px; }
+.settings-section h2 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 12px; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+.section-count { font: 400 13px var(--mono); color: var(--muted); letter-spacing: 0; }
+.why-note { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+.setting { margin-top: 28px; }
+.setting-label { display: block; margin-bottom: 8px; font-weight: 500; }
+.weight-what { display: block; font-weight: 400; font-size: 14px; color: var(--muted); }
+.setting-label .weight-what { display: inline; margin-left: 6px; }
 
-.fold-label { font-weight: 500; }
-.fold-count { margin-left: auto; font: 13px var(--mono); color: var(--muted); }
 
-.fold .sources { margin-bottom: 12px; }
-.fold .sources li:last-child { border-bottom: 0; }
+/* ═══ Settings: topics ═══ */
 
+.add-topic { margin: 16px 0 8px; }
+.add-topic .chip-btn { display: inline-flex; align-items: center; text-decoration: none; }
 /* Nested medium sections sit indented inside Sources */
-.subfolds { margin: 8px 0 12px 16px; }
-.subfolds .fold:first-of-type { border-top: 1px solid var(--line); }
-.subfolds .fold:last-of-type { border-bottom: 0; }
-.subfolds .fold-label { font-weight: 400; }
 
 .tab-list { list-style: none; margin: 0; padding: 0; }
 .tab-row { border-top: 1px solid var(--line); }
@@ -670,13 +759,8 @@ h1 {
 .tab-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono); color: var(--muted); }
 .tab-row-head .link-btn { color: var(--muted); font-size: 14px; }
 .tab-row-head .link-btn:hover { color: var(--text); }
-.sort-btn { display: inline-grid; justify-items: start; align-items: center; }
-.sort-btn > span { grid-area: 1 / 1; transition: opacity 140ms ease, visibility 140ms; }
-.sort-btn:not([data-sort="latest"]) > [data-label="latest"],
-.sort-btn:not([data-sort="recommended"]) > [data-label="recommended"] { opacity: 0; visibility: hidden; }
 .tab-title, .tab-summary { transition: opacity 160ms ease; }
 .tab-row.is-hidden .tab-title, .tab-row.is-hidden .tab-summary { opacity: 0.45; }
-
 .tab-editor { padding: 0 0 12px 16px; }
 .tab-editor[hidden] { display: none; }
 .tab-name {
@@ -692,41 +776,91 @@ h1 {
 }
 .tab-name::placeholder { color: var(--muted); }
 .tab-name:focus-visible { border-color: var(--accent); outline: none; }
-
 /* Tab filters: Media, then Topics, then Sources; each row narrows the one above. */
 .tab-filter { display: flex; align-items: center; gap: 12px; min-height: 36px; }
 .tab-filter-label { flex-shrink: 0; width: 64px; font: 12px var(--mono); color: var(--muted); }
-.tab-filter-count { font: 12px var(--mono); color: var(--muted); }
-.tab-sources summary { list-style: none; cursor: pointer; }
-.tab-sources summary::-webkit-details-marker { display: none; }
-.tab-sources summary::after { content: "+"; font: 12px var(--mono); color: var(--muted); }
-.tab-sources[open] summary::after { content: "\2212"; }
-.tab-sources summary:hover .tab-filter-count, .tab-sources summary:hover::after { color: var(--text); }
-.tab-sources > .tag-group { padding: 4px 0 4px 76px; }
-.tags { display: flex; flex-wrap: wrap; column-gap: 16px; }
-.tag-group { display: flex; flex-wrap: wrap; gap: 6px; }
-.tag { position: relative; display: inline-flex; align-items: center; min-height: 36px; cursor: pointer; }
-.tag[hidden] { display: none; }
-.tag-check { position: absolute; opacity: 0; pointer-events: none; }
-.tag span {
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font: 12px var(--mono);
-  color: var(--muted);
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
-}
-.tag:hover span { border-color: var(--muted); }
-.tag-check:checked + span { background: var(--text); border-color: var(--text); color: var(--bg); }
-.tag-check:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tab-editor .tag[hidden] { display: none; }
+.tab-filter.tab-filter-top { align-items: flex-start; }
+.tab-filter-top .tab-filter-label { padding-top: 10px; }
+.tab-tools { display: flex; gap: 20px; margin: 4px 0 0; }
+.tab-tools .link-btn { font-size: 14px; }
 
-/* Ranking: one dial per signal. A hairline with a tick per 0.1, inked up to a thin needle;
-   --v (0..1) is the value, kept current by app.js. Ticks and fill are inset by half the needle. */
+
+/* ═══ Settings: sources ═══ */
+
+.source-tools { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 8px 0 0; }
+.source-tools[hidden] { display: none; }
+.source-find { display: flex; gap: 8px; margin-bottom: 8px; }
+.source-find .search { flex: 1; min-width: 0; }
+.source-find select {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+}
+.source-find select:has(option:checked:not([value=""])) { color: var(--text); border-color: var(--text); }
+/* Mixer: one vertical dial per signal, side by side; its value on top, its name below. */
+
+.sources {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.sources li { border-bottom: 1px solid var(--line); }
+.sources li[hidden] { display: none; }
+.source {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.source-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.source-name { font-weight: 500; line-height: 1.35; }
+.source-site {
+  margin-left: 6px;
+  font: 400 12px/1 var(--mono);
+  color: var(--muted);
+}
+/* Plain checkmark: text colour when on, faint when off; unselected rows are dimmed. */
+.check {
+  appearance: none;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  background: var(--line);
+  cursor: pointer;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: background 120ms ease, transform 100ms ease;
+}
+.check:checked { background: var(--text); }
+.source:active .check { transform: scale(0.85); }
+.source:hover .check:not(:checked) { background: var(--muted); }
+.source-text { transition: opacity 120ms ease; }
+.source:has(.check:not(:checked)) .source-text { opacity: 0.5; }
+.source:hover .source-text { opacity: 1; }
+.source:has(.check:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+
+/* ═══ Settings: ranking dials ═══ */
+
+.weight { padding: 6px 0; }
+/* A dial: a hairline with a tick per 0.1, inked up to a thin needle. --v (0..1) is its value, set by app.js. */
 .weight { display: grid; grid-template-columns: minmax(0, 1fr) min(200px, 45%) 2.5ch; align-items: center; gap: 16px; min-height: 52px; }
 .weight label { transition: opacity 120ms ease; }
 .weight[data-off] label { opacity: 0.5; }
 .weight output { font: 13px var(--mono); color: var(--muted); text-align: right; }
-
 .dial { appearance: none; width: 100%; height: 28px; margin: 0; background: none; cursor: pointer; }
 .dial::-webkit-slider-runnable-track { height: 28px; background: var(--dial-track); }
 .dial::-moz-range-track { height: 28px; background: var(--dial-track); }
@@ -750,246 +884,98 @@ h1 {
 .dial:is(:hover, :active, :focus-visible)::-moz-range-thumb { height: 20px; }
 .dial:focus-visible { outline-offset: 4px; }
 
-/* Step 7: the dials on the left, the fields and the top stories they pick on the right. The dials' column is exactly
-   as tall as the list, so their top and bottom lines are the list's; story rows are all one height (see .title), so
-   it stays put as you switch fields. Stacked when narrow. */
-.tune-layout {
-  display: grid;
-  grid-template: "space fields" auto "dials stories" auto / auto minmax(0, 1fr);
-  gap: 0 48px;
-  margin-bottom: 40px;
+
+/* ═══ Settings: general ═══ */
+
+.settings .name-field { max-width: 240px; }
+.settings .name-field input { min-height: 40px; padding: 0 12px; }
+/* What can't be taken back, apart from the rest. */
+.danger { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--line); font: 13px var(--mono); color: var(--muted); }
+.danger p { display: flex; align-items: center; min-height: 36px; margin: 0; }
+
+
+/* ═══ Text size in panels ═══ */
+
+/* Text in panels: 14px, notes 12px, headings larger. Last, so it wins over sizes set above. */
+:is(.settings-panel, .welcome, .guide) { font-size: 14px; }
+:is(.settings-panel, .welcome) :is(input, select, .chip-btn, .link-btn, .quiet-btn, .primary-btn, .notice, .why-note, .weight-what) { font-size: inherit; }
+:is(.settings-panel, .welcome, .guide) :is(.section-count, .settings-saved, .welcome-count, .guide-note, .danger, .weight output, .footer-note) { font-size: 12px; }
+.settings-section h2 { font-size: 16px; }
+.welcome h2 { font-size: 20px; }
+
+
+/* ═══ Motion: page changes ═══ */
+
+/* Page changes (app.js sets data-nav): header, top buttons and footer change in place; the rest slides left
+   (forward) or right (back). The same page again only crossfades. */
+.masthead { view-transition-name: masthead; }
+.top-actions { view-transition-name: actions; }
+.footer-bar { view-transition-name: footer; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+  animation-duration: 220ms;
+  animation-timing-function: var(--ease-out);
 }
-.tune-layout > [data-tune] { grid-area: dials; display: flex; flex-direction: column; }
-.tune-layout > [data-tune] > .sources { flex: 1; border-bottom: 1px solid var(--line); }
-.tune-fields { grid-area: fields; }
-/* Room for the full list (--rows stories, from the server) even when a field has fewer or none, so the dials
-   beside it keep their size. A story row: two lines of title, the meta line, its padding and border. */
-.tune-stories { grid-area: stories; min-height: calc(var(--rows) * (2 * 1.35em + 2px + 12.5px * 1.4 + 20px + 1px) + 1px); }
-@media (max-width: 760px) {
-  .tune-layout { grid-template: "fields" "stories" "dials" / minmax(0, 1fr); gap: 24px; }
-}
+/* At their own size, not stretched to the other page's. */
+::view-transition-old(masthead), ::view-transition-new(masthead),
+::view-transition-old(footer), ::view-transition-new(footer) { width: auto; }
+::view-transition-old(actions), ::view-transition-new(actions) { width: auto; left: auto; right: 0; }
+:root[data-nav="forward"] { --page-shift: 16px; }
+:root[data-nav="back"] { --page-shift: -16px; }
+::view-transition-old(root) { animation-name: page-out; }
+::view-transition-new(root) { animation-name: page-in; }
+@keyframes page-out { to { opacity: 0; translate: calc(var(--page-shift, 0px) * -1) 0; } }
+@keyframes page-in { from { opacity: 0; translate: var(--page-shift, 0px) 0; } }
+/* To Settings and back: a short crossfade of the whole page. */
+/* The figure too: on its own layer it would be drawn over the dimming. */
+:root[data-nav="settings"] :is(.masthead, .top-actions, .footer-bar, .lorenz) { view-transition-name: none; }
+:root[data-nav="settings"]::view-transition-old(root),
+:root[data-nav="settings"]::view-transition-new(root) { animation-duration: 240ms; animation-timing-function: ease; }
 
-/* Mixer: one vertical dial per signal, side by side; its value on top, its name below. */
-.dials-vertical { display: flex; gap: 4px; min-height: 260px; }
-.dials-vertical li.weight {
-  display: grid;
-  grid-template: auto minmax(0, 1fr) auto / 56px;
-  justify-items: center;
-  gap: 10px;
-  padding: 14px 0 12px;
-  border-bottom: 0;
-}
-.dials-vertical output { grid-row: 1; text-align: center; }
-.dials-vertical .dial { grid-row: 2; }
-.dials-vertical label { grid-row: 3; font: 12px var(--mono); color: var(--muted); }
-.dials-vertical .dial {
-  writing-mode: vertical-lr;
-  direction: rtl;  /* 0 at the bottom */
-  width: 28px;
-  height: 100%;
-  --dial-track:
-    linear-gradient(var(--text), var(--text)) 50% calc(100% - 1px) / 1.5px calc(var(--v) * (100% - 2px)) no-repeat,
-    repeating-linear-gradient(0deg, color-mix(in srgb, var(--muted) 45%, transparent) 0 1px, transparent 1px calc((100% - 1px) / 10)) 50% 0.5px / 7px calc(100% - 1px) no-repeat,
-    linear-gradient(var(--line), var(--line)) 50% 0 / 1px 100% no-repeat;
-}
-.dials-vertical .dial::-webkit-slider-runnable-track { width: 28px; height: 100%; }
-.dials-vertical .dial::-moz-range-track { width: 28px; height: 100%; }
-.dials-vertical .dial::-webkit-slider-thumb { width: 14px; height: 2px; margin: 0 7px; transition: width 120ms ease, margin 120ms ease; }
-.dials-vertical .dial:is(:hover, :active, :focus-visible)::-webkit-slider-thumb { width: 20px; height: 2px; margin: 0 4px; }
-.dials-vertical .dial::-moz-range-thumb { width: 14px; height: 2px; transition: width 120ms ease; }
-.dials-vertical .dial:is(:hover, :active, :focus-visible)::-moz-range-thumb { width: 20px; height: 2px; }
 
-.weight-foot { margin: 8px 0 16px; text-align: right; font: 13px var(--mono); color: var(--muted); }
+/* ═══ Motion: theme switch ═══ */
 
-.add-tab { margin: 0 0 8px 12px; }
-.add-tab[hidden] { display: none; }
-.fold > .search { display: block; margin: 0 0 4px; }
-
-.sources {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--line);
-}
-.sources li { border-bottom: 1px solid var(--line); }
-.sources li[hidden] { display: none; }
-
-.source {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-height: 44px;
-  padding: 10px 0;
-  cursor: pointer;
-}
-
-.source-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.source-name { font-weight: 500; line-height: 1.35; }
-.source-site {
-  margin-left: 6px;
-  font: 400 12px/1 var(--mono);
-  color: var(--muted);
-}
-.source-desc { color: var(--muted); font-size: 14px; line-height: 1.4; }
-
-/* Plain checkmark: text colour when on, faint when off; unselected rows are dimmed. */
-.check {
-  appearance: none;
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  background: var(--line);
-  cursor: pointer;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
-          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
-  transition: background 120ms ease, transform 100ms ease;
-}
-.check:checked { background: var(--text); }
-.source:active .check { transform: scale(0.85); }
-.source:hover .check:not(:checked) { background: var(--muted); }
-
-.source-text { transition: opacity 120ms ease; }
-.source:has(.check:not(:checked)) .source-text { opacity: 0.5; }
-.source:hover .source-text { opacity: 1; }
-
-.source:has(.check:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-
-/* Onboarding's fields: a toggle chip each, the same checkmark inside. */
-.field-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.fold .group { margin: 4px 0 24px; }
-.field-chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 14px 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--muted);
-  cursor: pointer;
-  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
-}
-.field-chip:hover { background: var(--chip); color: var(--text); }
-.field-chip:hover .check:not(:checked) { background: var(--muted); }
-.field-chip:has(.check:checked) { border-color: var(--text); color: var(--text); }
-.field-chip:active .check { transform: scale(0.85); }
-.field-chip:has(.check:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.field-count { font: 12px var(--mono); color: var(--muted); }
-
-.footer-note { font: 13px var(--mono); color: var(--muted); }
-/* What a step still needs before Next: in the footer, beside the count. */
-.form-note { font: 13px var(--mono); color: var(--accent); animation: fold-in 200ms var(--ease-out); }
-
-.footer-bar {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  margin-top: 40px;
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--muted);
-}
-
-/* Onboarding ratings: a check like the source picks, a cross like hiding on the homepage.
-   Rating a story swaps in a new one. */
-.rate-row { display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 10px 0; }
-.rate-row .source-name { color: inherit; text-decoration: none; }
-.rate-row .source-name:hover { text-decoration: underline; text-underline-offset: 3px; }
-.rate { display: flex; margin: -6px -8px -6px 0; }
-
-.primary-btn {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-  min-height: 44px;
-  padding: 0 22px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--text);
-  color: var(--bg);
-  font-weight: 500;
-  cursor: pointer;
-}
-.primary-btn { transition: opacity 140ms ease, transform 100ms ease; }
-.primary-btn:hover { opacity: 0.88; }
-.primary-btn:active { transform: scale(0.98); }
-
-/* A secondary action next to .primary-btn: quiet like the tabs until hovered. */
-.quiet-btn {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 8px;
-  color: var(--muted);
-  text-decoration: none;
-  font-size: 15px;
-}
-.quiet-btn:hover { color: var(--text); background: var(--chip); }
-.footer-actions { display: flex; align-items: center; gap: 8px; }
-/* A quiet button on the left lines its text up with the column, not its hover background. */
-.quiet-btn.flush { margin-left: -16px; }
-.tally { font: 13px var(--mono); color: var(--muted); }
-
-@media (max-width: 480px) {
-  .page { padding-top: 24px; }
-  h1 { font-size: 24px; }
-}
-
-/* Theme switch: a blind that drops down (to dark) or rolls up (to light).
-   A sliding mask with a 2px fade: reads as a hard edge, but anti-aliased so it doesn't step.
-   The header, top buttons and footer go under the blind with the rest, not in a page change's layers of their own. */
+:root[data-theme-transition]::view-transition-old(lorenz) { display: none; }
+:root[data-theme-transition]::view-transition-new(lorenz) { animation: none; }
+/* Theme switch: a blind that drops (to dark) or rolls up (to light). A sliding mask with a 2px soft edge. */
 
 :root[data-theme-transition] :is(.masthead, .top-actions, .footer-bar) { view-transition-name: none; }
-
 :root {
   --blind-edge: 2px;
   --blind-mask: linear-gradient(to bottom, #000 calc(100% - var(--blind-edge)), transparent);
 }
-
 :root[data-theme-transition]::view-transition-old(root),
 :root[data-theme-transition]::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
-
 :root[data-theme-transition="down"]::view-transition-new(root),
 :root[data-theme-transition="up"]::view-transition-old(root) {
   mask-image: var(--blind-mask);
   mask-size: 100% calc(100% + var(--blind-edge));
   mask-repeat: no-repeat;
 }
-
 :root[data-theme-transition="down"]::view-transition-new(root) {
   animation: theme-drop 640ms cubic-bezier(0.45, 0, 0.2, 1) both;
 }
-
 :root[data-theme-transition="up"]::view-transition-old(root) {
   z-index: 1;
   animation: theme-lift 640ms cubic-bezier(0.45, 0, 0.2, 1) both;
 }
-
 @keyframes theme-drop {
   from { mask-position: 0 calc(-100vh - var(--blind-edge)); }
   to   { mask-position: 0 0; }
 }
-
 @keyframes theme-lift {
   from { mask-position: 0 0; }
   to   { mask-position: 0 calc(-100vh - var(--blind-edge)); }
 }
 
+
+/* ═══ Reduced motion ═══ */
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
-  :is(.row, .rate-row):is(.entering, .leaving), .fold[open] > :not(summary), .tab-sources[open] > :not(summary), .about-point, .about-source { animation: none; }
+  .row:is(.entering, .leaving), .about-point, .about-source { animation: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
+  .welcome-backdrop, .welcome { animation: none; }
 }

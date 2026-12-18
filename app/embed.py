@@ -5,7 +5,7 @@
     python -m app.embed catalog  # write the catalog's vectors to catalog/vectors.npz (scripts/sample_sources.py runs it)
 
 The refresh loop runs the first as a short-lived child process, so the server never holds the model in memory;
-onboarding's map runs the second (LiveEmbedder) for the interests you write there.
+the welcome popup's map runs the second (LiveEmbedder) for the interests you write there.
 """
 
 import asyncio
@@ -119,7 +119,7 @@ def pending(store: Store) -> list[Article]:
     return list(todo.values())
 
 
-# Texts that aren't stories: the interests you wrote in onboarding, and the catalog it's matched against (sources, topics).
+# Texts that aren't stories: the topics you wrote in the welcome popup, and the catalog it's matched against (sources, topics).
 # Stored with the story vectors, keyed by the text itself, so a changed text gets a vector of its own.
 def text_key(text: str) -> str:
     return "okaeri:" + hashlib.sha1(text.encode()).hexdigest()[:16]
@@ -159,7 +159,7 @@ def write_catalog_vectors(embed: Embedder) -> None:
 
 
 def load_catalog_vectors(store: Store) -> None:
-    """Shipped with the repo, so onboarding's map is there without embedding ~100 texts first (~40 s, and longer at
+    """Shipped with the repo, so the welcome popup's map is there without embedding ~100 texts first (~40 s, and longer at
     low priority). A text changed since has no vector here; the refresh loop embeds it as usual."""
     shipped = np.load(CATALOG_VECTORS)
     if shipped["model"] != MODEL:
@@ -171,7 +171,7 @@ def load_catalog_vectors(store: Store) -> None:
 
 def embed_new(store: Store, embed: Embedder) -> None:
     started = time.monotonic()
-    texts = pending_texts(store)  # first: they're few, and onboarding is waiting for them
+    texts = pending_texts(store)  # first: they're few, and the welcome popup is waiting for them
     for start in range(0, len(texts), BATCH):
         batch = texts[start : start + BATCH]
         store.save_embeddings(MODEL, [(text_key(t), v.tobytes()) for t, v in zip(batch, embed(batch))])

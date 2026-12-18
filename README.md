@@ -1,84 +1,74 @@
-# okaeri
+<p align="center">
+  <img src=".github/lorenz.svg" alt="A Lorenz attractor, the figure on the okaeri homepage" width="300">
+</p>
 
-おかえり ("welcome back"): a calm localhost homepage with the latest papers, blogs, forums and news in science and tech.
-It fetches the sources you pick in the background and gathers them on one page, in tabs you set up yourself.
+<h1 align="center">okaeri</h1>
 
-Each tab shows stories newest first, or recommended. For the recommended stories a small embedding model on your machine runs in the background.
-We register your clicks and hides, and have a simple algorithm for ranking the feed. Your reading history never leaves your device.
-Your recommendation algorithm is yours, tune it however you'd like (either from the UI, or delve into the code).
+<p align="center">
+  <a href="https://github.com/DBvdHeijden/okaeri/actions/workflows/ci.yml"><img src="https://github.com/DBvdHeijden/okaeri/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <img src="https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white" alt="Python 3.12 or newer">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-C25A1E" alt="License: AGPL-3.0-or-later"></a>
+  <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
+</p>
 
-![The okaeri homepage: a list of today's stories, with a slowly turning Lorenz figure beside it](.github/main_page.png)
+<p align="center">
+  おかえり ("welcome back"): okaeri is a calm homepage on your own computer for what's new in science and tech.<br>
+  It learns what you like and ranks your feed. Your data and the algorithm stay locally on your machine.
+</p>
 
-## Requirements
+![The okaeri homepage: tabs for your topics, a list of today's stories, and a slowly turning Lorenz figure beside it](.github/main_page.png)
 
-- macOS, Linux or Windows (Windows is new and not properly tested yet: [feedback welcome](https://github.com/DBvdHeijden/okaeri/issues)!)
-- ~500 MB disk: the Python environment and a local embedding model
-- Internet for the first run (and for fetching feeds, of course)
+You type out during the onboarding what you like to read about. Each topic becomes a tab with its own sources. A small embedding & ranking model on your machine ranks the stories by what you open, like and hide.
 
 ## Install
 
-Paste this into a terminal (or [read install.sh](install.sh) first):
+macOS and Linux:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/DBvdHeijden/okaeri/main/install.sh | sh
 ```
 
-On Windows, in PowerShell:
+Windows, in PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/DBvdHeijden/okaeri/main/install.ps1 | iex"
 ```
 
-It puts okaeri in `~/okaeri`, or `%USERPROFILE%\okaeri` on Windows (installing [uv](https://docs.astral.sh/uv/) first if you don't have it), and opens http://okaeri.localhost:12362 in your browser, where you pick your sources. Set it as your browser's homepage.
+With git:
 
-Prefer git? `git clone https://github.com/DBvdHeijden/okaeri.git && cd okaeri && uv run main.py install`.
+```sh
+git clone https://github.com/DBvdHeijden/okaeri.git && cd okaeri && uv run main.py install
+```
 
-The first time, okaeri also downloads a language model (~330 MB) and indexes your articles in the background, which can take a few minutes.
+The installer puts okaeri in `~/okaeri`, starts it as a background service and opens http://okaeri.localhost:12362. Set that page as your browser's homepage.
 
-**Good to know:** okaeri keeps running in the background and starts whenever you log in. Whenever new stories come in, it runs a small AI model on your computer to rank them: a separate process that uses up to two CPU cores and about 1.3 GB of memory for a short while, then exits. That can cost some battery on a laptop. Stop it any time with `uv run main.py uninstall`. okaeri comes as is, you run it at your own risk.
-
-## Onboarding
-
-The first time you open okaeri, you are walked through our onboarding sequence. This will take a few minutes, and set your homepage up for you. You say what you like to read about, pick sources, mark some stories you'd read, and arrange your tabs. Your answers give the recommendations a head start, and you can change sources, tabs and ranking later in Settings. Your preferences will be further tuned as you use okaeri.
-
-![Onboarding: topics you type land on a map of fields, gathering their sources around them](.github/onboarding-step-3.gif)
+The first run downloads the embedding model (~330 MB) and indexes your stories. That takes a few minutes.
 
 ## Commands
 
 Run these from the okaeri folder (`cd ~/okaeri`).
 
 ```sh
-uv run main.py update     # get the latest version, sync dependencies, restart
-uv run main.py status     # one screen with what's going on; share this when asking for help
-uv run main.py logs       # the last 50 lines of data/okaeri.log
-uv run main.py restart
-uv run main.py uninstall  # removes the background service, leaves your data; delete the folder to remove everything
+uv run main.py update     # get the latest version and restart
+uv run main.py status     # share this when asking for help
+uv run main.py logs       # the last 50 lines of the log
+uv run main.py restart    # restart the services
+uv run main.py uninstall  # removes the background service, keeps your data
 ```
 
-## Your data
+Your data is `data/` and `settings.json` in the okaeri folder. Delete the folder to remove everything.
 
-Everything lives in the repo folder and is never committed: `data/` holds the database with your reading history, the embedding model and the log; `settings.json` holds your sources and tabs. It stays on your machine.
+## Good to know
 
-okaeri only goes online to fetch your feeds, download the embedding model from Hugging Face once, and get the latest version from GitHub when you run `update` (installing also fetches uv and Python packages). No telemetry, no accounts.
+- It goes online only to fetch your feeds, download the model once, and update itself when you ask.
+- It listens on `127.0.0.1` only: you open it on the computer it runs on.
+- Ranking new stories uses up to two CPU cores and about 1.3 GB of memory for a short while.
+- Windows support is new. Please [report problems](https://github.com/DBvdHeijden/okaeri/issues).
 
-## Sources
+## More
 
-The [catalog](catalog/sources.json) has about 160 sources in English and Dutch: papers, blogs, news and forums on AI, software, the web, hardware, security, science, health, space, climate and energy, philosophy, history, world news, politics and sports. Think arXiv, Nature, Quanta, Hacker News, Simon Willison, SemiAnalysis and Ars Technica.
-
-Pick sources on the Settings page (the gear). Adding your own feeds there is in progress; for now, add one to `catalog/sources.json` and send it as a pull request ([how](CONTRIBUTING.md#common-changes)). You can also list source ids under `sources.enabled` in `settings.json`.
-
-## Recommendations
-
-Stories are embedded locally with [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) (downloaded on first use into `data/models/`, ~330 MB), licensed under the [Apache License 2.0](https://ai.google.dev/gemma/docs/gemma_4_license). Tabs set to “Recommended” rank by them: stories close to what you opened or liked go up, look-alikes of what you hid go down, and older stories fade. Each topic has its own taste: liking AI stories lifts AI, without sinking politics. [docs/ranking.md](docs/ranking.md) explains the whole score.
-
-## FAQ
-
-**Windows?** Yes, since recently. It runs as a Task Scheduler task that starts when you log in. It seems to work, but hasn't been tested properly yet: if something breaks, please [open an issue](https://github.com/DBvdHeijden/okaeri/issues) with the output of `uv run main.py status`.<br>
-**Docker, or access from another device on my network?** Not yet: okaeri listens on `127.0.0.1`, so you can only open it on the computer it runs on. Once I find some time, maybe I'll get to this! <br>
-**Sync across devices?** No, each install keeps its own history on its own machine.
-
-## License
-
-okaeri is free software under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0): use it, change it and share it. If you share a changed version, or run one for others as a service, you share its source under the same license.
-
-Contributions are (very!) welcome and are licensed under the same AGPL-3.0. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+- [docs/](docs/README.md): how it works.
+- [CONTRIBUTING.md](CONTRIBUTING.md): run it for development, send a change.
+- License: [AGPL-3.0-or-later](LICENSE). Stories are embedded with
+  [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2)
+  ([Apache 2.0](https://ai.google.dev/gemma/docs/gemma_4_license)). okaeri comes as is.
