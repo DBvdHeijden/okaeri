@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
+import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -23,7 +24,7 @@ from app.embed import (
     text_key,
 )
 from app.fetch import Refresher
-from app.imports import feeds_in, source_from_url
+from app.imports import feeds_in, find_feed, source_from_url
 from app.models import Article, Event, Source
 from app.rank import rank, switched_on
 from app.sources import (
@@ -36,6 +37,7 @@ from app.sources import (
     add_custom_source,
     in_tab,
     medium_of,
+    remove_custom_source,
     speaks,
     tab_covers,
 )
@@ -508,14 +510,30 @@ def guide_done(request: Request):
     return back(request)
 
 
+@app.post("/sources/find")
+def find_source(url: Annotated[str, Form()]):
+    """The feed behind an address you typed (a site or its feed), with a name to start from."""
+    try:
+        feed_url, title = find_feed(url.strip())
+    except (httpx.HTTPError, ValueError):
+        return JSONResponse({"error": "Couldn't find a feed there. Try the address of the feed itself."}, 400)
+    known = next((s for s in SOURCES if s.url == feed_url), None)
+    return {"url": feed_url, "name": known.name if known else title, "known": bool(known)}
+
+
 @app.post("/sources/add-url")
-def add_custom_url(url: Annotated[str, Form()], tag: Annotated[str, Form()] = ""):
+def add_custom_url(
+    url: Annotated[str, Form()],
+    name: Annotated[str, Form()] = "",
+    medium: Annotated[str, Form()] = "blog",
+    tag: Annotated[str, Form()] = "",
+):
     url = url.strip()
     if not url:
         return JSONResponse({"error": "URL cannot be empty"}, status_code=400)
     # A feed we already have keeps its own fields; the page tells you which, since your field won't apply.
     known = any(s.url == url for s in SOURCES)
-    source_dict = source_from_url(url, tag=tag)
+    source_dict = source_from_url(url, name.strip()[:60], tag, medium if medium in MEDIA else "blog")
     source_obj = add_custom_source(source_dict)
     settings.add_sources([source_obj.id])
     return JSONResponse(
@@ -533,6 +551,14 @@ def add_custom_url(url: Annotated[str, Form()], tag: Annotated[str, Form()] = ""
             },
         }
     )
+
+
+@app.post("/sources/remove/{id}")
+def remove_source(id: str):
+    """Remove a feed you added yourself; its stories go from the feed with it."""
+    remove_custom_source(id)
+    settings.forget_source(id)
+    return RedirectResponse("/settings#sources", status_code=303)
 
 
 @app.post("/sources/import-file")

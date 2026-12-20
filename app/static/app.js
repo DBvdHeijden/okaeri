@@ -649,24 +649,21 @@
   });
 
   // Sources in Settings: the list holds every source and shows the ones you follow. A word, a medium or a field
-  // searches them all; a feed URL offers to add it.
+  // searches them all. Below the list you add a feed of your own.
   function initSources() {
     const section = document.querySelector("[data-sources]");
     if (!section) return;
     const search = section.querySelector("[data-source-search]");
     const rows = [...section.querySelector("[data-source-list]").children];
     const browse = section.querySelector("[data-browse]");
-    const addFeed = section.querySelector("[data-add-feed]");
-    const notice = section.querySelector("[data-notice]");
+    const panel = section.querySelector("[data-add-feed]");
+    const notice = panel.querySelector("[data-feed-notice]");
     const yours = new Set(rows.filter((row) => row.querySelector(".check").checked));
-    const isUrl = (text) => /^https?:\/\/\S+$/.test(text);
     const filters = [...section.querySelectorAll("[data-source-filter]")];  // by medium, by field
     let all = false;
     // The ones you follow, until you look for something: a word, a medium or a field looks through all of them.
     const show = () => {
-      const q = search.value.trim().toLowerCase();
-      const url = isUrl(q);
-      const word = url ? "" : q;
+      const word = search.value.trim().toLowerCase();
       const kinds = filters.filter((f) => f.value);
       let any = false;
       for (const row of rows) {
@@ -674,8 +671,7 @@
         row.hidden = word || kinds.length ? !fits : !(all || yours.has(row));
         any ||= !row.hidden;
       }
-      addFeed.hidden = !url;
-      section.querySelector("[data-no-results]").hidden = any || url;
+      section.querySelector("[data-no-results]").hidden = any;
     };
     search.addEventListener("input", show);
     for (const filter of filters) {
@@ -699,23 +695,55 @@
       const res = await fetch(path, { method: "POST", body }).catch(() => null);
       const data = await res?.json().catch(() => ({}));  // a server error has no JSON body
       if (!res?.ok) return void (notice.textContent = data?.error || "That didn't work. Is okaeri still running?");
-      notice.textContent = done(data);
+      return done(data);
+    };
+    const reload = (message) => {
+      notice.textContent = message;
       setTimeout(() => Turbo.visit(location.href, { action: "replace" }), 1500);
+    };
+
+    // A feed of your own: its address first; okaeri finds the feed and its name, you say what kind it is.
+    const own = section.querySelector("[data-add-own]");
+    const url = panel.querySelector("[data-feed-url]"), name = panel.querySelector("[data-feed-name]");
+    const found = panel.querySelector("[data-feed-found]");
+    let feed = "";  // the feed's own address, once found
+    own.hidden = false;
+    const open = (isOpen) => {
+      own.hidden = isOpen;
+      slide(panel, isOpen);
+      if (isOpen) url.focus({ preventScroll: true });
+    };
+    own.querySelector("button").addEventListener("click", () => open(true));
+    panel.querySelector("[data-feed-cancel]").addEventListener("click", () => open(false));
+    panel.addEventListener("change", (e) => e.stopPropagation());  // nothing here is a setting to save
+    url.addEventListener("input", () => {
+      feed = "";
+      found.hidden = true;
+      notice.textContent = "";
+    });
+    const find = () => {
+      if (!url.value.trim()) return;
+      notice.textContent = "Looking for its feed…";
+      post("/sources/find", new URLSearchParams({ url: url.value.trim() }), (data) => {
+        feed = data.url;
+        name.value = data.name;
+        notice.textContent = data.known ? `${data.name} is one of our sources already. Add follows it.` : "";
+        slide(found, true);
+        name.focus({ preventScroll: true });
+      });
     };
     const add = () => {
       notice.textContent = "Adding the feed…";
-      const body = new FormData();
-      body.append("url", search.value.trim());
-      post("/sources/add-url", body, (data) => data.known
-        ? `${data.source.name} is one of our sources already. You follow it now.`
-        : `Added ${data.source.name}. You follow it now.`);
+      const body = new URLSearchParams({ url: feed, name: name.value, medium: panel.querySelector("[name=feed_medium]:checked").value });
+      post("/sources/add-url", body, (data) => reload(`Added ${data.source.name}. You follow it now.`));
     };
-    addFeed.querySelector("button").addEventListener("click", add);
-    // Enter in the box adds a feed's URL; it never sends the settings form around it.
-    search.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter") return;
+    panel.querySelector("[data-feed-find]").addEventListener("click", find);
+    panel.querySelector("[data-feed-add]").addEventListener("click", add);
+    // Enter goes on to the next step; it never sends the settings form around it.
+    panel.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || !e.target.matches("input[type=text]")) return;
       e.preventDefault();
-      if (isUrl(search.value.trim())) add();
+      (feed ? add : find)();
     });
     const file = section.querySelector("[data-import-file]");
     section.addEventListener("click", (e) => {
@@ -729,7 +757,7 @@
       notice.textContent = `Importing ${file.files[0].name}…`;
       const body = new FormData();
       body.append("file", file.files[0]);
-      post("/sources/import-file", body, (data) => `Imported ${data.imported_count} sources. You follow them now.`);
+      post("/sources/import-file", body, (data) => reload(`Imported ${data.imported_count} sources. You follow them now.`));
       file.value = "";
     });
   }
