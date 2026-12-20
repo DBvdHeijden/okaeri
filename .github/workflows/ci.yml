@@ -19,6 +19,8 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
       - run: uv run pre-commit run --all-files --show-diff-on-failure
+      # Fails on a known vulnerability in a locked package.
+      - run: uv audit --locked --preview-features audit-command
       # The title becomes the commit on main when the PR is squashed, and the Release workflow reads those.
       - name: "PR title is <type>: <summary>"
         if: github.event_name == 'pull_request'
