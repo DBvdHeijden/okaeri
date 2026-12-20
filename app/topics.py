@@ -2,6 +2,7 @@
 docs/topics.md describes the flow."""
 
 import asyncio
+from collections.abc import Collection
 
 import numpy as np
 
@@ -24,8 +25,9 @@ TEMPERATURE = 0.015
 live = LiveEmbedder()  # embeds what you type in the popup at once, without waiting for the refresh loop
 
 
-def spoken_sources() -> list[Source]:
-    return [s for s in SOURCES if speaks(s, settings.languages())]
+def spoken_sources(media: Collection[str] = ()) -> list[Source]:
+    """The sources in your languages; of these media only, if any are given."""
+    return [s for s in SOURCES if speaks(s, settings.languages()) and (not media or s.medium in media)]
 
 
 async def vector_for(text: str) -> np.ndarray:
@@ -39,16 +41,18 @@ async def vector_for(text: str) -> np.ndarray:
 
 def related(closeness: np.ndarray, sources: list[Source]) -> list[int]:
     """Indexes into `sources` (closeness has a score for each) of the ones about the interest, closest first."""
+    if not len(closeness):
+        return []
     floor = max(MIN_MATCH, closeness.max() - NEAR_BEST)
     close = [i for i in np.argsort(-closeness) if closeness[i] >= floor]
     fields = {t for i in close[:FIELDS_FROM] for t in sources[i].tags}
     return [i for i in close if not fields or not sources[i].tags or fields & set(sources[i].tags)]
 
 
-def sources_about(vector: np.ndarray) -> list[str]:
-    """The sources in your languages that are about an interest, closest first."""
+def sources_about(vector: np.ndarray, media: Collection[str] = ()) -> list[str]:
+    """The sources in your languages (and of these media) that are about an interest, closest first."""
     vectors = stored_vectors(store())
-    scored = [s for s in spoken_sources() if text_key(source_document(s)) in vectors]
+    scored = [s for s in spoken_sources(media) if text_key(source_document(s)) in vectors]
     if not scored:
         return []
     return [
@@ -81,10 +85,11 @@ def follow_interests() -> bool:
     vectors = stored_vectors(store())
     if any(text_key(about_document(a)) not in vectors for a in interests):
         return False
-    # Among every source in your languages, as on the map.
-    scores = about_scores({s.id: source_document(s) for s in spoken_sources()})
+    # Among every source in your languages, of the kinds you left ticked, as on the map.
+    candidates = spoken_sources(settings.about_media())
+    scores = about_scores({s.id: source_document(s) for s in candidates})
     # A source added to the catalog since may have no vector yet: it's left for Settings.
-    scored = sorted((s for s in spoken_sources() if s.id in scores), key=lambda s: scores[s.id].max(), reverse=True)
+    scored = sorted((s for s in candidates if s.id in scores), key=lambda s: scores[s.id].max(), reverse=True)
     dropped = settings.about_dropped()
     by_interest = np.array([scores[s.id] for s in scored]).T if scored else [[]] * len(interests)
     about = [[scored[i].id for i in related(closeness, scored)] if scored else [] for closeness in by_interest]
@@ -147,6 +152,7 @@ async def make_about_map() -> dict | None:
     return about_map
 
 
-def readable() -> list[int]:
-    """The sources (as indexes into SOURCES) in the languages you read: the only ones the map brings up."""
-    return [i for i, s in enumerate(SOURCES) if speaks(s, settings.languages())]
+def readable(media: Collection[str] = ()) -> list[int]:
+    """The sources (as indexes into SOURCES) in the languages you read, of these media if any are given: the
+    only ones the map brings up."""
+    return [i for i, s in enumerate(SOURCES) if speaks(s, settings.languages()) and (not media or s.medium in media)]

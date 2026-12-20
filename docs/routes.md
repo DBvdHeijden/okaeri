@@ -26,7 +26,7 @@ refused (403).
 | Route | Does |
 |---|---|
 | `POST /settings` | Saves the whole Settings form. The script posts it after every change |
-| `POST /topics` | Adds topics from Settings: `about` (topics), `drop` (sources clicked away) |
+| `POST /topics` | Adds topics from Settings: `about` (topics), `drop` (sources clicked away), `media` (kinds of source to look among) |
 | `POST /sources/find` | Finds the feed behind an address (`url`): the feed itself, or the one its page links to. Returns its URL and title as JSON |
 | `POST /sources/add-url` | Adds a feed (`url`, `name`, `medium`) and follows it. Returns JSON |
 | `POST /sources/remove/{id}` | Removes a feed you added, also from your topics |
@@ -41,8 +41,8 @@ refused (403).
 | Route | Does |
 |---|---|
 | `GET /welcome/map` | The sources for the popup's map, as JSON. 503 while the model or vectors are not ready |
-| `POST /welcome/place` | Embeds one topic (`text`). Returns where it goes on the map and the sources near it |
-| `POST /welcome` | Saves the popup's answer: `about` (topics), `drop` (sources clicked away), or `skip` |
+| `POST /welcome/place` | Embeds one topic (`text`). Returns where it goes on the map and the sources near it, of the kinds in `media` if given |
+| `POST /welcome` | Saves the popup's answer: `about` (topics), `drop` (sources clicked away), `media` (kinds of source), or `skip` |
 | `POST /guide/done` | Hides the setup guide |
 
 ## Other

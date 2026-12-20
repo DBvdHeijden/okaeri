@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_about.html" import about_fields %}
+{% from "_about.html" import about_fields with context %}
 {#- With JS, app.js looks again ([data-refresh]) without a full reload. #}
 {% block head %}{% if pending and not articles %}<noscript>
   <meta http-equiv="refresh" content="3">

@@ -613,6 +613,27 @@ def test_a_git_checkout_is_not_offered_an_update(store, tmp_path, monkeypatch):
     assert started == []
 
 
+def test_a_topic_looks_among_the_kinds_of_source_you_ticked(vectors, monkeypatch):
+    client.post("/topics", data={"about": "black holes", "media": ["paper", "blog"]})
+    assert settings.all_tabs()[1]["sources"] == ("arxiv-astro-ph",)
+    html = client.get("/settings?add=1").text
+    assert all(f'name="media" value="{m}" checked' in html for m in MEDIA)
+
+    monkeypatch.setattr(topics, "about_map", {})
+    texts = [topic_document(t) for t in TOPICS] + [source_document(s) for s in SOURCES]
+    have = stored_vectors(vectors)
+    embed(vectors, {text_key(t): [0, 0, 1] for t in texts if text_key(t) not in have})
+    placed = client.post("/welcome/place", data={"text": "black holes", "media": "paper"}).json()
+    assert [s["id"] for s in placed["sources"]] == ["arxiv-astro-ph"]
+
+
+def test_the_welcome_popup_remembers_the_kinds_for_when_the_vectors_are_in(vectors):
+    client.post("/welcome", data={"about": "black holes", "media": "paper"}, follow_redirects=False)
+    assert settings.about_media() == ["paper"]
+    client.get("/")
+    assert settings.all_tabs()[1]["sources"] == ("arxiv-astro-ph",)
+
+
 def test_a_feed_of_your_own_is_found_named_and_removed_again(store, custom_sources, monkeypatch):
     monkeypatch.setattr(server, "find_feed", lambda url: ("https://ada.example/feed.xml", "Ada's notes"))
     found = client.post("/sources/find", data={"url": "ada.example"}).json()

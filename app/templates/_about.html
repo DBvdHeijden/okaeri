@@ -1,10 +1,16 @@
 {#- Where you type topics: the welcome popup and Settings › Add a topic. With JS the inputs make way for the
-    map (map.js); the form around it gets them as "about", and the sources you clicked away as "drop". #}
+    map (map.js); the form around it gets them as "about", and the sources you clicked away as "drop".
+    "media" is the kinds of source to look among; all of them unless you untick some. #}
 {% macro about_fields(max, about=[], autofocus=true) %}
 <div class="about-map" data-about-map data-max="{{ max }}" hidden>
   <svg class="about-links" aria-hidden="true"></svg>
   <p class="about-wait" data-about-wait hidden>Getting the map ready. The first time, that takes a minute or two.</p>
   <div class="about-tip" data-about-tip hidden></div>
+</div>
+<div class="about-media tag-group" role="group" aria-label="Kinds of source" data-about-media>
+  {%- for id, medium in media.items() %}
+  <label class="tag"><input type="checkbox" class="tag-check" name="media" value="{{ id }}" checked><span>{{ medium.label }}</span></label>
+  {%- endfor %}
 </div>
 <div class="about-entry" data-about-entry hidden>
   <input type="text" class="about-input" data-about-input maxlength="100" autocomplete="off"{% if autofocus %} autofocus{% endif %}

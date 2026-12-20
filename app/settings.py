@@ -164,10 +164,11 @@ def about() -> list[str]:
     return load()["about"]
 
 
-def set_about(about: list[str], dropped: list[str]) -> None:
+def set_about(about: list[str], dropped: list[str], media: list[str] = ()) -> None:
     settings = load()
     settings["about"] = list(dict.fromkeys(a.strip()[:100] for a in about if a.strip()))[:MAX_INTERESTS]
     settings["about_dropped"] = dropped
+    settings["about_media"] = [m for m in media if m in MEDIA]
     save(settings)
 
 
@@ -179,6 +180,11 @@ def add_topic(name: str, sources: list[str]) -> None:
     settings["sources"]["enabled"] = list(dict.fromkeys(settings["sources"]["enabled"] + sources))
     settings["tabs"].append({"name": name, "sources": sources, "unmatched": not sources})
     save(settings)
+
+
+def about_media() -> list[str]:
+    """The kinds of source your interests look among (the popup's Papers, Blogs, ...); empty for all of them."""
+    return load()["about_media"]
 
 
 def about_dropped() -> list[str]:

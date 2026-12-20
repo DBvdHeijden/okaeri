@@ -400,6 +400,7 @@ async def add_topics(
     request: Request,
     about: Annotated[list[str] | None, Form()] = None,
     drop: Annotated[list[str] | None, Form()] = None,  # the sources you clicked away on the map
+    media: Annotated[list[str] | None, Form()] = None,  # the kinds of source left ticked; none means all
 ):
     """Topics added in Settings, as in the welcome popup: each a tab of the sources about it, which you then
     follow. Without JS they come in one field, separated by commas. Without the model (still downloading on a
@@ -408,7 +409,7 @@ async def add_topics(
         tabs = settings.all_tabs()
         room = sum(not t["builtin"] for t in tabs) < settings.MAX_TABS
         if text and room and settings.slug(text) not in {t["slug"] for t in tabs}:
-            found = sources_about(await vector_for(about_document(text))) if model_downloaded() else []
+            found = sources_about(await vector_for(about_document(text)), media or ()) if model_downloaded() else []
             settings.add_topic(text, [i for i in found if i not in (drop or [])])
     wake_refresher(request)
     return RedirectResponse("/settings#topics", status_code=303)
@@ -448,13 +449,14 @@ async def welcome_map():
 
 
 @app.post("/welcome/place")
-async def welcome_place(text: Annotated[str, Form()]):
-    """Where one of your interests goes on the map, and the sources about it with how close each is."""
+async def welcome_place(text: Annotated[str, Form()], media: Annotated[list[str] | None, Form()] = None):
+    """Where one of your interests goes on the map, and the sources about it (of these media, if any are given)
+    with how close each is."""
     if not model_downloaded() or not (m := await make_about_map()):
         return waiting()
     vector = await vector_for(about_document(text.strip()[:100]))
     ((x, y),) = place(vector[None], m["topic_vectors"], m["ring"]).tolist()
-    indexes = readable()
+    indexes = readable(media or ())
     candidates = [SOURCES[i] for i in indexes]
     closeness = m["source_vectors"][indexes] @ vector
     return {
@@ -469,12 +471,13 @@ async def welcome(
     request: Request,
     about: Annotated[list[str] | None, Form()] = None,
     drop: Annotated[list[str] | None, Form()] = None,  # the sources you clicked away on the map
+    media: Annotated[list[str] | None, Form()] = None,  # the kinds of source left ticked; none means all
     skip: Annotated[str, Form()] = "",
 ):
     """The welcome popup's answer. Without JS the interests come in one field, separated by commas. Skipped or
     left empty, the starter sources stay; either way the guide takes over."""
     if not skip:
-        settings.set_about([part for a in about or [] for part in a.split(",")], drop or [])
+        settings.set_about([part for a in about or [] for part in a.split(",")], drop or [], media or [])
     if not skip and model_downloaded():
         for a in settings.about():
             await vector_for(about_document(a))
