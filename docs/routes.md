@@ -32,7 +32,7 @@ refused (403).
 | `POST /sources/remove/{id}` | Removes a feed you added, also from your topics |
 | `POST /sources/import-file` | Imports an OPML or glance.yml file. Returns JSON |
 | `POST /start-over` | Resets `settings.json` and takes back likes and hides |
-| `POST /update/check` | Asks GitHub for the latest release and remembers the answer for Settings |
+| `POST /update/check` | Asks GitHub for the latest release and remembers the answer for Settings. `quiet`: Settings asking by itself, which says nothing when GitHub can't be reached |
 | `POST /update` | Starts the update to the release the last check found |
 | `GET /version` | The installed version, as text. The page polls it while okaeri restarts |
 
