@@ -14,6 +14,8 @@
   <a href="#sources">Sources</a>
   <a href="#ranking">Ranking</a>
   <a href="#general">General</a>
+  {#- The one thing Settings points out by itself: a newer version. #}
+  <span class="update-slot" data-update="nav">{% if newer and not update.updating %}<a class="update-note" href="#general">{{ newer }} is available</a>{% endif %}</span>
   <span class="settings-saved" data-saved aria-live="polite"></span>
 </nav>
 <form method="post" action="/settings" class="settings" data-autosave>
@@ -106,43 +108,56 @@
 
   <section class="settings-section" id="general">
     <h2>General</h2>
-    <div class="setting">
-      <label class="setting-label" for="name">Your name</label>
-      <label class="name-field"><input type="text" id="name" name="name" value="{{ name }}" placeholder="Your first name" maxlength="40" autocomplete="given-name"></label>
-    </div>
-    <div class="setting">
-      <span class="setting-label">Languages <span class="weight-what">only sources in these are listed and followed</span></span>
-      <span class="tag-group">
-        {%- for code, language in languages.items() %}
-        <label class="tag"><input type="checkbox" class="tag-check" name="languages" value="{{ code }}" {% if code in spoken %}checked{% endif %}><span>{{ language }}</span></label>
-        {%- endfor %}
-      </span>
-    </div>
-    <div class="setting">
-      <span class="setting-label">Stories open <span class="weight-what">when you click one</span></span>
-      <span class="tag-group">
-        <label class="tag"><input type="radio" class="tag-check" name="links" value="new" {% if links == "new" %}checked{% endif %}><span>in a new tab</span></label>
-        <label class="tag"><input type="radio" class="tag-check" name="links" value="same" {% if links == "same" %}checked{% endif %}><span>in this tab</span></label>
-      </span>
+    <div class="rows">
+      <div class="setting">
+        <label class="setting-label" for="name">Your name <span class="weight-what">for the greeting</span></label>
+        <label class="name-field"><input type="text" id="name" name="name" value="{{ name }}" placeholder="Your first name" maxlength="40" autocomplete="given-name"></label>
+      </div>
+      <div class="setting">
+        <span class="setting-label">Languages <span class="weight-what">only sources in these are listed and followed</span></span>
+        <span class="tag-group">
+          {%- for code, language in languages.items() %}
+          <label class="tag"><input type="checkbox" class="tag-check" name="languages" value="{{ code }}" {% if code in spoken %}checked{% endif %}><span>{{ language }}</span></label>
+          {%- endfor %}
+        </span>
+      </div>
+      <div class="setting">
+        <span class="setting-label">Stories open <span class="weight-what">when you click one</span></span>
+        <span class="tag-group">
+          <label class="tag"><input type="radio" class="tag-check" name="links" value="new" {% if links == "new" %}checked{% endif %}><span>in a new tab</span></label>
+          <label class="tag"><input type="radio" class="tag-check" name="links" value="same" {% if links == "same" %}checked{% endif %}><span>in this tab</span></label>
+        </span>
+      </div>
     </div>
 
-    {#- Apart from the rest: the version, and what can't be taken back. formaction, as above.
-        A click looks for a newer release, and another one installs it; nothing looks by itself. #}
-    <div class="danger">
-      <p>
-        <span>okaeri {{ version }}</span>
-        {%- if not can_update %}<span>· from git: update with <code>git pull</code></span>
-        {%- elif update.updating %}<span data-updating="{{ version }}">· updating to {{ update.latest }}; okaeri restarts in a moment…</span>
-        {%- elif update.error %}<span>· couldn't check for updates.</span> <button type="submit" class="date-link" formaction="/update/check">Try again</button>
-        {%- elif update.latest and update.latest != version %}<span>· {{ update.latest }} is available.</span> <button type="submit" class="date-link" formaction="/update">Update</button> · <a class="date-link" href="https://github.com/DBvdHeijden/okaeri/releases/tag/{{ update.latest }}" target="_blank" rel="noopener">What's new</a>
-        {%- elif update.latest %}<span>· the latest version.</span>
-        {%- else %}<button type="submit" class="date-link" formaction="/update/check">Check for updates</button>
-        {%- endif %}
-      </p>
+    {#- The version, and what can't be taken back. formaction, as above. Settings looks for a newer release by
+        itself once a day (app.js, [data-update-due]) and swaps in what it found ([data-update]). #}
+    <div class="rows">
+      <div class="setting" data-update="row"{% if update_due %} data-update-due{% endif %}>
+        <span class="setting-label">Version <span class="weight-what">okaeri {{ version }}
+          {%- if not can_update %}, from git: update with <code>git pull</code>
+          {%- elif newer %} · <span class="update-new">{{ newer }} is available</span>
+          {%- elif update.latest %} · the latest
+          {%- endif %}</span></span>
+        {% if not can_update %}
+        {% elif update.updating %}<span class="setting-note" data-updating="{{ version }}">Updating to {{ update.latest }}; okaeri restarts in a moment…</span>
+        {% elif newer %}<span class="setting-do"><a class="link-btn" href="https://github.com/DBvdHeijden/okaeri/releases/tag/{{ newer }}" target="_blank" rel="noopener">What's new</a> <button type="submit" class="chip-btn update-btn" formaction="/update">Update</button></span>
+        {% elif update.error %}<span class="setting-do"><span class="setting-note">Couldn't check.</span> <button type="submit" class="chip-btn" formaction="/update/check">Try again</button></span>
+        {% else %}<button type="submit" class="chip-btn" formaction="/update/check">Check for updates</button>
+        {% endif %}
+      </div>
       {% if has_history %}
-      <p data-confirm><button type="submit" class="date-link" formaction="/history/clear" data-ask>Clear history</button><span data-sure hidden>Forget every story you opened, liked or hid? <button type="submit" class="date-link" formaction="/history/clear">Yes</button> · <button type="button" class="date-link" data-cancel>No</button></span></p>
+      <div class="setting" data-confirm>
+        <span class="setting-label">History <span class="weight-what">the stories you opened, liked or hid</span></span>
+        <button type="submit" class="chip-btn" formaction="/history/clear" data-ask>Clear history</button>
+        <span class="setting-do" data-sure hidden><span class="setting-note">Forget all of them?</span> <button type="submit" class="chip-btn" formaction="/history/clear">Yes</button> <button type="button" class="chip-btn" data-cancel>No</button></span>
+      </div>
       {% endif %}
-      <p data-confirm><button type="submit" class="date-link" formaction="/start-over" data-ask>Start over</button><span data-sure hidden>Reset every setting, and your likes and hides? <button type="submit" class="date-link" formaction="/start-over">Yes</button> · <button type="button" class="date-link" data-cancel>No</button></span></p>
+      <div class="setting" data-confirm>
+        <span class="setting-label">Start over <span class="weight-what">resets every setting, and your likes and hides</span></span>
+        <button type="submit" class="chip-btn" formaction="/start-over" data-ask>Start over</button>
+        <span class="setting-do" data-sure hidden><span class="setting-note">Reset everything?</span> <button type="submit" class="chip-btn" formaction="/start-over">Yes</button> <button type="button" class="chip-btn" data-cancel>No</button></span>
+      </div>
     </div>
   </section>
 

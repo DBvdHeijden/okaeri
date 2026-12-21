@@ -133,9 +133,8 @@ h1 {
   margin: 2px 0 0;
   color: var(--muted);
 }
-.date a, .date-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.date-link { padding: 0; border: 0; background: none; cursor: pointer; }
-.date a:hover, .date-link:hover { color: var(--text); }
+.date a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.date a:hover { color: var(--text); }
 /* Lorenz attractor in the empty space right of the column (wide screens only) */
 
 .lorenz {
@@ -720,7 +719,13 @@ h1 {
 }
 .settings-nav a:hover { color: var(--text); }
 .settings-nav a[aria-current] { color: var(--text); font-weight: 500; background: var(--bg); border-left-color: var(--warm); }
-.settings-saved { margin: auto 0 0 14px; font: 12.5px var(--mono); color: var(--muted); }
+.update-slot { margin-top: auto; }
+.settings-nav .update-note { gap: 8px; min-height: 36px; font-size: 13.5px; color: var(--text); }
+:is(.update-note, .update-new)::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--warm); }
+/* In General, the same note on the version row, and its button in the same colour. */
+.update-new { display: inline-flex; align-items: center; gap: 6px; color: var(--warm); font-weight: 500; }
+.update-btn { border-color: var(--warm); color: var(--warm); }
+.settings-saved { min-height: 1.5em; margin: 0 0 0 14px; font: 12.5px var(--mono); color: var(--muted); }
 .settings-panel > .settings { overflow-y: auto; padding: 32px 40px 40px; }
 @media (max-width: 760px) {
   .settings-backdrop { padding: 0; }
@@ -741,10 +746,19 @@ body:has(.settings-backdrop) .row.entering { animation: none; }
 .settings-section h2 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 12px; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
 .section-count { font: 400 13px var(--mono); color: var(--muted); letter-spacing: 0; }
 .why-note { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
-.setting { margin-top: 28px; }
-.setting-label { display: block; margin-bottom: 8px; font-weight: 500; }
+/* One kind of row in every section: what it is and a line on it to the left, its control to the right. */
+.rows { border-top: 1px solid var(--line); }
+.rows + .rows { margin-top: 32px; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; min-height: 64px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.setting-label { font-weight: 500; }
 .weight-what { display: block; font-weight: 400; font-size: 14px; color: var(--muted); }
-.setting-label .weight-what { display: inline; margin-left: 6px; }
+.setting-do { display: flex; align-items: center; gap: 8px; }
+.setting-do[hidden] { display: none; }
+.setting-note { font-size: 14px; color: var(--muted); }
+/* One size of field and button in the panel. */
+.settings :is(.search input, .name-field input, .tab-name, .source-find select, .chip-btn) { min-height: 40px; padding: 0 12px; }
+.settings .link-btn { min-height: 40px; }
+.settings a.link-btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 
 /* ═══ Settings: topics ═══ */
@@ -755,14 +769,14 @@ body:has(.settings-backdrop) .row.entering { animation: none; }
 
 .tab-list { list-style: none; margin: 0; padding: 0; }
 .tab-row { border-top: 1px solid var(--line); }
-.tab-row-head { display: flex; align-items: center; gap: 12px; min-height: 48px; padding-left: 16px; }
+.tab-row-head { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 .tab-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono); color: var(--muted); }
 .tab-row-head .link-btn { color: var(--muted); font-size: 14px; }
 .tab-row-head .link-btn:hover { color: var(--text); }
 .tab-title, .tab-summary { transition: opacity 160ms ease; }
 .tab-row.is-hidden .tab-title, .tab-row.is-hidden .tab-summary { opacity: 0.45; }
-.tab-editor { padding: 0 0 12px 16px; }
+.tab-editor { padding: 0 0 12px; }
 .tab-editor[hidden] { display: none; }
 .tab-name {
   width: 100%;
@@ -820,7 +834,7 @@ body:has(.settings-backdrop) .row.entering { animation: none; }
 
 .source-tools { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 8px 0 0; }
 .source-tools[hidden] { display: none; }
-.sources li { display: flex; align-items: center; gap: 16px; }
+.sources li:not(.weight) { display: flex; align-items: center; gap: 16px; }
 .sources .source { flex: 1; min-width: 0; }
 .add-feed { margin-top: 16px; }
 .add-feed-row, .add-feed-found { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -895,7 +909,7 @@ body:has(.settings-backdrop) .row.entering { animation: none; }
 .weight { padding: 6px 0; }
 /* A dial: a hairline with a tick per 0.1, inked up to a thin needle. --v (0..1) is its value, set by app.js. */
 .weight { display: grid; grid-template-columns: minmax(0, 1fr) min(200px, 45%) 2.5ch; align-items: center; gap: 16px; min-height: 52px; }
-.weight label { transition: opacity 120ms ease; }
+.weight label { font-weight: 500; transition: opacity 120ms ease; }
 .weight[data-off] label { opacity: 0.5; }
 .weight output { font: 13px var(--mono); color: var(--muted); text-align: right; }
 .dial { appearance: none; width: 100%; height: 28px; margin: 0; background: none; cursor: pointer; }
@@ -924,11 +938,7 @@ body:has(.settings-backdrop) .row.entering { animation: none; }
 
 /* ═══ Settings: general ═══ */
 
-.settings .name-field { max-width: 240px; }
-.settings .name-field input { min-height: 40px; padding: 0 12px; }
-/* What can't be taken back, apart from the rest. */
-.danger { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--line); font: 13px var(--mono); color: var(--muted); }
-.danger p { display: flex; align-items: center; gap: 0.6ch; min-height: 36px; margin: 0; }
+.settings .name-field { width: 240px; max-width: 50%; }
 
 
 /* ═══ Text size in panels ═══ */
@@ -936,7 +946,7 @@ body:has(.settings-backdrop) .row.entering { animation: none; }
 /* Text in panels: 14px, notes 12px, headings larger. Last, so it wins over sizes set above. */
 :is(.settings-panel, .welcome, .guide) { font-size: 14px; }
 :is(.settings-panel, .welcome) :is(input, select, .chip-btn, .link-btn, .quiet-btn, .primary-btn, .notice, .why-note, .weight-what) { font-size: inherit; }
-:is(.settings-panel, .welcome, .guide) :is(.section-count, .settings-saved, .welcome-count, .guide-note, .danger, .weight output, .footer-note) { font-size: 12px; }
+:is(.settings-panel, .welcome, .guide) :is(.section-count, .settings-saved, .welcome-count, .guide-note, .weight output, .footer-note) { font-size: 12px; }
 .settings-section h2 { font-size: 16px; }
 .welcome h2 { font-size: 20px; }
 

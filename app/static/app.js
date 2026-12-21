@@ -606,17 +606,28 @@
       if (!note.isConnected) return;
       const now = await fetch("/version").then((r) => r.ok && r.text(), () => null);
       if (now && now !== note.dataset.updating) return Turbo.visit(location.href, { action: "replace" });
-      if (Date.now() - started > 180000) return void (note.textContent = "· still updating? Look at: uv run main.py logs");
+      if (Date.now() - started > 180000) return void (note.textContent = "Still updating? Look at: uv run main.py logs");
       setTimeout(ask, 2000);
     };
     setTimeout(ask, 2000);
+  }
+
+  // Opening Settings looks for a newer version, when the server says it's been a day ([data-update-due]).
+  // The answer is Settings again: what it says about the version goes in place of what's here.
+  async function initUpdateCheck() {
+    if (!document.querySelector("[data-update-due]")) return;
+    const response = await fetch("/update/check", { method: "POST", body: new URLSearchParams({ quiet: 1 }) });
+    const found = new DOMParser().parseFromString(await response.text(), "text/html");
+    for (const old of document.querySelectorAll("[data-update]")) {
+      old.replaceWith(found.querySelector(`[data-update="${old.dataset.update}"]`));
+    }
   }
 
   // Settings shows one section at a time, picked in the column beside it (or by the address: /settings#sources).
   function initSettingsNav() {
     const nav = document.querySelector("[data-settings-nav]");
     if (!nav) return;
-    const links = [...nav.querySelectorAll("a")];
+    const links = [...nav.querySelectorAll("a:not(.update-note)")];
     const show = (hash) => {
       const current = links.find((a) => a.hash === hash) ?? links[0];
       for (const a of links) {
@@ -790,6 +801,7 @@
     initWelcomeIntro();  // after the map: it hides the pane the map is in
     initSettingsNav();
     initUpdating();
+    initUpdateCheck();
     initAutosave();
     initSources();
   };

@@ -90,7 +90,9 @@ loaded at startup). `custom_sources.json` holds feeds you added yourself.
 - The installer downloads the latest release and writes its tag to `VERSION`.
 - `uv run main.py update` downloads the latest release, replaces the code, runs `uv sync` and restarts the service.
   `data/`, `settings.json` and `.venv` stay.
-- Settings › General shows the version. **Check for updates** asks GitHub for the latest release; **Update** runs
-  `main.py update` in a separate process, and the page reloads when okaeri answers with the new version.
-  Nothing checks for updates by itself.
+- Settings › General shows the version. **Update** runs `main.py update` in a separate process, and the page
+  reloads when okaeri answers with the new version.
+- Opening Settings asks GitHub for the latest release, once a day at most (`update_due()` in `app/server.py`,
+  `initUpdateCheck` in `app.js`). A newer one shows as a small note at the bottom of the Settings menu. Nothing
+  checks while Settings is closed, and nothing updates by itself. **Check for updates** asks at once.
 - A git checkout has no `VERSION` file. It updates with `git pull`, and Settings offers no update.

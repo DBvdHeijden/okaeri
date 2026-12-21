@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -329,27 +330,44 @@ def settings_page(request: Request, tab: str = "", add: bool = False):
             "version": update.current(),
             "can_update": update.managed(),
             "update": update_state,
+            "newer": newer_version(),
+            "update_due": update_due(),
         },
     )
 
 
-update_state: dict = {}  # the last look for a newer version: "latest" (its tag) or "error", then "updating"
+# The last look for a newer version: "checked" (when), "latest" (its tag) or "error", then "updating".
+update_state: dict = {}
+DAY = 24 * 60 * 60
+
+
+def newer_version() -> str | None:
+    """The release to update to, when the last look found one."""
+    latest = update_state.get("latest")
+    return latest if update.managed() and latest and latest != update.current() else None
+
+
+def update_due() -> bool:
+    """Settings looks for a newer version by itself when it opens (app.js), once a day at most."""
+    return update.managed() and "updating" not in update_state and time.time() - update_state.get("checked", 0) > DAY
 
 
 @app.post("/update/check")
-def check_for_update():
+def check_for_update(quiet: Annotated[bool, Form()] = False):
+    """`quiet` is Settings looking by itself: it says nothing when GitHub can't be reached."""
     update_state.clear()
+    update_state["checked"] = time.time()
     try:
         update_state["latest"] = update.latest_release()
     except OSError:  # offline, GitHub is down, or no release yet
-        update_state["error"] = True
+        update_state["error"] = not quiet
     return RedirectResponse("/settings#general", status_code=303)
 
 
 @app.post("/update")
 def start_update():
     """Update to the release the last check found. The updater restarts okaeri; the page waits for it (app.js)."""
-    if update.managed() and update_state.get("latest") not in (None, update.current()):
+    if newer_version():
         update_state["updating"] = True
         update.start()
     return RedirectResponse("/settings#general", status_code=303)

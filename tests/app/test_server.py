@@ -575,15 +575,27 @@ def release(monkeypatch, tag):
     monkeypatch.setattr(update, "latest_release", latest)
 
 
-def test_settings_only_looks_for_an_update_when_asked(installed, monkeypatch):
-    release(monkeypatch, None)  # opening Settings must not ask GitHub
+def test_settings_looks_for_an_update_once_a_day(installed, monkeypatch):
+    release(monkeypatch, None)  # rendering Settings doesn't ask GitHub: its script does, when it's due
     html = client.get("/settings").text
-    assert "okaeri v0.2.0" in html and "Check for updates" in html
-    client.post("/update/check")
-    assert "couldn't check for updates" in client.get("/settings").text
+    assert "okaeri v0.2.0" in html and "Check for updates" in html and "data-update-due" in html
+    client.post("/update/check", data={"quiet": "1"})  # the script's look: offline says nothing
+    html = client.get("/settings").text
+    assert "Couldn't check" not in html and "data-update-due" not in html
+    client.post("/update/check")  # your own click does say so
+    assert "Couldn't check" in client.get("/settings").text
     release(monkeypatch, "v0.2.0")
     client.post("/update/check")
-    assert "the latest version" in client.get("/settings").text
+    assert "· the latest" in client.get("/settings").text
+    server.update_state["checked"] -= server.DAY + 1
+    assert "data-update-due" in client.get("/settings").text
+
+
+def test_settings_points_out_a_newer_version(installed, monkeypatch):
+    release(monkeypatch, "v0.3.0")
+    assert "update-note" not in client.get("/settings").text
+    client.post("/update/check", data={"quiet": "1"})
+    assert '<a class="update-note" href="#general">v0.3.0 is available</a>' in client.get("/settings").text
 
 
 def test_an_update_starts_only_for_a_newer_release_you_checked(installed, monkeypatch):
