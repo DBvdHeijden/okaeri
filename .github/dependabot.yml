@@ -1,21 +1,19 @@
 version: 2
+# One pull request a week for everything, Python packages and GitHub Actions together, so updates don't pile up.
+multi-ecosystem-groups:
+  dependencies:
+    schedule:
+      interval: weekly
 updates:
-  # One pull request a week for all of each kind, so the lock file doesn't fall behind.
   - package-ecosystem: uv
     directory: /
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
     commit-message:
       prefix: chore
-    groups:
-      python:
-        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: weekly
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
     commit-message:
-      prefix: ci
-    groups:
-      actions:
-        patterns: ["*"]
+      prefix: chore
