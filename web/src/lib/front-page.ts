@@ -19,14 +19,16 @@ export interface Card {
 }
 
 export interface Dealt extends Card {
+  fit: Fit;
   stories: Story[];
   more: boolean; // stories are left that no card shows yet
 }
 
 export const GAP = 20; // px between cards
-export const STORY_PX = 84; // every story in a card is equally tall, so how many fit is a division
 const FRAME_PX = 64; // a card's name and padding
-const LEAD_PX = 240; // the big story on a card of two rows or more
+const TALL_PX = 420; // from this height the big story goes above the others instead of beside them
+const LINE_PX = 96; // about what a story takes, with air around it; they share the card's height equally
+const ROOMY_PX = 140; // the same under a big story, where there's room for summaries
 const MAX_ROWS = 4;
 
 const KEY = "okaeri.front-page";
@@ -76,15 +78,23 @@ export function placed(ids: string[], sizes: Record<string, Size>, columns: numb
 
 export const rowsOf = (cards: Card[]) => Math.max(...cards.map((c) => c.row + c.size[1]));
 
-// How many stories a card shows, the lead included: fewer than fit when it's tall, to keep it calm. On a phone (one
-// column) cards grow with their stories.
-export function roomFor({ size: [w, h] }: Card, columns: number, rowPx: number): number {
-  if (columns === 1) return 3;
-  const inside = h * rowPx + (h - 1) * GAP - FRAME_PX;
-  const lines = (px: number, most: number) => Math.max(0, Math.min(most, Math.floor(px / STORY_PX)));
-  if (w === 1) return Math.max(1, lines(inside, 3 * h));
-  if (h === 1) return 1 + lines(inside, 3) * (w - 1);
-  return 1 + lines(inside - LEAD_PX, h) * w;
+export interface Fit {
+  lead: boolean; // starts with a big story
+  tall: boolean; // the lead goes above the others
+  across: number; // the other stories: how many side by side, and how many lines of them
+  lines: number;
+}
+
+// How a card is filled: the higher it is, the more stories, so it never stretches empty. On a phone (one column) cards
+// grow with their stories instead.
+export function fitOf({ id, size: [w, h] }: Card, columns: number, rowPx: number): Fit {
+  if (columns === 1) return id === "all" ? { lead: true, tall: true, across: 1, lines: 2 } : { lead: false, tall: false, across: 1, lines: 3 };
+  const height = h * rowPx + (h - 1) * GAP;
+  const inside = height - FRAME_PX;
+  const lines = (px: number, each: number) => Math.max(1, Math.round(px / each));
+  if (w === 1) return { lead: false, tall: false, across: 1, lines: lines(inside, LINE_PX) };
+  if (height < TALL_PX) return { lead: true, tall: false, across: w - 1, lines: lines(inside, LINE_PX) };
+  return { lead: true, tall: true, across: w, lines: lines(inside - Math.max(240, inside * 0.32), ROOMY_PX) };
 }
 
 interface Deal {
@@ -107,15 +117,17 @@ export function dealPage({ ids, layout, columns, rowPx, lists, used, turned }: D
   const height = rowPx(rowsOf(cards));
   const taken = new Set(past);
   const stories: Record<string, Story[]> = {};
+  const fits = Object.fromEntries(cards.map((card) => [card.id, fitOf(card, columns, height)]));
   // All picks first. A card the reader turned picks last, so the others keep what they had.
   const picking = cards.toSorted((a, b) => (turned[a.id]?.length ?? 0) - (turned[b.id]?.length ?? 0) || Number(b.id === "all") - Number(a.id === "all"));
   for (const card of picking) {
-    stories[card.id] = left(card.id, taken).slice(0, roomFor(card, columns, height));
+    const { lead, across, lines } = fits[card.id];
+    stories[card.id] = left(card.id, taken).slice(0, Number(lead) + across * lines);
     for (const s of stories[card.id]) taken.add(s.id);
   }
   // A card that got nothing leaves the page, and the others take its place.
   const empty = some.filter((id) => !stories[id].length && !turned[id]?.length);
   if (empty.length) return dealPage({ ids: some.filter((id) => !empty.includes(id)), layout, columns, rowPx, lists, used, turned });
   for (const id of taken) used.add(id);
-  return cards.map((card) => ({ ...card, stories: stories[card.id], more: left(card.id, taken).length > 0 }));
+  return cards.map((card) => ({ ...card, fit: fits[card.id], stories: stories[card.id], more: left(card.id, taken).length > 0 }));
 }

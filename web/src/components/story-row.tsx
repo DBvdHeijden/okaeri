@@ -61,6 +61,7 @@ export function StoryRow({ story, place, view, links, onPreview, ref }: StoryRow
 interface CardStoryProps {
   story: Story;
   place: number; // on its card, from the top
+  summary: boolean; // under the title, where there's room
   topic?: string; // named on All, where stories of every topic meet
   links: Settings["links"];
   onPreview: (open: boolean) => void;
@@ -68,14 +69,15 @@ interface CardStoryProps {
 }
 
 // A story on a front page card: smaller, with only where it's from and how old it is.
-export function CardStory({ story, place, topic, links, onPreview, ref }: CardStoryProps) {
+export function CardStory({ story, place, summary, topic, links, onPreview, ref }: CardStoryProps) {
   const { hide, link } = useStory(story, links, onPreview);
   return (
-    <motion.li ref={ref} layout="position" exit={{ opacity: 0, transition: { duration: 0.12 } }} className="group/row row-in h-[84px]" style={{ "--i": place } as React.CSSProperties}>
+    <motion.li ref={ref} layout="position" exit={{ opacity: 0, transition: { duration: 0.12 } }} className="group/row row-in min-h-[84px]" style={{ "--i": place } as React.CSSProperties}>
       <HoverCard openDelay={350} closeDelay={80} onOpenChange={(isOpen) => onPreview(isOpen && !!story.summary)}>
         <HoverCardTrigger asChild>
           <div>
-            <a {...link} className={cn(LINK, "line-clamp-2 text-[15px] leading-[1.4]")}>{story.title}</a>
+            <a {...link} className={cn(LINK, "line-clamp-2 text-[15px] leading-[1.4]", summary && "font-medium")}>{story.title}</a>
+            {summary && story.summary && <p className="mt-0.5 line-clamp-2 text-sm leading-[1.4] text-muted-foreground">{story.summary}</p>}
             <div className="relative [@media(hover:none)]:pr-14">
               <CardMeta story={story} topic={topic} />
               {/* Over the end of the line, so it keeps its full width until you hover. */}

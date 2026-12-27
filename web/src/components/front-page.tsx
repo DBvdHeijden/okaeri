@@ -206,11 +206,10 @@ function TopicCard({ card, columns, arranging, nameOf, topicOf, links, onPreview
   const drag = useDragControls();
   const [held, setHeld] = useState(false);
   const lastMove = useRef(0);
-  const { id, stories, size: [w, h] } = card;
+  const { id, stories, fit, size: [w, h] } = card;
   const name = nameOf(id);
   const phone = columns === 1;
-  const lead = w > 1 || (phone && id === "all") ? stories[0] : null;
-  const tall = h > 1 || phone;
+  const lead = fit.lead ? stories[0] : null;
   const topic = (s: Story) => (id === "all" ? topicOf.get(s.id) : undefined);
   const grab = (e: React.PointerEvent) => { if (arranging) drag.start(e); };
   return (
@@ -248,14 +247,14 @@ function TopicCard({ card, columns, arranging, nameOf, topicOf, links, onPreview
             </Button>
           )}
       </div>
-      <div inert={arranging} className={cn("flex min-h-0 flex-1 pt-1 pr-2 transition-opacity", tall ? "flex-col" : "gap-10", arranging && "opacity-45")}>
-        {lead && <div className={tall ? "mt-auto pt-2 pb-8" : "flex-1"}><LeadStory key={lead.id} story={lead} tall={tall} topic={topic(lead)} links={links} /></div>}
+      <div inert={arranging} className={cn("flex min-h-0 flex-1 pt-1 pr-2 transition-opacity", fit.tall ? "flex-col" : "gap-10", arranging && "opacity-45")}>
+        {lead && <div className={fit.tall ? "pt-3 pb-8" : "flex-1"}><LeadStory key={lead.id} story={lead} tall={fit.tall} topic={topic(lead)} links={links} /></div>}
         <ol
-          className={cn("grid min-w-0 content-start gap-x-8", lead && tall && "gap-x-10")}
-          style={phone ? undefined : { flexGrow: lead && !tall ? w - 1 : undefined, flexBasis: lead && !tall ? 0 : undefined, gridTemplateColumns: `repeat(${!lead ? 1 : tall ? w : w - 1}, minmax(0, 1fr))` }}
+          className="grid min-h-0 min-w-0 gap-x-10"
+          style={phone ? undefined : { flex: `${fit.tall ? 1 : fit.across} 1 0`, gridTemplateColumns: `repeat(${fit.across}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${fit.lines}, minmax(0, 1fr))` }}
         >
           <AnimatePresence mode="popLayout" initial={false}>
-            {stories.slice(lead ? 1 : 0).map((story, n) => <CardStory key={story.id} story={story} place={n} topic={topic(story)} links={links} onPreview={onPreview} />)}
+            {stories.slice(lead ? 1 : 0).map((story, n) => <CardStory key={story.id} story={story} place={n} summary={fit.tall && !phone} topic={topic(story)} links={links} onPreview={onPreview} />)}
           </AnimatePresence>
         </ol>
       </div>
