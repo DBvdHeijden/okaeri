@@ -57,7 +57,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
 
   return (
     <Screen
-      settings={settings} status={status} dimmed={previewing}
+      settings={settings} dimmed={previewing}
       actions={arranging
         ? <ArrangeBar layout={layout} hidden={settings.topics.filter((t) => t.hidden && t.builtin !== "history")} onPreset={(preset) => change({ ...DEFAULT_LAYOUT, preset })} onShow={(id) => hide(id, false)} onDone={doneArranging} />
         : (

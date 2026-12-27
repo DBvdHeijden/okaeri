@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 export function Welcome({ byList }: { byList: boolean }) {
   const [asking, setAsking] = useState(false);
   const stay = (e: Event) => e.preventDefault();
-  const skip = () => okaeri.save({ guide: "open" });
+  const skip = () => okaeri.save({ guide: "done" });
   return (
     <Dialog open>
       <DialogContent
@@ -20,7 +20,7 @@ export function Welcome({ byList }: { byList: boolean }) {
           <>
             <div>
               <DialogTitle className="text-2xl tracking-[-0.02em]">What do you like to read about?</DialogTitle>
-              <DialogDescription className="mt-2 text-base">Every topic becomes a card, with sources to match.</DialogDescription>
+              <DialogDescription className="mt-2 text-base">Give a topic a title, then say what it's about. Each one becomes a card.</DialogDescription>
             </div>
             <TopicPicker max={MAX_TOPICS} taken={[]} done="Start" cancel="Skip" onDone={() => {}} onCancel={skip} byList={byList} />
           </>

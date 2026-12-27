@@ -1,11 +1,10 @@
-import { useEffect } from "react";
 import { General } from "@/components/settings/general";
 import { Ranking } from "@/components/settings/ranking";
 import { Sources } from "@/components/settings/sources";
 import { Topics } from "@/components/settings/topics";
 import { Pill } from "@/components/pill";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { okaeri, type Settings, type Status } from "@/data";
+import { type Settings, type Status } from "@/data";
 import { go, useAddress } from "@/lib/address";
 
 export interface SectionProps {
@@ -25,7 +24,6 @@ export function SettingsDialog({ settings, status }: SectionProps) {
   const open = asked !== null;
   const current = asked && asked in SECTIONS ? (asked as keyof typeof SECTIONS) : "topics";
   const { name, what, Section } = SECTIONS[current];
-  useEffect(() => { if (open) okaeri.save({ seenSettings: true }); }, [open]);
   return (
     <Dialog open={open} onOpenChange={() => go({ settings: null, add: null })}>
       <DialogContent

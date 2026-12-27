@@ -104,6 +104,8 @@ data until the model, the database and the feeds run in the browser. The local a
 - A first visit (`guide` is `welcome`) has no cards yet. `loading.tsx` downloads the model while the figure draws itself
   along with it (`lib/drawing.ts` says how far, `lorenz.js` draws). Then come the popups, and the cards once topics are
   picked or skipped. After 30 seconds you can go on while it downloads.
+- A topic has a title, which is only a label, and `about`: words or sentences that find its sources (`phrases.tsx`).
+  You make one in the popup or in Settings › Topics with the same steps (`topic-picker.tsx`), and edit both in Settings.
 - Without the model (the download failed, or no WebGPU) topics come from a list, `field-picker.tsx`: the catalog's fields.
 - The front page shows when there's at least one topic besides All. It has a card per topic; a card's name opens that
   topic's own list (`?tab=`). History shows what you opened, liked and hid side by side.

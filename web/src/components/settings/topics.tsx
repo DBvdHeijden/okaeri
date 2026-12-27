@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { SectionProps } from "@/components/settings/settings-dialog";
+import { Phrases } from "@/components/phrases";
 import { TopicPicker } from "@/components/topic-picker";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -12,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { MAX_TOPICS, okaeri, type Settings, type Source, type Topic, useLive } from "@/data";
+import { MAX_TOPICS, MEDIA, okaeri, type Settings, type Source, type Topic, useLive } from "@/data";
 import { go, useAddress } from "@/lib/address";
 import { cn } from "@/lib/utils";
 import { count } from "@/lib/words";
@@ -93,7 +94,7 @@ export function Topics({ settings }: SectionProps) {
         <DialogContent className="max-h-dvh overflow-y-auto rounded-xl sm:max-w-[760px] sm:p-8">
           <div>
             <DialogTitle className="text-2xl tracking-[-0.02em]">What else do you like to read about?</DialogTitle>
-            <DialogDescription className="mt-2 text-base">A few words each. Every topic becomes a card.</DialogDescription>
+            <DialogDescription className="mt-2 text-base">Give it a title, then say what it's about. Each one becomes a card.</DialogDescription>
           </div>
           <TopicPicker max={room} taken={topics.map((t) => t.name)} done="Add" cancel="Cancel" onDone={closeAdd} onCancel={closeAdd} />
         </DialogContent>
@@ -116,19 +117,50 @@ interface TopicEditorProps {
 
 function TopicEditor({ topic, settings, sources, onChange }: TopicEditorProps) {
   const [name, setName] = useState(topic.name);
+  const [finding, setFinding] = useState(false);
   const byId = new Map(sources.map((s) => [s.id, s]));
   // A source in a topic is one you follow.
   const add = (id: string) => okaeri.save({
     following: [...new Set([...settings.following, id])],
     topics: settings.topics.map((t) => (t.id === topic.id ? { ...t, sources: [...t.sources, id] } : t)),
   });
+  // What a phrase finds comes with it, and goes with it unless another phrase finds it too.
+  const foundBy = async (phrases: string[]) => (await Promise.all(phrases.map((p) => okaeri.place(p, MEDIA.map((m) => m.id))))).flatMap((placed) => placed.sources.map((s) => s.id));
+  const reword = async (about: string[], find: () => Promise<string[]>) => {
+    onChange({ about });
+    setFinding(true);
+    try {
+      const sources = await find();
+      const now = await okaeri.settings(); // it may have changed while the model was looking
+      await okaeri.save({
+        following: [...new Set([...now.following, ...sources])],
+        topics: now.topics.map((t) => (t.id === topic.id ? { ...t, sources } : t)),
+      });
+    } catch {
+      toast("Couldn't look for sources. You can add them yourself.");
+    }
+    setFinding(false);
+  };
+  const addPhrase = (phrase: string) => reword([...topic.about, phrase], async () => [...new Set([...topic.sources, ...(await foundBy([phrase]))])]);
+  const removePhrase = (phrase: string) => {
+    const rest = topic.about.filter((p) => p !== phrase);
+    return reword(rest, async () => {
+      const [gone, kept] = await Promise.all([foundBy([phrase]), foundBy(rest)]);
+      return topic.sources.filter((id) => !gone.includes(id) || kept.includes(id));
+    });
+  };
   return (
-    <div className="grid gap-3 px-1 pt-1 pb-4">
-      <Input
-        value={name} maxLength={100} aria-label="Topic name" className="max-w-sm" onChange={(e) => setName(e.target.value)}
-        onBlur={() => (name.trim() ? onChange({ name: name.trim() }) : setName(topic.name))}
-        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-      />
+    <div className="grid gap-4 px-1 pt-1 pb-4">
+      <div>
+        <label className="mb-2 block text-sm font-medium" htmlFor={`title-${topic.id}`}>Title</label>
+        <Input
+          id={`title-${topic.id}`} value={name} maxLength={100} className="h-12 text-base" onChange={(e) => setName(e.target.value)}
+          onBlur={() => (name.trim() ? onChange({ name: name.trim() }) : setName(topic.name))}
+          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+        />
+      </div>
+      <Phrases topic={topic.name} phrases={topic.about} onAdd={addPhrase} onRemove={removePhrase} />
+      <p className="-mb-2 text-sm font-medium" role="status">{finding ? "Finding sources…" : "Sources"}</p>
       <div className="flex flex-wrap gap-1.5">
         {topic.sources.flatMap((id) => byId.get(id) ?? []).map((source) => (
           <Button

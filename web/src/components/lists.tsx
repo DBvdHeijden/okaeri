@@ -25,7 +25,7 @@ export function TopicScreen({ settings, status, topic }: ListProps) {
   const [lead, ...rest] = shown;
   return (
     <Screen
-      settings={settings} status={status} dimmed={previewing}
+      settings={settings} dimmed={previewing}
       actions={(
         <Actions settings={settings} status={status}>
           {waiting > 0 && <Button variant="ghost" size="sm" className="text-warm hover:text-warm" onClick={() => { showNew(); scrollTo({ top: 0, behavior: "smooth" }); }}>{waiting} new {waiting === 1 ? "story" : "stories"}</Button>}
@@ -59,7 +59,7 @@ export function HistoryScreen({ settings, status, topic }: ListProps) {
   const [previewing, setPreviewing] = useState(false);
   return (
     <Screen
-      settings={settings} status={status} dimmed={previewing} className="lg:h-dvh"
+      settings={settings} dimmed={previewing} className="lg:h-dvh"
       actions={<Actions settings={settings} status={status}><Home settings={settings} here={topic} /></Actions>}
     >
       <div className="mb-5 grid min-h-0 flex-1 content-start items-start gap-5 lg:grid-cols-3 lg:grid-rows-1 lg:content-stretch">

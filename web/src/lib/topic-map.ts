@@ -1,6 +1,6 @@
 // The map where you pick topics: topics as points, their sources gathered around them. React draws what's around it;
 // the points themselves move every frame, so they're plain elements here. Ported from app/static/map.js.
-import type { NewTopic, Placed, Source } from "@/data";
+import type { Placed, Source } from "@/data";
 
 type Point = { x: number; y: number };
 type Box = { l: number; r: number; t: number; b: number };
@@ -173,7 +173,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     if (n.kind === "source") {
       return { ...where, title: n.info.name, text: n.info.description, hint: n.left ? "Left out. Click to follow it." : "Click to leave it out." };
     }
-    const text = n.found === null ? "Finding its place…" : n.found ? "" : "No source covers it closely. It still gets a card.";
+    const text = n.found === null ? "Finding its place…" : n.found ? "" : "No source covers it closely.";
     return { ...where, title: n.text, text, hint: "" };
   }
 
@@ -312,7 +312,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
       light(topics.find((t) => t.text === text) ?? null);
     },
     placing: () => topics.some((t) => t.found === null),
-    topics: (): NewTopic[] => topics.map((t) => ({ name: t.text, sources: [...t.matches.keys()].filter((id) => !sources.get(id)?.left) })),
+    topics: () => topics.map((t) => ({ text: t.text, sources: [...t.matches.keys()].filter((id) => !sources.get(id)?.left) })),
     destroy() {
       gone = true;
       resized.disconnect();

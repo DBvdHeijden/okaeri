@@ -85,7 +85,7 @@ function Open({ settings, status }: { settings: Settings; status: Status }) {
   const topic = shown.find((t) => t.id === tab) ?? (cards.length === 1 ? cards[0] : null);
   if (status.access === "elsewhere") {
     return (
-      <Screen settings={settings} status={status}>
+      <Screen settings={settings}>
         <div className="glass w-fit p-6">
           <p className="text-muted-foreground">okaeri is open in another browser tab, and only one can use your stories at a time.</p>
           <Button variant="outline" className="mt-4" onClick={okaeri.takeOver}>Use this tab</Button>
@@ -98,7 +98,7 @@ function Open({ settings, status }: { settings: Settings; status: Status }) {
   if (topic) return <TopicScreen key={[topic.id, topic.sort, topic.builtin ? settings.following : topic.sources].join(" ")} settings={settings} status={status} topic={topic} />;
   if (cards.length) return <FrontPage settings={settings} status={status} topics={cards} />;
   return (
-    <Screen settings={settings} status={status}>
+    <Screen settings={settings}>
       <p className="glass w-fit p-6 text-muted-foreground">Every topic is hidden. Settings › Topics brings them back.</p>
     </Screen>
   );

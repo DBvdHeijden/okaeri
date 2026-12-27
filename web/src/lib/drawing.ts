@@ -17,16 +17,18 @@ export function useDrawing(wanted: boolean, model: Status["model"]) {
   useEffect(() => {
     if (done) return;
     let last = performance.now(), rest: ReturnType<typeof setTimeout>;
-    let raf = requestAnimationFrame(function move(now) {
-      const passed = now - last, left = Math.max(0, goal() - shown.current);
+    // A timer, not frames: those stop while the window is covered, and the popup would never come.
+    const timer = setInterval(() => {
+      const now = performance.now(), passed = now - last, left = Math.max(0, goal() - shown.current);
       last = now;
       shown.current = reduced ? goal() : Math.min(1, shown.current + Math.min(passed / AT_LEAST_MS, (left * passed) / 700));
       if (shown.current > 0.998) {
         shown.current = 1;
+        clearInterval(timer);
         rest = setTimeout(() => setDone(true), REST_MS);
-      } else raf = requestAnimationFrame(move);
-    });
-    return () => { cancelAnimationFrame(raf); clearTimeout(rest); };
+      }
+    }, 33);
+    return () => { clearInterval(timer); clearTimeout(rest); };
   }, [done, reduced]);
   const [drawn] = useState(() => () => (reduced ? 1 : shown.current));
   return { drawn, done };

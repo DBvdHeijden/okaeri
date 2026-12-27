@@ -3,7 +3,7 @@
 // ?sample=new (a new install), slow (the same, on a slow connection), failed (the same, with a download that stops),
 // unsupported (the same, in a browser that can't run the model), downloading, or elsewhere (open in another browser tab).
 import catalog from "../../../catalog/sources.json";
-import type { Change, HistoryView, Medium, Okaeri, Settings, Source, Status, Story } from "./types";
+import type { Change, HistoryView, Medium, NewTopic, Okaeri, Settings, Source, Status, Story } from "./types";
 
 const scene = new URLSearchParams(location.search).get("sample");
 const FIRST_VISIT = ["new", "slow", "failed", "unsupported"].includes(scene ?? "");
@@ -22,11 +22,10 @@ const freshSettings = (): Settings => ({
   ranking: { like: 0.5, hidden: 0.5, fresh: 0.5, popular: 0.5, random: 0.5 },
   following: ["hn", "lobsters", "quanta", "ars", "bbc-science", "bbc-tech"],
   topics: [
-    { id: "all", name: "All", builtin: "all", sources: [], hidden: false, sort: "recommended" },
-    { id: "history", name: "History", builtin: "history", sources: [], hidden: false, sort: "latest" },
+    { id: "all", name: "All", about: [], builtin: "all", sources: [], hidden: false, sort: "recommended" },
+    { id: "history", name: "History", about: [], builtin: "history", sources: [], hidden: false, sort: "latest" },
   ],
   guide: "welcome",
-  seenSettings: false,
 });
 
 const sourcesWith = (tag: string, n: number) => sources.filter((s) => s.tags.includes(tag)).slice(0, n).map((s) => s.id);
@@ -34,8 +33,8 @@ const sourcesWith = (tag: string, n: number) => sources.filter((s) => s.tags.inc
 let settings = freshSettings();
 if (!FIRST_VISIT) {
   settings.name = "Sam";
-  settings.guide = "open";
-  const topics = ["space", "ai", "climate", "security"].map((tag) => ({ name: { space: "Space", ai: "Language models", climate: "Climate", security: "Security" }[tag]!, sources: sourcesWith(tag, 5) }));
+  settings.guide = "done";
+  const topics = ["space", "ai", "climate", "security"].map((tag) => ({ about: [tag], name: { space: "Space", ai: "Language models", climate: "Climate", security: "Security" }[tag]!, sources: sourcesWith(tag, 5) }));
   addTopicsTo(settings, topics);
   // The same ids after a reload, so the front page finds its layout back.
   settings.topics.forEach((t) => { if (!t.builtin) t.id = t.name; });
@@ -83,7 +82,7 @@ function storiesOf(source: Source): Story[] {
   });
 }
 
-function addTopicsTo(to: Settings, topics: { name: string; sources: string[] }[]) {
+function addTopicsTo(to: Settings, topics: NewTopic[]) {
   const added = topics.map((t) => ({ id: crypto.randomUUID(), ...t, builtin: null, hidden: false, sort: "recommended" as const }));
   to.topics = [...to.topics.slice(0, -1), ...added, to.topics.at(-1)!];
   to.following = [...new Set([...to.following, ...topics.flatMap((t) => t.sources)])];
@@ -194,7 +193,7 @@ export const okaeri: Okaeri = {
     return { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach, sources: found.filter((s) => s.closeness > 0).sort((a, b) => b.closeness - a.closeness).slice(0, 8) };
   },
   async addTopics(topics) {
-    const next = { ...settings, guide: settings.guide === "welcome" ? ("open" as const) : settings.guide };
+    const next = { ...settings, guide: "done" as const };
     addTopicsTo(next, topics);
     settings = next;
     changed("settings", "stories");

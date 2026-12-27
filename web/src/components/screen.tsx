@@ -1,4 +1,3 @@
-import { Guide } from "@/components/guide";
 import { Button } from "@/components/ui/button";
 import type { Settings, Status } from "@/data";
 import { openTab, useAddress } from "@/lib/address";
@@ -6,7 +5,6 @@ import { cn } from "@/lib/utils";
 
 interface ScreenProps {
   settings: Settings;
-  status: Status;
   actions?: React.ReactNode; // right of the greeting
   dimmed?: boolean; // a little, around a story's preview card
   className?: string;
@@ -14,7 +12,7 @@ interface ScreenProps {
 }
 
 // What every screen has: the greeting with buttons beside it, and glass cards under it.
-export function Screen({ settings, status, actions, dimmed, className, children }: ScreenProps) {
+export function Screen({ settings, actions, dimmed, className, children }: ScreenProps) {
   return (
     <main className={cn("mx-auto flex min-h-dvh max-w-[1800px] flex-col px-4 pt-6 pb-4 sm:px-[clamp(16px,5vw,72px)] sm:pt-10", className)}>
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-6">
@@ -28,7 +26,6 @@ export function Screen({ settings, status, actions, dimmed, className, children 
         {actions}
       </div>
       {children}
-      {settings.guide === "open" && <Guide settings={settings} status={status} />}
       <div aria-hidden className={`pointer-events-none fixed inset-0 z-10 bg-(--dim) transition-opacity duration-300 ${dimmed ? "" : "opacity-0"}`} />
     </main>
   );

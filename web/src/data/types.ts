@@ -33,7 +33,8 @@ export interface Story {
 
 export interface Topic {
   id: string; // stays the same when the topic is renamed
-  name: string;
+  name: string; // only a label
+  about: string[]; // words and sentences in the reader's own words, which find its sources and start its ranking
   builtin: "all" | "history" | null;
   sources: string[]; // empty for All and History
   hidden: boolean;
@@ -55,8 +56,7 @@ export interface Settings {
   ranking: Weights; // each 0 to 1
   following: string[]; // source ids
   topics: Topic[]; // All first, History last
-  guide: "welcome" | "open" | "done"; // welcome: the popup shows; open: the checklist shows
-  seenSettings: boolean;
+  guide: "welcome" | "done"; // welcome: a first visit, until you pick topics or skip that
 }
 
 export interface Status {
@@ -76,6 +76,7 @@ export interface Placed {
 
 export interface NewTopic {
   name: string;
+  about: string[];
   sources: string[];
 }
 

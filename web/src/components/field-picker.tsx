@@ -6,6 +6,7 @@ import { count } from "@/lib/words";
 
 const SOURCES = 8; // per topic
 
+const ABOUT = Object.assign({}, ...Object.values(FIELDS)) as Record<string, string>;
 const nameOf = (field: string) => (field === "ai" ? "AI" : field[0].toUpperCase() + field.slice(1));
 
 // Topics without the model: the catalog's own fields, each with the sources that are mostly about it.
@@ -26,7 +27,7 @@ interface FieldPickerProps {
 
 export function FieldPicker({ max, taken, done, cancel, onDone, onCancel, sources }: FieldPickerProps) {
   const [picked, setPicked] = useState<string[]>([]);
-  const topics = picked.map((field) => ({ name: nameOf(field), sources: sourcesOn(field, sources) }));
+  const topics = picked.map((field) => ({ name: nameOf(field), about: [ABOUT[field]], sources: sourcesOn(field, sources) }));
   const found = new Set(topics.flatMap((t) => t.sources)).size;
   return (
     <>
