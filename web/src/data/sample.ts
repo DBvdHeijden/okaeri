@@ -1,10 +1,12 @@
 // Made-up data behind the interface, kept in memory: a reload starts over. The titles are the catalog's own samples;
 // points, comments and times are invented. To look at the other states, add to the address:
-// ?sample=new (a new install), downloading, or elsewhere (open in another browser tab).
+// ?sample=new (a new install), slow (the same, on a slow connection), failed (the same, with a download that stops),
+// unsupported (the same, in a browser that can't run the model), downloading, or elsewhere (open in another browser tab).
 import catalog from "../../../catalog/sources.json";
 import type { Change, HistoryView, Medium, Okaeri, Settings, Source, Status, Story } from "./types";
 
 const scene = new URLSearchParams(location.search).get("sample");
+const FIRST_VISIT = ["new", "slow", "failed", "unsupported"].includes(scene ?? "");
 const HOUR = 3600_000;
 
 const sources: Source[] = catalog.map((s) => ({
@@ -30,7 +32,7 @@ const freshSettings = (): Settings => ({
 const sourcesWith = (tag: string, n: number) => sources.filter((s) => s.tags.includes(tag)).slice(0, n).map((s) => s.id);
 
 let settings = freshSettings();
-if (scene !== "new") {
+if (!FIRST_VISIT) {
   settings.name = "Sam";
   settings.guide = "open";
   const topics = ["space", "ai", "climate", "security"].map((tag) => ({ name: { space: "Space", ai: "Language models", climate: "Climate", security: "Security" }[tag]!, sources: sourcesWith(tag, 5) }));
@@ -41,7 +43,7 @@ if (scene !== "new") {
 
 let status: Status = {
   access: scene === "elsewhere" ? "elsewhere" : "ready",
-  model: scene === "downloading" ? { state: "downloading", progress: 0.08 } : { state: "ready", progress: 1 },
+  model: scene === "downloading" ? { state: "downloading", progress: 0.08 } : FIRST_VISIT ? { state: "waiting", progress: 0 } : { state: "ready", progress: 1 },
   toEmbed: scene === "downloading" ? 214 : 0,
   fetching: false,
   feedErrors: { [settings.following[1]]: "The site didn't answer." },
@@ -162,10 +164,25 @@ export const okaeri: Okaeri = {
   async importFeeds() {
     throw new Error("The sample data can't import feeds.");
   },
+  // About 25 seconds, and some to start up. The one that fails does so once, halfway.
+  async loadModel() {
+    if (status.model.state !== "waiting" && status.model.state !== "failed") return;
+    const failing = scene === "failed" && status.model.state === "waiting";
+    const model = (state: Status["model"]["state"], progress: number) => { status = { ...status, model: { state, progress } }; changed("status"); };
+    if (scene === "unsupported") return model("unsupported", 0);
+    for (let progress = 0; progress < 1; progress += (0.008 + Math.random() * 0.016) / (scene === "slow" ? 10 : 1)) {
+      if (failing && progress > 0.5) return model("failed", 0);
+      model("downloading", progress);
+      await wait(300);
+    }
+    model("downloading", 1);
+    await wait(2000);
+    model("ready", 1);
+  },
   // Stands in for the model: counts the words a source shares with the topic.
   async place(text, media) {
     do await wait(500);
-    while (status.model.state === "downloading");
+    while (status.model.state !== "ready");
     const words = text.toLowerCase().split(/\W+/).filter((w) => w.length > 1);
     const found = sources.filter((s) => media.includes(s.medium)).map((s) => {
       const about = `${s.name} ${s.tags.join(" ")} ${s.description}`.toLowerCase().split(/\W+/);

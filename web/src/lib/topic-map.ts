@@ -286,6 +286,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
       };
       nodeOf.set(topic.el, topic);
       topics.push(topic);
+      options.onChange();
       stir();
       place(topic);
     },

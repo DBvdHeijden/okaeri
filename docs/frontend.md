@@ -93,7 +93,7 @@ data until the model, the database and the feeds run in the browser. The local a
 | Path in `web/src` | Is |
 |---|---|
 | `data/types.ts` | The interface between the screens and everything behind them |
-| `data/sample.ts` | Made-up data that implements it. `?sample=new`, `downloading` or `elsewhere` shows other states |
+| `data/sample.ts` | Made-up data that implements it. `?sample=new`, `slow`, `failed`, `unsupported`, `downloading` or `elsewhere` shows other states |
 | `data/index.ts` | Picks which implementation the app uses |
 | `components/` | The screens: front page, topic lists and History, Settings, the welcome popup |
 | `lib/front-page.ts` | Where the front page's cards go, and which stories each one gets |
@@ -101,6 +101,10 @@ data until the model, the database and the feeds run in the browser. The local a
 | `lib/topic-map.ts`, `lib/lorenz.js` | The map and the figure, ported from `app/static` |
 
 - The address holds what's open: `tab` (a topic or `history`), `settings` (a section), `add` and `arrange`.
+- A first visit (`guide` is `welcome`) has no cards yet. `loading.tsx` downloads the model while the figure draws itself
+  along with it (`lib/drawing.ts` says how far, `lorenz.js` draws). Then come the popups, and the cards once topics are
+  picked or skipped. After 30 seconds you can go on while it downloads.
+- Without the model (the download failed, or no WebGPU) topics come from a list, `field-picker.tsx`: the catalog's fields.
 - The front page shows when there's at least one topic besides All. It has a card per topic; a card's name opens that
   topic's own list (`?tab=`). History shows what you opened, liked and hid side by side.
 - Every screen is a `Screen`: the greeting, buttons beside it, and glass cards over the figure.

@@ -51,6 +51,7 @@ export function Actions({ settings, status, children }: { settings: Settings; st
 function progressOf({ model, toEmbed, fetching }: Status): string {
   if (model.state === "downloading") return `Getting model ${Math.round(model.progress * 100)}%`;
   if (model.state === "failed") return "Couldn't get the model";
+  if (model.state === "unsupported") return "";
   if (toEmbed) return `Reading ${toEmbed} ${toEmbed === 1 ? "story" : "stories"}`;
   return fetching ? "Fetching stories" : "";
 }

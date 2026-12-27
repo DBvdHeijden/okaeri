@@ -2,4 +2,4 @@
 export { okaeri } from "./sample";
 export { useLive } from "./use-live";
 export * from "./types";
-export { LANGUAGES, MAX_TOPICS, MEDIA, TAGS } from "./catalog";
+export { FIELDS, LANGUAGES, MAX_TOPICS, MEDIA, TAGS } from "./catalog";

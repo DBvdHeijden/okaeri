@@ -61,7 +61,7 @@ export interface Settings {
 
 export interface Status {
   access: "starting" | "ready" | "elsewhere"; // elsewhere: another browser tab holds the database
-  model: { state: "waiting" | "downloading" | "ready" | "failed"; progress: number }; // progress: 0 to 1
+  model: { state: "waiting" | "downloading" | "ready" | "failed" | "unsupported"; progress: number }; // progress: 0 to 1; unsupported: no WebGPU
   toEmbed: number; // stories Recommended can't rank yet
   fetching: boolean;
   feedErrors: Record<string, string>; // source id -> what went wrong
@@ -110,6 +110,7 @@ export interface Okaeri {
   removeFeed(sourceId: string): Promise<void>;
   importFeeds(file: File): Promise<number>; // how many; OPML or glance.yml
 
+  loadModel(): Promise<void>; // before the first topic needs it; status has the progress, also when it fails
   place(text: string, media: Medium[]): Promise<Placed>; // waits for the model
   addTopics(topics: NewTopic[]): Promise<void>; // each becomes a card; follows its sources, closes the welcome popup
 

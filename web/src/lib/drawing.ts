@@ -1,0 +1,33 @@
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import type { Status } from "@/data";
+
+const AT_LEAST_MS = 8000; // for the whole figure, also when the model is here at once
+const REST_MS = 700; // the finished figure on its own, before anything covers it
+
+// How far the figure behind the page has drawn itself, 0 to 1, following the model's download. The last bit waits for
+// the model to start. `drawn` is for lorenz.js, which asks every frame; `done` says when the page can go on.
+export function useDrawing(wanted: boolean, model: Status["model"]) {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const shown = useRef(wanted && model.state !== "ready" ? 0 : 1);
+  const [done, setDone] = useState(shown.current === 1);
+  const goal = useEffectEvent(() => {
+    if (model.state === "ready" || model.state === "unsupported") return 1;
+    return model.state === "failed" ? shown.current : 0.03 + 0.92 * model.progress;
+  });
+  useEffect(() => {
+    if (done) return;
+    let last = performance.now(), rest: ReturnType<typeof setTimeout>;
+    let raf = requestAnimationFrame(function move(now) {
+      const passed = now - last, left = Math.max(0, goal() - shown.current);
+      last = now;
+      shown.current = reduced ? goal() : Math.min(1, shown.current + Math.min(passed / AT_LEAST_MS, (left * passed) / 700));
+      if (shown.current > 0.998) {
+        shown.current = 1;
+        rest = setTimeout(() => setDone(true), REST_MS);
+      } else raf = requestAnimationFrame(move);
+    });
+    return () => { cancelAnimationFrame(raf); clearTimeout(rest); };
+  }, [done, reduced]);
+  const [drawn] = useState(() => () => (reduced ? 1 : shown.current));
+  return { drawn, done };
+}

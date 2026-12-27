@@ -1,43 +1,70 @@
 import { MoonIcon, SettingsIcon, SunIcon } from "lucide-react";
+import { motion } from "motion/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { FrontPage } from "@/components/front-page";
 import { HistoryScreen, TopicScreen } from "@/components/lists";
+import { Loading } from "@/components/loading";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { okaeri, type Settings, type Status, useLive } from "@/data";
 import { go, useAddress } from "@/lib/address";
+import { useDrawing } from "@/lib/drawing";
 import { startLorenz } from "@/lib/lorenz";
 import { toggleTheme } from "@/lib/theme";
 
 // Loaded when first needed: most visits open neither.
 const loadSettings = () => import("@/components/settings/settings-dialog");
 const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })));
-const Welcome = lazy(() => import("@/components/welcome").then((m) => ({ default: m.Welcome })));
+const loadWelcome = () => import("@/components/welcome");
+const Welcome = lazy(() => loadWelcome().then((m) => ({ default: m.Welcome })));
 
 export function App() {
   const settings = useLive(["settings"], okaeri.settings);
   const status = useLive(["status"], okaeri.status);
+  return settings && status ? <Home settings={settings} status={status} /> : null;
+}
+
+// On a first visit the figure draws itself while the model downloads, then the popups ask what you read about, and then
+// come the cards.
+function Home({ settings, status }: { settings: Settings; status: Status }) {
   const settingsNeeded = useOnce(useAddress().has("settings"));
-  const welcomeNeeded = useOnce(settings?.guide === "welcome");
-  if (!settings || !status) return null;
+  const first = settings.guide === "welcome" && status.access !== "elsewhere";
+  const [greeted] = useState(first); // the cards fade in after the popups, not on every visit
+  const { drawn, done } = useDrawing(first, status.model);
+  const [ahead, setAhead] = useState(false); // on before the model is here
+  const [byList, setByList] = useState(false); // topics from a list, as the model didn't come
+  useEffect(() => {
+    if (!first) return;
+    okaeri.loadModel();
+    loadWelcome(); // while the figure draws, so the popup is there in time
+  }, [first]);
   return (
     <>
-      <Lorenz />
+      <Lorenz drawn={drawn} />
       <div className="absolute top-4 right-4 z-10 flex gap-1">
         <Button variant="ghost" size="icon-lg" className="text-muted-foreground" onClick={toggleTheme} aria-label="Toggle dark mode">
           <SunIcon className="size-[18px] dark:hidden" />
           <MoonIcon className="hidden size-[18px] dark:block" />
         </Button>
-        <Button variant="ghost" size="icon-lg" className="text-muted-foreground" onPointerEnter={loadSettings} onClick={() => go({ settings: "topics" })} aria-label="Settings">
-          <SettingsIcon className="size-[18px]" />
-        </Button>
+        {!first && (
+          <Button variant="ghost" size="icon-lg" className="text-muted-foreground" onPointerEnter={loadSettings} onClick={() => go({ settings: "topics" })} aria-label="Settings">
+            <SettingsIcon className="size-[18px]" />
+          </Button>
+        )}
       </div>
-      <Open settings={settings} status={status} />
-      <Suspense>
-        {settingsNeeded && <SettingsDialog settings={settings} status={status} />}
-        {welcomeNeeded && <Welcome settings={settings} />}
-      </Suspense>
+      {first ? (
+        done || ahead
+          ? <Suspense><Welcome byList={byList} /></Suspense>
+          : <Loading model={status.model} onAhead={() => setAhead(true)} onList={() => { setByList(true); setAhead(true); }} />
+      ) : (
+        <>
+          <motion.div initial={greeted && { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8 }}>
+            <Open settings={settings} status={status} />
+          </motion.div>
+          <Suspense>{settingsNeeded && <SettingsDialog settings={settings} status={status} />}</Suspense>
+        </>
+      )}
       <Toaster position="bottom-center" className="pointer-events-auto" />
     </>
   );
@@ -78,8 +105,8 @@ function Open({ settings, status }: { settings: Settings; status: Status }) {
 }
 
 // The figure behind the cards.
-function Lorenz() {
+function Lorenz({ drawn }: { drawn: () => number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => startLorenz(canvas.current), []);
+  useEffect(() => startLorenz(canvas.current, drawn), [drawn]);
   return <canvas ref={canvas} aria-hidden className="pointer-events-none fixed inset-0 -z-10 size-full opacity-60" />;
 }

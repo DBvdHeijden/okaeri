@@ -1,10 +1,11 @@
 import { XIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { FieldPicker } from "@/components/field-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { MEDIA, type Medium, okaeri, type Source, useLive } from "@/data";
+import { MEDIA, type Medium, okaeri, type Source, type Status, useLive } from "@/data";
 import { createTopicMap, type Hint } from "@/lib/topic-map";
 import { count } from "@/lib/words";
 
@@ -15,15 +16,27 @@ interface TopicPickerProps {
   cancel: string;
   onDone: () => void;
   onCancel: () => void;
+  byList?: boolean; // start with the list
 }
 
-export function TopicPicker(props: TopicPickerProps) {
+// On a map with the model, or from a list without it.
+export function TopicPicker({ byList = false, ...props }: TopicPickerProps) {
   const sources = useLive(["sources"], okaeri.sources);
-  return sources ? <Picker {...props} sources={sources} /> : null;
+  const model = useLive(["status"], okaeri.status)?.model;
+  const [list, setList] = useState(byList);
+  if (!sources || !model) return null;
+  if (list || model.state === "unsupported") return <FieldPicker {...props} sources={sources} />;
+  return <Picker {...props} sources={sources} model={model} onList={() => setList(true)} />;
+}
+
+interface PickerProps extends Omit<TopicPickerProps, "byList"> {
+  sources: Source[];
+  model: Status["model"];
+  onList: () => void;
 }
 
 // Type topics and see them land on a map among their sources; click a source away, and go on.
-function Picker({ max, taken, done, cancel, onDone, onCancel, sources }: TopicPickerProps & { sources: Source[] }) {
+function Picker({ max, taken, done, cancel, onDone, onCancel, sources, model, onList }: PickerProps) {
   const box = useRef<HTMLDivElement>(null);
   const threads = useRef<SVGSVGElement>(null);
   const map = useRef<ReturnType<typeof createTopicMap>>(null);
@@ -32,7 +45,6 @@ function Picker({ max, taken, done, cancel, onDone, onCancel, sources }: TopicPi
   const [text, setText] = useState("");
   const [hint, setHint] = useState<Hint | null>(null);
   const [found, setFound] = useState({ sources: 0, placing: false });
-  const model = useLive(["status"], okaeri.status)?.model;
   const full = names.length >= max;
 
   useEffect(() => {
@@ -101,10 +113,11 @@ function Picker({ max, taken, done, cancel, onDone, onCancel, sources }: TopicPi
       </form>
       <div className="flex items-center gap-2">
         <span className="mr-auto font-mono text-[13px] text-muted-foreground" role="status">
-          {model?.state === "downloading" ? `Getting the model, ${Math.round(model.progress * 100)}%`
-            : model?.state === "failed" ? "Couldn't get the model"
+          {model.state === "downloading" ? `Getting the model, ${Math.round(model.progress * 100)}%`
+            : model.state === "failed" ? "Couldn't get the model"
             : found.placing ? "Finding sources…" : names.length ? `${count(found.sources, "source")} to follow` : ""}
         </span>
+        {(model.state === "downloading" || model.state === "failed") && <Button variant="ghost" onClick={onList}>Pick from a list</Button>}
         <Button variant="ghost" onClick={onCancel}>{cancel}</Button>
         <Button disabled={!names.length || found.placing} onClick={() => okaeri.addTopics(map.current!.topics()).then(onDone)}>{done}</Button>
       </div>

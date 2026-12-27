@@ -1,0 +1,49 @@
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { okaeri, type Status } from "@/data";
+
+const LONG_MS = 30_000; // then you may go on while it downloads
+
+interface LoadingProps {
+  model: Status["model"];
+  onAhead: () => void; // on to the popups, the model comes later
+  onList: () => void; // on without the model
+}
+
+// The very first screen: the model downloads, and the figure behind this draws itself along with it.
+export function Loading({ model, onAhead, onList }: LoadingProps) {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLong(true), LONG_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const failed = model.state === "failed";
+  const percent = Math.round(model.progress * 100);
+  return (
+    // In a wide window the figure reaches down to here: it fades out behind the words.
+    <main className="fixed bottom-0 left-1/2 flex w-[min(100%,680px)] -translate-x-1/2 flex-col items-center bg-[radial-gradient(closest-side,var(--background)_45%,transparent)] px-6 pt-10 pb-[max(24px,5dvh)] text-center duration-1000 animate-in fade-in-0">
+      <p className="mb-2 font-mono text-[13px] leading-none font-medium tracking-[0.04em] text-muted-foreground" lang="ja">おかえり</p>
+      <h1 className="text-2xl font-semibold tracking-[-0.02em]">{failed ? "The download stopped" : "Getting okaeri ready"}</h1>
+      <p className="mt-1 max-w-[420px] text-balance text-muted-foreground">
+        {failed
+          ? "okaeri couldn't get the model that finds your sources. Is your connection still there?"
+          : "The model that finds your sources is downloading. This happens once, and it stays in your browser."}
+      </p>
+      <div className="mt-4 flex h-9 items-center gap-2">
+        {failed ? (
+          <>
+            <Button variant="ghost" onClick={onList}>Go on without it</Button>
+            <Button onClick={() => okaeri.loadModel()}>Try again</Button>
+          </>
+        ) : (
+          <>
+            <span role="progressbar" aria-label="Downloading the model" aria-valuenow={percent} className="font-mono text-[13px] text-warm tabular-nums">
+              {percent < 100 && model.state !== "unsupported" ? `${percent}%` : "Almost there"}
+            </span>
+            {long && percent < 100 && <Button variant="ghost" size="sm" className="ml-2 text-muted-foreground duration-500 animate-in fade-in-0" onClick={onAhead}>Go on while it downloads</Button>}
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
