@@ -23,10 +23,10 @@ export interface Dealt extends Card {
   more: boolean; // stories are left that no card shows yet
 }
 
-export const GAP = 14; // px between cards
-export const STORY_PX = 66; // every story in a card is equally tall, so how many fit is a division
-const FRAME_PX = 56; // a card's name and padding
-const LEAD_PX = 210; // the big story on a card of two rows or more
+export const GAP = 20; // px between cards
+export const STORY_PX = 84; // every story in a card is equally tall, so how many fit is a division
+const FRAME_PX = 64; // a card's name and padding
+const LEAD_PX = 240; // the big story on a card of two rows or more
 const MAX_ROWS = 4;
 
 const KEY = "okaeri.front-page";
@@ -76,13 +76,15 @@ export function placed(ids: string[], sizes: Record<string, Size>, columns: numb
 
 export const rowsOf = (cards: Card[]) => Math.max(...cards.map((c) => c.row + c.size[1]));
 
-// How many stories fit on a card, the lead included. On a phone (one column) cards grow with their stories.
-export function roomFor({ id, size: [w, h] }: Card, columns: number, rowPx: number): number {
-  if (columns === 1) return id === "all" ? 5 : 3;
+// How many stories a card shows, the lead included: fewer than fit when it's tall, to keep it calm. On a phone (one
+// column) cards grow with their stories.
+export function roomFor({ size: [w, h] }: Card, columns: number, rowPx: number): number {
+  if (columns === 1) return 3;
   const inside = h * rowPx + (h - 1) * GAP - FRAME_PX;
-  if (w === 1) return Math.max(1, Math.floor(inside / STORY_PX));
-  if (h === 1) return 1 + Math.floor(inside / STORY_PX) * (w - 1);
-  return 1 + Math.floor((inside - LEAD_PX) / STORY_PX) * w;
+  const lines = (px: number, most: number) => Math.max(0, Math.min(most, Math.floor(px / STORY_PX)));
+  if (w === 1) return Math.max(1, lines(inside, 3 * h));
+  if (h === 1) return 1 + lines(inside, 3) * (w - 1);
+  return 1 + lines(inside - LEAD_PX, h) * w;
 }
 
 interface Deal {

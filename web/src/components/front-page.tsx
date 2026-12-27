@@ -7,15 +7,15 @@ import { Guide } from "@/components/guide";
 import { CardStory, LeadStory } from "@/components/story-row";
 import { Button } from "@/components/ui/button";
 import { okaeri, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
-import { go } from "@/lib/address";
+import { go, useAddress } from "@/lib/address";
 import {
   type Card, clampSize, dealPage, type Dealt, DEFAULT_LAYOUT, GAP, inOrder, type Layout, moved, type Preset, rowsOf, savedLayout, saveLayout, type Size, sizesOf,
 } from "@/lib/front-page";
 import { cn } from "@/lib/utils";
 
 const PRESETS: { id: Preset; name: string }[] = [{ id: "beside", name: "All beside" }, { id: "top", name: "All on top" }, { id: "even", name: "Even" }];
-const MIN_ROW_PX = 200;
-const BELOW_PX = 56; // left under the first page, so you see that it goes on
+const MIN_ROW_PX = 236; // room for two stories
+const BELOW_PX = 80; // left under the first page, for the button to the next
 
 interface FrontPageProps {
   settings: Settings;
@@ -23,12 +23,13 @@ interface FrontPageProps {
   topics: Topic[]; // the ones that show, without History
 }
 
-// Every topic at once, on cards the reader arranges. Scrolling deals more pages of the same cards.
+// Every topic at once, on cards the reader arranges. One page fills the window; More stories
+// deals another under it.
 export function FrontPage({ settings, status, topics }: FrontPageProps) {
   const grid = useRef<HTMLDivElement>(null);
   const { columns, room } = useRoom(grid);
   const [layout, setLayout] = useState(savedLayout);
-  const [arranging, setArranging] = useState(false);
+  const arranging = useAddress().has("arrange"); // from Settings › Topics
   const [previewing, setPreviewing] = useState(false);
   const [pageCount, setPageCount] = useState(1);
   const [turned, setTurned] = useState<Record<string, string[]>[]>([]); // for each page: topic id -> stories turned past
@@ -61,10 +62,10 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
     next[page] = { ...next[page], [card.id]: card.more ? [...(next[page][card.id] ?? []), ...card.stories.map((s) => s.id)] : [] };
     return next;
   });
-  const arrange = (on: boolean) => { setArranging(on); setPageCount(1); scrollTo({ top: 0 }); };
+  const doneArranging = () => { setPageCount(1); go({ arrange: null }); };
   const hide = (id: string, hidden: boolean) => okaeri.save({ topics: settings.topics.map((t) => (t.id === id ? { ...t, hidden } : t)) });
 
-  useKeys({ r: () => { if (!arranging) refresh(); }, Escape: () => { if (arranging) arrange(false); } });
+  useKeys({ r: () => { if (!arranging) refresh(); }, Escape: () => { if (arranging) doneArranging(); } });
   const pulled = usePull(() => { if (!arranging) refresh(); });
   const scrolled = useScrolled();
 
@@ -77,14 +78,13 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
       <div className="flex flex-wrap items-end justify-between gap-x-6">
         <Greeting name={settings.name} />
         {arranging
-          ? <ArrangeBar layout={layout} hidden={settings.topics.filter((t) => t.hidden && t.builtin !== "history")} onPreset={(preset) => change({ ...DEFAULT_LAYOUT, preset })} onShow={(id) => hide(id, false)} onDone={() => arrange(false)} />
+          ? <ArrangeBar layout={layout} hidden={settings.topics.filter((t) => t.hidden && t.builtin !== "history")} onPreset={(preset) => change({ ...DEFAULT_LAYOUT, preset })} onShow={(id) => hide(id, false)} onDone={doneArranging} />
           : (
             <div className="mb-5 -ml-3 flex items-center gap-1 sm:ml-0">
               <span className="mr-2 font-mono text-xs text-muted-foreground" role="status">{progressOf(status)}</span>
               <Button variant="ghost" size="sm" className={waiting ? "text-warm hover:text-warm" : "text-muted-foreground"} onClick={refresh}>
                 {waiting ? newStories : "Refresh"}
               </Button>
-              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => arrange(true)}>Arrange</Button>
               {settings.topics.some((t) => t.builtin === "history" && !t.hidden) && (
                 <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => go({ tab: "history" })}>History</Button>
               )}
@@ -113,7 +113,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
             <p className="mt-1 text-muted-foreground">That was everything for now. New stories show up at the top.</p>
           </div>
         )
-        : <motion.div key={pages.length} className="h-px" viewport={{ margin: "400px" }} onViewportEnter={() => setPageCount(pages.length + 1)} />)}
+        : <Button variant="ghost" className="mt-1 self-center text-muted-foreground" onClick={() => setPageCount(pages.length + 1)}>More stories</Button>)}
       {settings.guide === "open" && <Guide settings={settings} status={status} />}
 
       <AnimatePresence>
@@ -176,7 +176,7 @@ function Page({ cards, columns, rowPx, arranging, onMove, onResize, ...rest }: P
     return cards.findIndex((c) => x >= c.column && x < c.column + c.size[0] && y >= c.row && y < c.row + c.size[1]);
   };
   return (
-    <div ref={box} className="mb-[14px] grid gap-[14px]" style={columns > 1 ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: rowPx } : undefined}>
+    <div ref={box} className="mb-5 grid gap-5" style={columns > 1 ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: rowPx } : undefined}>
       {cards.map((card, n) => (
         <TopicCard
           key={card.id} card={card} columns={columns} arranging={arranging} {...rest}
@@ -225,7 +225,7 @@ function TopicCard({ card, columns, arranging, nameOf, topicOf, links, onPreview
         onDragTo({ x: (e as PointerEvent).clientX, y: (e as PointerEvent).clientY });
       }}
       onPointerDown={(e) => { if (e.pointerType === "mouse" && !(e.target as Element).closest("button")) grab(e); }}
-      className={cn("glass group/card flex min-w-0 flex-col pt-2 pr-3 pb-3 pl-5", arranging && "cursor-grab outline-[1.5px] outline-dashed outline-warm/50 select-none", held && "held z-10 cursor-grabbing outline-none")}
+      className={cn("glass group/card flex min-w-0 flex-col pt-3 pr-4 pb-4 pl-6", arranging && "cursor-grab outline-[1.5px] outline-dashed outline-warm/50 select-none", held && "held z-10 cursor-grabbing outline-none")}
       style={phone ? undefined : { gridColumn: `${card.column + 1} / span ${w}`, gridRow: `${card.row + 1} / span ${h}` }}
     >
       <div className="flex h-9 shrink-0 items-center">
@@ -248,10 +248,10 @@ function TopicCard({ card, columns, arranging, nameOf, topicOf, links, onPreview
             </Button>
           )}
       </div>
-      <div inert={arranging} className={cn("flex min-h-0 flex-1 pt-1 pr-2 transition-opacity", tall ? "flex-col" : "gap-7", arranging && "opacity-45")}>
-        {lead && <div className={tall ? "pt-2 pb-4" : "flex-1"}><LeadStory key={lead.id} story={lead} tall={tall} topic={topic(lead)} links={links} /></div>}
+      <div inert={arranging} className={cn("flex min-h-0 flex-1 pt-1 pr-2 transition-opacity", tall ? "flex-col" : "gap-10", arranging && "opacity-45")}>
+        {lead && <div className={tall ? "mt-auto pt-2 pb-8" : "flex-1"}><LeadStory key={lead.id} story={lead} tall={tall} topic={topic(lead)} links={links} /></div>}
         <ol
-          className={cn("grid min-w-0 content-start gap-x-7", lead && tall && "mt-auto")}
+          className={cn("grid min-w-0 content-start gap-x-8", lead && tall && "gap-x-10")}
           style={phone ? undefined : { flexGrow: lead && !tall ? w - 1 : undefined, flexBasis: lead && !tall ? 0 : undefined, gridTemplateColumns: `repeat(${!lead ? 1 : tall ? w : w - 1}, minmax(0, 1fr))` }}
         >
           <AnimatePresence mode="popLayout" initial={false}>

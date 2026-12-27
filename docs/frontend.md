@@ -100,10 +100,11 @@ data until the model, the database and the feeds run in the browser. The local a
 | `components/ui/` | shadcn/ui components, copied in and ours to change |
 | `lib/topic-map.ts`, `lib/lorenz.js` | The map and the figure, ported from `app/static` |
 
-- The address holds what's open: `tab`, `show` (History's list), `settings` (a section) and `add`.
+- The address holds what's open: `tab`, `show` (History's list), `settings` (a section), `add` and `arrange`.
 - The front page shows when there's at least one topic besides All. It has a card per topic; a card's name opens that
   topic's own list (`?tab=`).
-- **Arrange** moves, resizes and hides cards. Hiding a card hides the topic, as in Settings. The order and sizes are kept
+- One page of cards fills the window, and **More stories** deals another under it.
+- **Settings › Topics › Arrange the front page** moves, resizes and hides cards. Hiding a card hides the topic, as in Settings. The order and sizes are kept
   in `localStorage` (`okaeri.front-page`), so every browser has its own.
 - Cards never show the same story twice. All picks first, then the topics; pages further down get what's left.
 - Both lists keep their order while you read. A story you hide goes, Undo puts it back in its place, and new stories wait

@@ -1,4 +1,4 @@
-import { EllipsisIcon, PlusIcon, XIcon } from "lucide-react";
+import { EllipsisIcon, LayoutDashboardIcon, PlusIcon, XIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -83,12 +83,17 @@ export function Topics({ settings }: SectionProps) {
           ))}
         </AnimatePresence>
       </ul>
-      {room > 0 && <Button variant="outline" className="mt-4" onClick={() => go({ add: "1" })}><PlusIcon /> Add a topic</Button>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {room > 0 && <Button variant="outline" onClick={() => go({ add: "1" })}><PlusIcon /> Add a topic</Button>}
+        {topics.filter((t) => !t.hidden && t.builtin !== "history").length > 1 && (
+          <Button variant="outline" onClick={() => { scrollTo(0, 0); go({ settings: null, tab: null, arrange: "1" }); }}><LayoutDashboardIcon /> Arrange the front page</Button>
+        )}
+      </div>
       <Dialog open={adding && room > 0} onOpenChange={closeAdd}>
         <DialogContent className="max-h-dvh overflow-y-auto rounded-xl sm:max-w-[760px] sm:p-8">
           <div>
             <DialogTitle className="text-2xl tracking-[-0.02em]">What else do you like to read about?</DialogTitle>
-            <DialogDescription className="mt-2 text-base">A few words each. Every topic becomes a tab.</DialogDescription>
+            <DialogDescription className="mt-2 text-base">A few words each. Every topic becomes a card.</DialogDescription>
           </div>
           <TopicPicker max={room} taken={topics.map((t) => t.name)} done="Add" cancel="Cancel" onDone={closeAdd} onCancel={closeAdd} />
         </DialogContent>

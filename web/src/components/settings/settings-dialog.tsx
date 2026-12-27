@@ -13,7 +13,7 @@ export interface SectionProps {
   status: Status;
 }
 const SECTIONS = {
-  topics: { name: "Topics", what: "Each topic is a tab on your homepage.", Section: Topics },
+  topics: { name: "Topics", what: "Each topic is a card on your front page.", Section: Topics },
   sources: { name: "Sources", what: "Where your stories come from.", Section: Sources },
   ranking: { name: "Ranking", what: "What Recommended goes by.", Section: Ranking },
   general: { name: "General", what: "You, your links and your data.", Section: General },

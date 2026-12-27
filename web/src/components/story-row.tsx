@@ -71,11 +71,11 @@ interface CardStoryProps {
 export function CardStory({ story, place, topic, links, onPreview, ref }: CardStoryProps) {
   const { hide, link } = useStory(story, links, onPreview);
   return (
-    <motion.li ref={ref} layout="position" exit={{ opacity: 0, transition: { duration: 0.12 } }} className="group/row row-in h-[66px]" style={{ "--i": place } as React.CSSProperties}>
+    <motion.li ref={ref} layout="position" exit={{ opacity: 0, transition: { duration: 0.12 } }} className="group/row row-in h-[84px]" style={{ "--i": place } as React.CSSProperties}>
       <HoverCard openDelay={350} closeDelay={80} onOpenChange={(isOpen) => onPreview(isOpen && !!story.summary)}>
         <HoverCardTrigger asChild>
           <div>
-            <a {...link} className={cn(LINK, "line-clamp-2 text-sm leading-[1.35]")}>{story.title}</a>
+            <a {...link} className={cn(LINK, "line-clamp-2 text-[15px] leading-[1.4]")}>{story.title}</a>
             <div className="relative [@media(hover:none)]:pr-14">
               <CardMeta story={story} topic={topic} />
               {/* Over the end of the line, so it keeps its full width until you hover. */}
@@ -94,7 +94,7 @@ export function LeadStory({ story, tall, topic, links }: { story: Story; tall: b
   const { hide, link } = useStory(story, links);
   return (
     <motion.article key={story.id} layout="position" className="group/row row-in min-w-0">
-      <a {...link} className={cn(LINK, "line-clamp-3 pb-1 font-semibold text-balance", tall ? "text-[clamp(26px,2.7vw,42px)] leading-[1.08] tracking-[-0.025em]" : "text-[clamp(19px,1.6vw,24px)] leading-[1.2] tracking-[-0.01em]")}>
+      <a {...link} className={cn(LINK, "line-clamp-3 pb-1 font-semibold text-balance", tall ? "text-[clamp(28px,3vw,48px)] leading-[1.08] tracking-[-0.025em]" : "text-[clamp(19px,1.6vw,24px)] leading-[1.2] tracking-[-0.01em]")}>
         {story.title}
       </a>
       {story.summary && <p className={cn("mt-1 max-w-[60ch] text-[15px] leading-normal text-muted-foreground", tall ? "line-clamp-2" : "line-clamp-1")}>{story.summary}</p>}
@@ -118,7 +118,7 @@ function CardMeta({ story, topic }: { story: Story; topic?: string }) {
 
 function Rate({ story, onHide, className, small }: { story: Story; onHide: () => void; className?: string; small?: boolean }) {
   const size = small ? "icon-xs" : "icon";
-  const quiet = cn("text-muted-foreground", small && "bg-(--card-solid)");
+  const quiet = cn("text-muted-foreground", small && "bg-(--card-solid) [@media(hover:none)]:bg-transparent");
   return (
     <div className={cn("flex shrink-0", className)}>
       <Button
