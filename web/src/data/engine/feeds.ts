@@ -12,6 +12,7 @@ export interface Item {
   publishedAt: number;
   score: number | null;
   comments: number | null;
+  vector?: string; // published with the catalog's stories, so the model needn't run for them
 }
 
 const LIMIT = 30; // newest stories kept per fetch

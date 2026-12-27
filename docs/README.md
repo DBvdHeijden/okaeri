@@ -11,6 +11,7 @@ Short pages on how okaeri works. Start with the architecture page.
 | [topics.md](topics.md) | The welcome popup, topics (tabs) and the setup guide |
 | [ranking.md](ranking.md) | How Latest and Recommended order stories |
 | [frontend.md](frontend.md) | Templates, the stylesheet and the script |
+| [web.md](web.md) | The browser version: the same app without a server |
 
 Elsewhere in the repo:
 

@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
@@ -15,6 +16,7 @@
     "cn": "^0.5.2",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
+    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
     "radix-ui": "^1.10.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

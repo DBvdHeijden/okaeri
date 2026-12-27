@@ -2,7 +2,7 @@
 import catalogUrl from "../../../../catalog/vectors.json?url";
 import catalog from "../../../../catalog/sources.json";
 import tags from "../../../../catalog/tags.json";
-import type { Change, HistoryView, Medium, Okaeri, Settings, Source, Status, Story } from "../types";
+import type { Change, HistoryView, Medium, Okaeri, Settings, Source, Status, Story, Topic } from "../types";
 import { embedder } from "./embedder";
 import { feedsIn, fetchItems, findFeed } from "./feeds";
 import { dot, latest, recommended, switchedOn, type Article, type Event, type EventType, type Vectors } from "./rank";
@@ -54,6 +54,7 @@ let known: Map<string, Known>;
 
 let status: Status = { access: "starting", model: { state: "waiting", progress: 0 }, toEmbed: 0, fetching: false, feedErrors: {}, rated: 0 };
 let opened = Promise.withResolvers<void>(); // every call waits for the database
+const decided = Promise.withResolvers<void>(); // this tab has the database, or knows another one does
 
 const listeners = new Set<(change: Change) => void>();
 const changed = (...changes: Change[]) => changes.forEach((change) => listeners.forEach((listener) => listener(change)));
@@ -67,7 +68,10 @@ function report(changes: Partial<Status>) {
 function access(steal: boolean) {
   navigator.locks
     .request("okaeri", steal ? { steal } : { ifAvailable: true }, async (lock) => {
-      if (!lock) return report({ access: "elsewhere" });
+      if (!lock) {
+        decided.resolve();
+        return report({ access: "elsewhere" });
+      }
       await start();
       await new Promise(() => {}); // held until this tab closes, or another takes over
     })
@@ -87,6 +91,7 @@ async function start() {
   vectors = await store.vectors(MODEL);
   known = new Map([...ours, ...own].map((s) => [s.id, s]));
   opened.resolve();
+  decided.resolve();
   report({ access: "ready", rated: ratedKeys().size, feedErrors: await errors() });
   changed("settings", "sources", "stories");
   void refresh();
@@ -201,6 +206,7 @@ async function fetchOne(source: Known) {
     return store.saveError(source.id, error instanceof Error ? error.message : String(error), Date.now());
   }
   await store.saveFetch(source.id, items, Date.now());
+  await keepVectors(items.flatMap((i) => (i.vector && !vectors.has(i.key) ? [[i.key, unpacked(i.vector)] as [string, Float32Array]] : [])));
 }
 
 setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, MINUTE);
@@ -238,11 +244,19 @@ async function topicVector(name: string): Promise<Float32Array> {
 }
 
 let embedding = false;
+let again = false; // something new came in meanwhile
 async function embedPending() {
-  if (embedding || status.access !== "ready") return;
+  if (status.access !== "ready") return;
+  if (embedding) {
+    again = true;
+    return;
+  }
   embedding = true;
+  again = false;
   try {
-    for (const topic of settings.topics) if (!topic.builtin) await topicVector(topic.name);
+    const unplaced = settings.topics.filter((t) => !t.builtin && !vectors.has(TOPIC + t.name));
+    for (const topic of unplaced) await topicVector(topic.name);
+    await findSources(unplaced.filter((t) => !t.sources.length));
     const stories = [...(await ratedStories()).values(), ...(await pool(settings.following))];
     const todo = [...new Map(stories.map((s) => [s.key, s])).values()].filter((s) => !vectors.has(s.key));
     todo.sort((a, b) => storyText(a).length - storyText(b).length); // similar lengths together: less padding
@@ -260,6 +274,7 @@ async function embedPending() {
   } finally {
     embedding = false;
   }
+  if (again) void embedPending();
 }
 
 // --- topics ---
@@ -294,6 +309,27 @@ async function bestPerField(topics: { name: string; sources: string[] }[]): Prom
     if (field !== undefined && !found.has(field)) found.set(field, s.id);
   }
   return [...found.values()];
+}
+
+async function sourcesAbout(name: string, media: Medium[] = []) {
+  const { sources } = await loadCatalogVectors();
+  const vector = await topicVector(name);
+  const candidates = spoken().filter((s) => sources.has(s.id) && (!media.length || media.includes(s.medium)));
+  const closeness = candidates.map((s) => dot(sources.get(s.id)!, vector));
+  return related(closeness, candidates, LIMITS).map((i) => ({ id: candidates[i].id, closeness: closeness[i] }));
+}
+
+// Topics added before the model was here come without sources. They get them now.
+async function findSources(topics: Topic[]) {
+  if (!topics.length) return;
+  const found = new Map<string, string[]>();
+  for (const t of topics) found.set(t.id, (await sourcesAbout(t.name)).map((s) => s.id));
+  const next = settings.topics.map((t) => ({ ...t, sources: t.sources.length ? t.sources : (found.get(t.id) ?? []) }));
+  const picked = [...found.values()].flat();
+  const starting = settings.following.join() === fresh().following.join();
+  const following = !picked.length ? settings.following
+    : starting ? [...picked, ...(await bestPerField(next.filter((t) => found.has(t.id))))] : [...settings.following, ...picked];
+  await setSettings({ ...settings, topics: next, following: [...new Set(following)] });
 }
 
 // --- settings ---
@@ -338,7 +374,11 @@ export const okaeri: Okaeri = {
   },
   status: async () => status,
   takeOver: async () => access(true),
-  settings: whenOpen(async () => settings),
+  // The page around the stories is drawn in every tab. One without the database shows the defaults, or what it had.
+  settings: async () => {
+    await decided.promise;
+    return settings ?? { ...fresh(), guide: "done" };
+  },
   save: whenOpen(async (changes) => {
     const next = { ...settings, ...changes };
     if (changes.languages) next.following = next.following.filter((id) => known.get(id)?.custom || next.languages.includes(known.get(id)?.language ?? ""));
@@ -394,12 +434,10 @@ export const okaeri: Okaeri = {
   importFeeds: whenOpen(async (file) => (await follow((await feedsIn(file)).filter((f) => /^https?:/.test(f.url) && URL.canParse(f.url)).map((f) => ownFeed(f.url, f.title, "blog")))).length),
 
   place: whenOpen(async (text, media) => {
-    const { sources, fields } = await loadCatalogVectors();
-    const vector = await topicVector(text.trim().slice(0, 100));
-    const candidates = spoken().filter((s) => sources.has(s.id) && (!media.length || media.includes(s.medium)));
-    const closeness = candidates.map((s) => dot(sources.get(s.id)!, vector));
-    const at = place(vector, fields.map((f) => f.vector), fields.map((f) => f.at));
-    return { ...at, sources: related(closeness, candidates, LIMITS).map((i) => ({ id: candidates[i].id, closeness: closeness[i] })) };
+    const name = text.trim().slice(0, 100);
+    const { fields } = await loadCatalogVectors();
+    const at = place(await topicVector(name), fields.map((f) => f.vector), fields.map((f) => f.at));
+    return { ...at, sources: await sourcesAbout(name, media) };
   }),
   addTopics: whenOpen(async (topics) => {
     const added = topics.map(({ name, sources }) => ({ id: crypto.randomUUID(), name: name.trim().slice(0, 100), builtin: null, sources, hidden: false, sort: "recommended" as const }));

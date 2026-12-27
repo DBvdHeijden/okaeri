@@ -1,5 +1,9 @@
 // EmbeddingGemma 2 on the graphics card. In a worker of its own, so stopping the worker frees the model's memory.
-import { AutoConfig, AutoModel, AutoTokenizer, type PreTrainedModel, type PreTrainedTokenizer } from "@huggingface/transformers";
+import { AutoConfig, AutoModel, AutoTokenizer, env, type PreTrainedModel, type PreTrainedTokenizer } from "@huggingface/transformers";
+import runtime from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
+import runtimeWasm from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
+
+env.backends.onnx.wasm!.wasmPaths = { mjs: runtime, wasm: runtimeWasm }; // ours, rather than from a CDN
 
 const MODEL = "onnx-community/embeddinggemma-2-ONNX";
 const REVISION = "daa72c51243991dfcaf9f9137d2c573d8f7790c0"; // the same as app/embed.py
