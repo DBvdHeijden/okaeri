@@ -103,14 +103,13 @@ data until the model, the database and the feeds run in the browser. The local a
 - The address holds what's open: `tab`, `show` (History's list), `settings` (a section), `add` and `arrange`.
 - The front page shows when there's at least one topic besides All. It has a card per topic; a card's name opens that
   topic's own list (`?tab=`).
-- One page of cards fills the window, and **More stories** deals another under it. The higher a card is, the more
-  stories it shows (`fitOf()`).
+- The cards fill the window. The higher a card is, the more stories it shows (`fitOf()`).
 - All's big story changes every 15 seconds, with the stories already on the card (`useHeadline()`). Not while you're on
   the card, and not with reduced motion.
 - `lorenz.js` draws the figure out of focus behind the cards itself: Firefox doesn't blur with `backdrop-filter`.
 - **Settings › Topics › Arrange the front page** moves, resizes and hides cards. Hiding a card hides the topic, as in Settings. The order and sizes are kept
   in `localStorage` (`okaeri.front-page`), so every browser has its own.
-- Cards never show the same story twice. All picks first, then the topics; pages further down get what's left.
+- Cards never show the same story twice. All picks first, then the topics.
 - Both lists keep their order while you read. A story you hide goes, Undo puts it back in its place, and new stories wait
   behind "n new". With nothing new, **Refresh** moves the front page on to stories it hasn't shown yet.
 - Fonts and the catalog are read from `app/static/fonts` and `catalog/`, not copied.

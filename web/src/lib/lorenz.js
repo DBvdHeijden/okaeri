@@ -221,8 +221,9 @@ export function startLorenz(canvas) {
       g.setTransform(size, 0, 0, size, 0, 0);
     }
     trace(small, 2.5); // thicker, or so small it would hardly show
-    [[-8, -8], [8, -8], [-8, 8], [8, 8]].forEach(([dx, dy], n) => {
-      soft.globalAlpha = 1 / (n + 1); // comes down to the average of the four
+    const nudges = [-9, -3, 3, 9]; // or the small one's pixels would show
+    nudges.flatMap((dx) => nudges.map((dy) => [dx, dy])).forEach(([dx, dy], n) => {
+      soft.globalAlpha = 1 / (n + 1); // comes down to the average of them all
       soft.drawImage(small.canvas, dx, dy, w, h);
     });
     // Faint lines this small round to grey, so colour what's there again.

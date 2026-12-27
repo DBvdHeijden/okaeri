@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 const PRESETS: { id: Preset; name: string }[] = [{ id: "beside", name: "All beside" }, { id: "top", name: "All on top" }, { id: "even", name: "Even" }];
 const MIN_ROW_PX = 236; // room for two stories
 const HEADLINE_MS = 15_000; // how long All's big story stays
-const BELOW_PX = 80; // left under the first page, for the button to the next
+const BELOW_PX = 36; // the margin under the cards
 
 interface FrontPageProps {
   settings: Settings;
@@ -24,46 +24,29 @@ interface FrontPageProps {
   topics: Topic[]; // the ones that show, without History
 }
 
-// Every topic at once, on cards the reader arranges. One page fills the window; More stories
-// deals another under it.
+// Every topic at once, on cards the reader arranges. They fill the window.
 export function FrontPage({ settings, status, topics }: FrontPageProps) {
   const grid = useRef<HTMLDivElement>(null);
   const { columns, room } = useRoom(grid);
   const [layout, setLayout] = useState(savedLayout);
   const arranging = useAddress().has("arrange"); // from Settings › Topics
   const [previewing, setPreviewing] = useState(false);
-  const [pageCount, setPageCount] = useState(1);
-  const [turned, setTurned] = useState<Record<string, string[]>[]>([]); // for each page: topic id -> stories turned past
+  const [turned, setTurned] = useState<Record<string, string[]>>({}); // topic id -> stories turned past
   const { lists, waiting, refresh: nextLists } = useSteadyLists(topics);
 
-  const change = (next: Layout) => { setLayout(next); saveLayout(next); setTurned([]); };
+  const change = (next: Layout) => { setLayout(next); saveLayout(next); setTurned({}); };
   const ids = inOrder(topics.map((t) => t.id), layout.order);
-  // The first page fills the window; the ones below keep its row height.
-  let firstRowPx = 0;
-  const rowPx = (rows: number) => firstRowPx || Math.max(MIN_ROW_PX, (room - (rows - 1) * GAP) / rows);
-  const used = new Set<string>();
-  const pages: Dealt[][] = [];
-  if (lists) for (let n = 0; n < (arranging ? 1 : pageCount); n++) {
-    const page = dealPage({ ids, layout, columns, rowPx, lists, used, turned: turned[n] ?? {} });
-    if (!page.length) break;
-    firstRowPx ||= rowPx(rowsOf(page));
-    pages.push(page);
-  }
-  const caughtUp = !!lists && ids.every((id) => lists[id].every((s) => used.has(s.id)));
+  const rowPx = (rows: number) => Math.max(MIN_ROW_PX, (room - (rows - 1) * GAP) / rows);
+  const cards = lists ? dealPage({ ids, layout, columns, rowPx, lists, turned }) : [];
 
   const refresh = () => {
-    nextLists(pages[0]?.flatMap((card) => card.stories.map((s) => s.id)) ?? []);
-    setTurned([]);
-    setPageCount(1);
+    nextLists(cards.flatMap((card) => card.stories.map((s) => s.id)));
+    setTurned({});
     scrollTo({ top: 0, behavior: "smooth" });
   };
-  const turn = (page: number, card: Dealt) => setTurned((all) => {
-    const next = Array.from({ length: Math.max(all.length, page + 1) }, (_, n) => all[n] ?? {});
-    // Past the last one, the card starts over.
-    next[page] = { ...next[page], [card.id]: card.more ? [...(next[page][card.id] ?? []), ...card.stories.map((s) => s.id)] : [] };
-    return next;
-  });
-  const doneArranging = () => { setPageCount(1); go({ arrange: null }); };
+  // Past the last one, the card starts over.
+  const turn = (card: Dealt) => setTurned((all) => ({ ...all, [card.id]: card.more ? [...(all[card.id] ?? []), ...card.stories.map((s) => s.id)] : [] }));
+  const doneArranging = () => go({ arrange: null });
   const hide = (id: string, hidden: boolean) => okaeri.save({ topics: settings.topics.map((t) => (t.id === id ? { ...t, hidden } : t)) });
 
   useKeys({ r: () => { if (!arranging) refresh(); }, Escape: () => { if (arranging) doneArranging(); } });
@@ -94,27 +77,19 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
       </div>
 
       <div ref={grid}>
-        {pages.map((cards, page) => (
-          <Page
-            key={page} cards={cards} columns={columns} rowPx={firstRowPx} arranging={arranging} liveHeadline={page === 0 && !arranging} nameOf={nameOf} topicOf={topicOf} links={settings.links}
+        {cards.length > 0 && (
+          <Cards
+            cards={cards} columns={columns} rowPx={rowPx(rowsOf(cards))} arranging={arranging} nameOf={nameOf} topicOf={topicOf} links={settings.links}
             onPreview={setPreviewing}
-            onTurn={(card) => turn(page, card)}
+            onTurn={turn}
             onHide={(id) => hide(id, true)}
             onMove={(id, to) => change({ ...layout, order: moved(ids, id, to) })}
             // The first card you resize fixes the others too, or they'd change size along with it.
             onResize={(id, size) => change({ ...layout, sizes: { ...(columns === 4 && !Object.keys(layout.sizes).length ? sizesOf(ids, layout, columns) : layout.sizes), [id]: size } })}
           />
-        ))}
+        )}
       </div>
-      {lists && !pages.length && <p className="py-6 text-muted-foreground">{status.fetching ? "Fetching your sources…" : "Nothing new here in the last two weeks."}</p>}
-      {!arranging && pages.length > 0 && (caughtUp
-        ? (
-          <div className="py-14 text-center">
-            <h2 className="text-[22px] font-semibold tracking-[-0.01em]">You're all caught up</h2>
-            <p className="mt-1 text-muted-foreground">That was everything for now. New stories show up at the top.</p>
-          </div>
-        )
-        : <Button variant="ghost" className="mt-1 self-center text-muted-foreground" onClick={() => setPageCount(pages.length + 1)}>More stories</Button>)}
+      {lists && !cards.length && <p className="py-6 text-muted-foreground">{status.fetching ? "Fetching your sources…" : "Nothing new here in the last two weeks."}</p>}
       {settings.guide === "open" && <Guide settings={settings} status={status} />}
 
       <AnimatePresence>
@@ -148,12 +123,11 @@ function ArrangeBar({ layout, hidden, onPreset, onShow, onDone }: { layout: Layo
   );
 }
 
-interface PageProps {
+interface CardsProps {
   cards: Dealt[];
   columns: number;
   rowPx: number;
   arranging: boolean;
-  liveHeadline: boolean; // All's big story changes by itself
   nameOf: (id: string) => string;
   topicOf: Map<string, string>; // story id -> the topic it belongs to
   links: Settings["links"];
@@ -164,7 +138,7 @@ interface PageProps {
   onResize: (id: string, size: Size) => void;
 }
 
-function Page({ cards, columns, rowPx, arranging, onMove, onResize, ...rest }: PageProps) {
+function Cards({ cards, columns, rowPx, arranging, onMove, onResize, ...rest }: CardsProps) {
   const box = useRef<HTMLDivElement>(null);
   const cell = (point: { x: number; y: number }) => {
     const { left, top, width } = box.current!.getBoundingClientRect();
@@ -196,7 +170,7 @@ function Page({ cards, columns, rowPx, arranging, onMove, onResize, ...rest }: P
   }
 }
 
-interface TopicCardProps extends Pick<PageProps, "columns" | "arranging" | "liveHeadline" | "nameOf" | "topicOf" | "links" | "onPreview" | "onTurn" | "onHide"> {
+interface TopicCardProps extends Pick<CardsProps, "columns" | "arranging" | "nameOf" | "topicOf" | "links" | "onPreview" | "onTurn" | "onHide"> {
   card: Dealt;
   onDragTo: (point: { x: number; y: number }) => void;
   onStep: (by: number) => void;
@@ -204,13 +178,13 @@ interface TopicCardProps extends Pick<PageProps, "columns" | "arranging" | "live
   onGrow: (by: Size) => void;
 }
 
-function TopicCard({ card, columns, arranging, liveHeadline, nameOf, topicOf, links, onPreview, onTurn, onHide, onDragTo, onStep, onSizeTo, onGrow }: TopicCardProps) {
+function TopicCard({ card, columns, arranging, nameOf, topicOf, links, onPreview, onTurn, onHide, onDragTo, onStep, onSizeTo, onGrow }: TopicCardProps) {
   const drag = useDragControls();
   const [held, setHeld] = useState(false);
   const lastMove = useRef(0);
   const { id, fit, size: [w, h] } = card;
   const section = useRef<HTMLElement>(null);
-  const stories = useHeadline(card.stories, liveHeadline && id === "all", section);
+  const stories = useHeadline(card.stories, !arranging && id === "all", section);
   const name = nameOf(id);
   const phone = columns === 1;
   const lead = fit.lead ? stories[0] : null;
@@ -297,7 +271,7 @@ function useHeadline(stories: Story[], live: boolean, card: React.RefObject<HTML
 }
 
 // Each topic's stories in the order you first saw them, as in feed.tsx: hidden ones go and come back in place, and new
-// ones wait for a refresh. With nothing new, a refresh leaves out what the first page showed.
+// ones wait for a refresh. With nothing new, a refresh leaves out what the page showed.
 function useSteadyLists(topics: Topic[]) {
   const key = topics.map((t) => [t.id, t.sort, ...t.sources].join(" ")).join("|");
   const fresh = useLive(["stories"], async () => Object.fromEntries(await Promise.all(topics.map(async (t) => [t.id, await okaeri.stories(t.id)] as const))), key);
@@ -325,7 +299,7 @@ function useSteadyLists(topics: Topic[]) {
   return { lists, waiting: waiting.size, refresh };
 }
 
-// How many columns fit across, and how much height the first page has.
+// How many columns fit across, and how much height the cards have.
 function useRoom(grid: React.RefObject<HTMLDivElement | null>) {
   const [room, setRoom] = useState({ columns: 4, room: 700 });
   useLayoutEffect(() => {

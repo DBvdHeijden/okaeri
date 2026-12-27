@@ -103,13 +103,12 @@ interface Deal {
   columns: number;
   rowPx: (rows: number) => number;
   lists: Record<string, Story[]>;
-  used: Set<string>; // stories on earlier pages; this page's are added
-  turned: Record<string, string[]>; // topic id -> stories the reader turned past on this page
+  turned: Record<string, string[]>; // topic id -> stories the reader turned past
 }
 
-// One page of cards. No story shows twice: each card takes the first ones that the cards before it left.
-export function dealPage({ ids, layout, columns, rowPx, lists, used, turned }: Deal): Dealt[] {
-  const past = new Set([...used, ...Object.values(turned).flat()]);
+// The page of cards. No story shows twice: each card takes the first ones that the cards before it left.
+export function dealPage({ ids, layout, columns, rowPx, lists, turned }: Deal): Dealt[] {
+  const past = new Set(Object.values(turned).flat());
   const left = (id: string, taken: Set<string>) => lists[id].filter((s) => !taken.has(s.id));
   const some = ids.filter((id) => left(id, past).length || turned[id]?.length);
   if (!some.length) return [];
@@ -127,7 +126,6 @@ export function dealPage({ ids, layout, columns, rowPx, lists, used, turned }: D
   }
   // A card that got nothing leaves the page, and the others take its place.
   const empty = some.filter((id) => !stories[id].length && !turned[id]?.length);
-  if (empty.length) return dealPage({ ids: some.filter((id) => !empty.includes(id)), layout, columns, rowPx, lists, used, turned });
-  for (const id of taken) used.add(id);
+  if (empty.length) return dealPage({ ids: some.filter((id) => !empty.includes(id)), layout, columns, rowPx, lists, turned });
   return cards.map((card) => ({ ...card, fit: fits[card.id], stories: stories[card.id], more: left(card.id, taken).length > 0 }));
 }
