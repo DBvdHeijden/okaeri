@@ -1,5 +1,5 @@
 // The Lorenz attractor, drawn as the fading trail of a single particle (the particle itself isn't shown).
-// Decorative only: one canvas, a few hundred strokes per frame, paused when hidden.
+// Decorative only, so it draws little: a few hundred strokes, some 12 times a second.
 // Returns a function that stops it, keeping its state for next time.
 export function startLorenz(canvas) {
   const stops = [];
@@ -10,15 +10,16 @@ export function startLorenz(canvas) {
 
   const SIGMA = 10;
   const DT = 0.004;          // integration step
-  const STEPS_PER_FRAME = 1; // speed of the particle
+  const DRAW_MS = 80;        // the figure moves so slowly that more often looks the same
+  const STEPS_PER_DRAW = 5;  // speed of the particle
   const TRAIL = 10000;        // points kept in the trail
   const BUCKETS = 40;        // age steps for the fade (alpha)
-  const SPIN = 0.00006;      // slow rotation of the view around the z-axis, rad/frame
+  const SPIN = 0.0003;       // slow rotation of the view around the z-axis, rad/draw
   const [MIN_WIDTH, MAX_WIDTH] = [0.7, 3];  // px, far side → near side
   const PEAK_ALPHA = 0.65;   // the newest part of the trail
   const WIDTH_LEVELS = 7;
   const DEPTH_RANGE = 28;    // attractor spans about ±28 along the hidden axis
-  const DRAW_EVERY = 2;      // draw every 2nd trail point: steps are only a few px apart
+  const HEAD = 60;           // newest points, which fade in: the particle would be seen to jump from draw to draw
 
   let x = 0.1, y = 0, z = 0;
   const xs = new Float32Array(TRAIL), ys = new Float32Array(TRAIL), zs = new Float32Array(TRAIL);
@@ -150,7 +151,7 @@ export function startLorenz(canvas) {
   const glow = soft.getContext("2d");
 
   let w = 0, h = 0, scale = 1, cx = 0, cy = 0;
-  let drawn = ""; // what the last drawing showed, for when the figure stands still
+  let drawn = ""; // where everything was at the last drawing
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     w = canvas.clientWidth; h = canvas.clientHeight;
@@ -182,7 +183,8 @@ export function startLorenz(canvas) {
   const widthLevel = (i) => Math.round(nearness(i) * (WIDTH_LEVELS - 1));
   const widthOf = (level) => MIN_WIDTH + (MAX_WIDTH - MIN_WIDTH) * (level / (WIDTH_LEVELS - 1));
 
-  function trace(ctx, thicker = 1) {
+  // Draws every so many points, with curves between them.
+  function trace(ctx, every, thicker) {
     ctx.clearRect(0, 0, w, h);
     cos = Math.cos(angle); sin = Math.sin(angle);
     const start = (head - count + TRAIL) % TRAIL;
@@ -190,26 +192,28 @@ export function startLorenz(canvas) {
     ctx.lineJoin = "round";
     ctx.lineCap = "butt"; // round caps would overlap at stroke joins and show as beads
     ctx.strokeStyle = trailColor(performance.now());
-    let px = screenX(start), py = screenY(start);
+    let px = screenX(start), py = screenY(start), mx = px, my = py;
     let bucket = -1, level = -1;
     for (let k = 1; k < count; k++) {
       const i = (start + k) % TRAIL;
       // Skip by buffer index, not by k, so the same points are drawn every frame (no shimmer).
-      // Drawn large, every point counts: half of them would show corners.
-      if (scale <= 12 && i % DRAW_EVERY && k !== count - 1) continue;
-      const b = Math.min(BUCKETS - 1, Math.floor((k * BUCKETS) / count)); // age: 0 = oldest
+      if (i % every) continue;
+      const age = count - k;
+      const b = age < HEAD ? BUCKETS + Math.floor(age / 10) : Math.floor((k * BUCKETS) / count); // 0 = oldest
       const l = widthLevel(i);
       if (b !== bucket || l !== level) {
         if (bucket >= 0) ctx.stroke();
         bucket = b; level = l;
         const t = (b + 1) / BUCKETS;
-        ctx.globalAlpha = PEAK_ALPHA * t * t;
+        ctx.globalAlpha = PEAK_ALPHA * (b < BUCKETS ? t * t : age / HEAD);
         ctx.lineWidth = widthOf(l) * thicker;
         ctx.beginPath();
-        ctx.moveTo(px, py);
+        ctx.moveTo(mx, my);
       }
-      px = screenX(i); py = screenY(i);
-      ctx.lineTo(px, py);
+      const nx = screenX(i), ny = screenY(i);
+      mx = (px + nx) / 2; my = (py + ny) / 2;
+      ctx.quadraticCurveTo(px, py, mx, my);
+      px = nx; py = ny;
     }
     ctx.stroke();
   }
@@ -221,40 +225,41 @@ export function startLorenz(canvas) {
     return [...document.querySelectorAll(".glass")].map((card) => card.getBoundingClientRect())
       .filter((r) => r.bottom > 0 && r.top < innerHeight).map((r) => [r.left - box.left, r.top - box.top, r.width, r.height]);
   };
-  function frost() {
+  function frost(cards) {
     const shape = new Path2D();
     let outline = "";
-    for (const [x, y, width, height] of cardsIn()) {
+    for (const [x, y, width, height] of cards) {
       shape.roundRect(x, y, width, height, R);
       outline += `M${x + R} ${y}h${width - 2 * R}a${R} ${R} 0 0 1 ${R} ${R}v${height - 2 * R}a${R} ${R} 0 0 1 ${-R} ${R}h${2 * R - width}a${R} ${R} 0 0 1 ${-R} ${-R}v${2 * R - height}a${R} ${R} 0 0 1 ${R} ${-R}z`;
     }
     soft.style.clipPath = `path("${outline || "M0 0"}")`;
-    trace(glow, 3); // thicker, or it would hardly show once blurred
+    trace(glow, 4, 3); // thicker, or it would hardly show once blurred
     ctx.save();
     ctx.clip(shape);
     ctx.clearRect(0, 0, w, h);
     ctx.restore();
   }
 
-  function draw() {
-    if (count < 2 || !w) return;
-    trace(ctx);
-    frost();
+  function draw(cards) {
+    if (!w) return;
+    trace(ctx, 2, 1);
+    frost(cards);
   }
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function frame() {
-    if (reduced) {
-      // The figure stands still: draw only when the cards, the size or the theme changed.
-      const now = [w, h, palette, ...cardsIn()].join();
-      if (blind || now !== drawn) draw();
-      drawn = now;
-    } else if (canvas.clientWidth > 0) { // skip work when hidden on narrow screens
+  let last = 0;
+  function frame(now) {
+    const cards = cardsIn(), place = [w, h, palette, ...cards].join();
+    const due = !reduced && now - last >= DRAW_MS;
+    if (due) {
       drift();
-      for (let i = 0; i < STEPS_PER_FRAME; i++) { step(); push(); }
+      for (let i = 0; i < STEPS_PER_DRAW; i++) { step(); push(); }
       angle += SPIN;
-      draw();
+      last = now;
     }
+    // In between, only when a card moves or the theme changes.
+    if (due || blind || place !== drawn) draw(cards);
+    drawn = place;
     raf = requestAnimationFrame(frame);
   }
   let raf = requestAnimationFrame(frame);
