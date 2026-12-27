@@ -40,7 +40,8 @@ uv run python web/tests/make_expected.py   # what the Python versions make of ma
 cd web && npm test                         # holds the TypeScript versions to it
 ```
 
-The daily dice differ: browsers have no blake2b.
+The daily dice differ: browsers have no blake2b. Two things are only here: a topic can be about several phrases, and
+All starts from what your topics are about, until you've opened, liked or hidden enough stories.
 
 ## Run it
 

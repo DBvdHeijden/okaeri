@@ -449,9 +449,10 @@ export const okaeri: Okaeri = {
     const stories = await pool(topic.builtin ? settings.following : topic.sources);
     if (topic.sort === "latest") return shown(latest(stories, events));
     const rated = await ratedStories();
-    // A topic learns from what you rated in it, and starts from what it's about.
+    // A topic learns from what you rated in it, and starts from what it's about. All starts from every topic you see.
     const mine = topic.builtin ? events : events.filter((e) => rated.get(e.key)?.from.some((id) => topic.sources.includes(id)));
-    const about = topic.builtin ? undefined : phrases(topic).flatMap((p) => vectors.get(TOPIC + p) ?? []);
+    const abouts = topic.builtin ? settings.topics.filter((t) => !t.builtin && !t.hidden) : [topic];
+    const about = [...new Set(abouts.flatMap(phrases))].flatMap((p) => vectors.get(TOPIC + p) ?? []);
     return shown(recommended(stories, mine, { weights: settings.ranking, halfLifeDays, vectors, rated, topic: about, now: Date.now() }));
   }),
   opened: (id) => rate("click", id),
