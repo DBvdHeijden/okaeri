@@ -7,7 +7,7 @@ import { Phrases } from "@/components/phrases";
 import { TopicPicker } from "@/components/topic-picker";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -92,10 +92,7 @@ export function Topics({ settings }: SectionProps) {
       </div>
       <Dialog open={adding && room > 0} onOpenChange={closeAdd}>
         <DialogContent className="max-h-dvh overflow-y-auto rounded-xl sm:max-w-[760px] sm:p-8">
-          <div>
-            <DialogTitle className="text-2xl tracking-[-0.02em]">What else do you like to read about?</DialogTitle>
-            <DialogDescription className="mt-2 text-base">Give it a title, then say what it's about. Each one becomes a card.</DialogDescription>
-          </div>
+          <DialogTitle className="text-2xl tracking-[-0.02em]">What else do you like to read about?</DialogTitle>
           <TopicPicker max={room} taken={topics.map((t) => t.name)} done="Add" cancel="Cancel" onDone={closeAdd} onCancel={closeAdd} />
         </DialogContent>
       </Dialog>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { FieldPicker } from "@/components/field-picker";
 import { Phrases } from "@/components/phrases";
 import { Button } from "@/components/ui/button";
+import { DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MEDIA, type Medium, type NewTopic, okaeri, type Source, type Status, useLive } from "@/data";
@@ -45,6 +46,7 @@ const EMPTY: Draft = { name: "", about: [], sources: [], placing: false };
 function Maker({ max, taken, done, cancel, onDone, onCancel, sources, model, onList }: MakerProps) {
   const [made, setMade] = useState<NewTopic[]>([]);
   const [draft, setDraft] = useState(EMPTY);
+  const [saving, setSaving] = useState(false); // the first stories may take a few seconds
   const [round, setRound] = useState(0); // each topic starts with a new form
   const started = draft.name !== "";
   const ready = draft.about.length > 0 && !draft.placing;
@@ -53,11 +55,13 @@ function Maker({ max, taken, done, cancel, onDone, onCancel, sources, model, onL
   const another = () => { setMade(all); startOver(); };
   const status = model.state === "downloading" ? `Getting the model, ${Math.round(model.progress * 100)}%`
     : model.state === "failed" ? "Couldn't get the model"
+    : saving ? "Getting the first stories…"
     : draft.placing ? "Finding sources…"
     : ready ? count(draft.sources.length, "source") + (draft.sources.length ? ". Click one to leave it out." : " found. Try other words.")
     : "";
   return (
     <>
+      <DialogDescription className="-mt-2 text-base">Give a topic a title, then say what it's about. Each one becomes a card.</DialogDescription>
       {made.length > 0 && (
         <ul aria-label="Your topics" className="flex flex-wrap gap-2">
           {made.map((topic) => (
@@ -76,7 +80,7 @@ function Maker({ max, taken, done, cancel, onDone, onCancel, sources, model, onL
         {!made.length && <Button variant="ghost" onClick={onCancel}>{cancel}</Button>}
         {started && made.length > 0 && <Button variant="ghost" onClick={startOver}>Discard</Button>}
         {ready && all.length < max && <Button variant="outline" onClick={another}>Another topic</Button>}
-        <Button disabled={!all.length || (started && !ready)} onClick={() => okaeri.addTopics(all).then(onDone)}>{done}</Button>
+        <Button disabled={saving || !all.length || (started && !ready)} onClick={() => { setSaving(true); okaeri.addTopics(all).then(onDone); }}>{done}</Button>
       </div>
     </>
   );

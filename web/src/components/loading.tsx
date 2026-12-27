@@ -27,6 +27,8 @@ export function Loading({ model, onAhead, onList }: LoadingProps) {
       <p className="mt-1 max-w-[420px] text-balance text-muted-foreground">
         {failed
           ? "okaeri couldn't get the model that finds your sources. Is your connection still there?"
+          : model.state === "unsupported"
+          ? "This browser can't run the model that finds your sources, so you'll pick your topics from a list."
           : "The model that finds your sources is downloading. This happens once, and it stays in your browser."}
       </p>
       <div className="mt-4 flex h-9 items-center gap-2">

@@ -18,10 +18,7 @@ export function Welcome({ byList }: { byList: boolean }) {
       >
         {asking ? (
           <>
-            <div>
-              <DialogTitle className="text-2xl tracking-[-0.02em]">What do you like to read about?</DialogTitle>
-              <DialogDescription className="mt-2 text-base">Give a topic a title, then say what it's about. Each one becomes a card.</DialogDescription>
-            </div>
+            <DialogTitle className="text-2xl tracking-[-0.02em]">What do you like to read about?</DialogTitle>
             <TopicPicker max={MAX_TOPICS} taken={[]} done="Start" cancel="Skip" onDone={() => {}} onCancel={skip} byList={byList} />
           </>
         ) : (

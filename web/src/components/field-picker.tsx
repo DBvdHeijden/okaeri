@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { DialogDescription } from "@/components/ui/dialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FIELDS, okaeri, type Source } from "@/data";
 import { count } from "@/lib/words";
@@ -26,11 +27,13 @@ interface FieldPickerProps {
 }
 
 export function FieldPicker({ max, taken, done, cancel, onDone, onCancel, sources }: FieldPickerProps) {
+  const [saving, setSaving] = useState(false); // the first stories may take a few seconds
   const [picked, setPicked] = useState<string[]>([]);
   const topics = picked.map((field) => ({ name: nameOf(field), about: [ABOUT[field]], sources: sourcesOn(field, sources) }));
   const found = new Set(topics.flatMap((t) => t.sources)).size;
   return (
     <>
+      <DialogDescription className="-mt-2 text-base">Pick a few topics. Each one becomes a card, with its own sources.</DialogDescription>
       <div className="grid gap-4 py-2">
         {Object.entries(FIELDS).map(([group, fields]) => (
           <section key={group}>
@@ -53,9 +56,9 @@ export function FieldPicker({ max, taken, done, cancel, onDone, onCancel, source
         ))}
       </div>
       <div className="flex items-center gap-2">
-        <span className="mr-auto font-mono text-[13px] text-muted-foreground" role="status">{picked.length ? `${count(found, "source")} to follow` : `Up to ${max}`}</span>
+        <span className="mr-auto font-mono text-[13px] text-muted-foreground" role="status">{saving ? "Getting the first stories…" : picked.length ? `${count(found, "source")} to follow` : `Up to ${max}`}</span>
         <Button variant="ghost" onClick={onCancel}>{cancel}</Button>
-        <Button disabled={!picked.length} onClick={() => okaeri.addTopics(topics).then(onDone)}>{done}</Button>
+        <Button disabled={saving || !picked.length} onClick={() => { setSaving(true); okaeri.addTopics(topics).then(onDone); }}>{done}</Button>
       </div>
     </>
   );
