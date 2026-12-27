@@ -49,6 +49,7 @@ let store: Store;
 let settings: Settings;
 let own: Known[]; // the reader's own feeds
 let events: Event[];
+let owed: string[]; // topics added before the model could find their sources
 let vectors: Vectors;
 let known: Map<string, Known>;
 
@@ -88,11 +89,13 @@ async function start() {
   settings = (await store.kept<Settings>("settings")) ?? fresh();
   own = (await store.kept<Known[]>("sources")) ?? [];
   events = await store.events();
+  owed = (await store.kept<string[]>("owed")) ?? [];
   vectors = await store.vectors(MODEL);
   known = new Map([...ours, ...own].map((s) => [s.id, s]));
   opened.resolve();
   decided.resolve();
   report({ access: "ready", rated: ratedKeys().size, feedErrors: await errors() });
+  if (owed.length) report({ model: { state: "downloading", progress: 0 } });
   changed("settings", "sources", "stories");
   void refresh();
 }
@@ -256,7 +259,7 @@ async function embedPending() {
   try {
     const unplaced = settings.topics.filter((t) => !t.builtin && !vectors.has(TOPIC + t.name));
     for (const topic of unplaced) await topicVector(topic.name);
-    await findSources(unplaced.filter((t) => !t.sources.length));
+    await findSources();
     const stories = [...(await ratedStories()).values(), ...(await pool(settings.following))];
     const todo = [...new Map(stories.map((s) => [s.key, s])).values()].filter((s) => !vectors.has(s.key));
     todo.sort((a, b) => storyText(a).length - storyText(b).length); // similar lengths together: less padding
@@ -320,16 +323,26 @@ async function sourcesAbout(name: string, media: Medium[] = []) {
 }
 
 // Topics added before the model was here come without sources. They get them now.
-async function findSources(topics: Topic[]) {
-  if (!topics.length) return;
+async function owe(topics: Topic[]) {
+  owed = [...owed, ...topics.filter((t) => !t.builtin && !t.sources.length && !vectors.has(TOPIC + t.name)).map((t) => t.id)];
+  await store.keep("owed", owed);
+  // The interface says "finding" for as long as this says "downloading".
+  if (owed.length && status.model.state !== "downloading") report({ model: { state: "downloading", progress: 0 } });
+}
+
+async function findSources() {
+  if (!owed.length) return;
   const found = new Map<string, string[]>();
-  for (const t of topics) found.set(t.id, (await sourcesAbout(t.name)).map((s) => s.id));
+  for (const t of settings.topics.filter((t) => owed.includes(t.id))) found.set(t.id, (await sourcesAbout(t.name)).map((s) => s.id));
   const next = settings.topics.map((t) => ({ ...t, sources: t.sources.length ? t.sources : (found.get(t.id) ?? []) }));
   const picked = [...found.values()].flat();
   const starting = settings.following.join() === fresh().following.join();
   const following = !picked.length ? settings.following
     : starting ? [...picked, ...(await bestPerField(next.filter((t) => found.has(t.id))))] : [...settings.following, ...picked];
   await setSettings({ ...settings, topics: next, following: [...new Set(following)] });
+  owed = owed.filter((id) => !found.has(id) && settings.topics.some((t) => t.id === id)); // one may have come in meanwhile
+  await store.keep("owed", owed);
+  if (!owed.length && status.model.state === "downloading") report({ model: { state: "waiting", progress: 0 } }); // their vectors were here already
 }
 
 // --- settings ---
@@ -445,6 +458,7 @@ export const okaeri: Okaeri = {
     const first = settings.guide === "welcome";
     // The first topics replace the starter sources; later ones come on top of what you follow.
     const before = first && picked.length ? [...picked, ...(await bestPerField(added)), ...own.map((s) => s.id)] : [...settings.following, ...picked];
+    await owe(added);
     await setSettings({
       ...settings, following: [...new Set(before)], guide: first ? "open" : settings.guide,
       topics: [...settings.topics.slice(0, -1), ...added, settings.topics.at(-1)!],
@@ -460,6 +474,7 @@ export const okaeri: Okaeri = {
     await setOwn(backup.sources);
     events = await store.events();
     report({ rated: ratedKeys().size });
+    await owe(settings.topics);
     await setSettings(settings, "sources");
   }),
 };
