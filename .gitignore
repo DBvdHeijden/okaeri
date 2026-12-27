@@ -3,9 +3,11 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .coverage
-data/
+/data/
 settings.json
 *.db
 .DS_Store
 VERSION
 catalog/custom_sources.json
+node_modules/
+web/dist/

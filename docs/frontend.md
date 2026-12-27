@@ -84,3 +84,22 @@ Turbo swaps pages with the View Transitions API. The script sets `data-nav` on `
 | `settings` | To or from Settings | Short crossfade |
 
 The theme switch uses its own transition (`data-theme-transition`).
+
+## The hosted version's interface
+
+`web/` is a separate app: React, TypeScript, Vite, Tailwind and shadcn/ui, built to static files. It runs on sample
+data until the model, the database and the feeds run in the browser. The local app will move to it later.
+
+| Path in `web/src` | Is |
+|---|---|
+| `data/types.ts` | The interface between the screens and everything behind them |
+| `data/sample.ts` | Made-up data that implements it. `?sample=new`, `downloading` or `elsewhere` shows other states |
+| `data/index.ts` | Picks which implementation the app uses |
+| `components/` | The screens: feed, tabs, Settings, the welcome popup |
+| `components/ui/` | shadcn/ui components, copied in and ours to change |
+| `lib/topic-map.ts`, `lib/lorenz.js` | The map and the figure, ported from `app/static` |
+
+- The address holds what's open: `tab`, `show` (History's list), `settings` (a section) and `add`.
+- The feed keeps its order while you read. A story you hide goes, Undo puts it back in its place, and new stories wait
+  behind "n new".
+- Fonts and the catalog are read from `app/static/fonts` and `catalog/`, not copied.

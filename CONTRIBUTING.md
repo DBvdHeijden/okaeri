@@ -15,6 +15,12 @@ uv run pytest
 uv run pre-commit install         # once: lint and format on every commit
 ```
 
+The hosted version's interface, on sample data for now (needs Node 22 or newer):
+
+```sh
+cd web && npm install && npm run dev
+```
+
 On Windows, set variables in PowerShell first, like `$env:OKAERI_DB = "$env:TEMP\x.db"`. The background service there
 only runs on the default port. Windows support is new and lightly tested, so bug reports and fixes from Windows
 users are especially welcome.
@@ -38,7 +44,7 @@ The full rules are in [AGENTS.md](AGENTS.md). They're written for AI coding agen
 - Standard library first. Add a dependency only when it saves real effort.
 - Comment the *why*, never the *what*.
 - Only handle errors at real boundaries (network, files, user input).
-- No frontend framework and no build step.
+- No frontend framework and no build step in the local app (`app/`). The hosted version's interface (`web/`) is React.
 
 ## Working with AI
 

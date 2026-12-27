@@ -30,6 +30,19 @@ Run `uv run pytest` before you call a change done.
 
 ## Frontend
 
+There are two frontends for now. `web/` is the new one, for the hosted version: React, TypeScript, Vite, Tailwind and shadcn/ui.
+The local app moves to it later; until then the rules under "Local app" hold for `app/`.
+
+### `web/`
+
+- Components from shadcn/ui live in `web/src/components/ui` and are ours to change. Use one before writing your own.
+- Everything goes through the interface in `web/src/data/types.ts`. Components never fetch, rank or store.
+- Colours are the CSS variables in `web/src/index.css`, under shadcn's names.
+- Movement is Motion with the spring set in `main.tsx`; fades and hovers are CSS.
+- Run `npm run build` in `web/` before you call a change done: it checks the types too.
+
+### Local app
+
 - Server-rendered templates. No framework, no build step.
 - One main script (`app/static/app.js`), one `init…` function per feature; the welcome map is in `map.js`. Pages must work without them.
 - Animate size and position with `move()` (one spring); fades stay plain CSS. No other animation code.
