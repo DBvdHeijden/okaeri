@@ -1,13 +1,11 @@
 import { ChevronRightIcon, GripVerticalIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { progressOf } from "@/components/feed";
-import { Greeting } from "@/components/greeting";
-import { Guide } from "@/components/guide";
+import { Actions, Screen } from "@/components/screen";
 import { CardStory, LeadStory } from "@/components/story-row";
 import { Button } from "@/components/ui/button";
 import { okaeri, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
-import { go, useAddress } from "@/lib/address";
+import { go, openTab, useAddress } from "@/lib/address";
 import {
   type Card, clampSize, dealPage, type Dealt, DEFAULT_LAYOUT, GAP, inOrder, type Layout, moved, type Preset, rowsOf, savedLayout, saveLayout, type Size, sizesOf,
 } from "@/lib/front-page";
@@ -58,24 +56,18 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
   const newStories = `${waiting} new ${waiting === 1 ? "story" : "stories"}`;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[1800px] flex-col px-4 pt-6 pb-4 sm:px-[clamp(16px,5vw,72px)] sm:pt-10">
-      <div className="flex flex-wrap items-end justify-between gap-x-6">
-        <Greeting name={settings.name} />
-        {arranging
-          ? <ArrangeBar layout={layout} hidden={settings.topics.filter((t) => t.hidden && t.builtin !== "history")} onPreset={(preset) => change({ ...DEFAULT_LAYOUT, preset })} onShow={(id) => hide(id, false)} onDone={doneArranging} />
-          : (
-            <div className="mb-5 -ml-3 flex items-center gap-1 sm:ml-0">
-              <span className="mr-2 font-mono text-xs text-muted-foreground" role="status">{progressOf(status)}</span>
-              <Button variant="ghost" size="sm" className={waiting ? "text-warm hover:text-warm" : "text-muted-foreground"} onClick={refresh}>
-                {waiting ? newStories : "Refresh"}
-              </Button>
-              {settings.topics.some((t) => t.builtin === "history" && !t.hidden) && (
-                <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => go({ tab: "history" })}>History</Button>
-              )}
-            </div>
-          )}
-      </div>
-
+    <Screen
+      settings={settings} status={status} dimmed={previewing}
+      actions={arranging
+        ? <ArrangeBar layout={layout} hidden={settings.topics.filter((t) => t.hidden && t.builtin !== "history")} onPreset={(preset) => change({ ...DEFAULT_LAYOUT, preset })} onShow={(id) => hide(id, false)} onDone={doneArranging} />
+        : (
+          <Actions settings={settings} status={status}>
+            <Button variant="ghost" size="sm" className={waiting ? "text-warm hover:text-warm" : "text-muted-foreground"} onClick={refresh}>
+              {waiting ? newStories : "Refresh"}
+            </Button>
+          </Actions>
+        )}
+    >
       <div ref={grid}>
         {cards.length > 0 && (
           <Cards
@@ -90,7 +82,6 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
         )}
       </div>
       {lists && !cards.length && <p className="py-6 text-muted-foreground">{status.fetching ? "Fetching your sources…" : "Nothing new here in the last two weeks."}</p>}
-      {settings.guide === "open" && <Guide settings={settings} status={status} />}
 
       <AnimatePresence>
         {waiting > 0 && scrolled && !arranging && (
@@ -102,9 +93,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
       <div aria-hidden className="fixed top-0 left-1/2 z-20 -ml-5 grid size-10 place-items-center rounded-full border bg-background text-warm" style={{ transform: `translateY(${pulled - 50}px) rotate(${pulled * 4}deg)` }}>
         <RotateCwIcon className="size-4" />
       </div>
-      {/* The page dims a little around a story's preview card. */}
-      <div aria-hidden className={`pointer-events-none fixed inset-0 z-10 bg-(--dim) transition-opacity duration-300 ${previewing ? "" : "opacity-0"}`} />
-    </main>
+    </Screen>
   );
 }
 
@@ -215,7 +204,7 @@ function TopicCard({ card, columns, arranging, nameOf, topicOf, links, onPreview
           </Button>
         )}
         <h2 className="truncate text-sm font-semibold">
-          {arranging ? name : <button type="button" className="rounded-sm transition-colors outline-none hover:text-warm focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => { scrollTo(0, 0); go({ tab: id }); }}>{name}</button>}
+          {arranging ? name : <button type="button" className="rounded-sm transition-colors outline-none hover:text-warm focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => openTab(id)}>{name}</button>}
         </h2>
         {arranging
           ? <Button variant="ghost" size="icon" className="ml-auto text-muted-foreground" aria-label={`Hide ${name}`} onClick={() => onHide(id)}><XIcon /></Button>
@@ -270,7 +259,7 @@ function useHeadline(stories: Story[], live: boolean, card: React.RefObject<HTML
   return [...stories.slice(first, first + 1), ...stories.toSpliced(first, 1)];
 }
 
-// Each topic's stories in the order you first saw them, as in feed.tsx: hidden ones go and come back in place, and new
+// Each topic's stories in the order you first saw them, as in lists.tsx: hidden ones go and come back in place, and new
 // ones wait for a refresh. With nothing new, a refresh leaves out what the page showed.
 function useSteadyLists(topics: Topic[]) {
   const key = topics.map((t) => [t.id, t.sort, ...t.sources].join(" ")).join("|");

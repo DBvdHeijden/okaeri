@@ -142,6 +142,13 @@ export function startLorenz(canvas) {
   scheme.addEventListener("change", readColors);
   stops.push(() => scheme.removeEventListener("change", readColors));
 
+  const R = 20, SOFT = 1 / 3; // the cards' corners, and the blurred canvas's scale: blurred, it needs no more
+  const soft = canvas.cloneNode();
+  soft.style.filter = "blur(22px) saturate(1.3)";
+  canvas.after(soft);
+  stops.push(() => soft.remove());
+  const glow = soft.getContext("2d");
+
   let w = 0, h = 0, scale = 1, cx = 0, cy = 0;
   let drawn = ""; // what the last drawing showed, for when the figure stands still
   function resize() {
@@ -149,13 +156,14 @@ export function startLorenz(canvas) {
     w = canvas.clientWidth; h = canvas.clientHeight;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    soft.width = Math.ceil(w * SOFT); soft.height = Math.ceil(h * SOFT);
+    glow.setTransform(SOFT, 0, 0, SOFT, 0, 0);
     drawn = ""; // a new size clears the canvas
     // Attractor spans roughly ±28 horizontally (any rotation) and 0..50 in z.
     // Paced sits in a square of its own, so it can fill it; the homepage leaves room in a tall side panel.
     // At its widest (face-on, as the view turns) it spans about 56 units, so 0.98 of the width never clips.
-    // Behind the front page it's larger than the window.
-    const zoom = canvas.classList.contains("lorenz-behind") ? 1.45 : 1;
-    scale = zoom * Math.min((w * 0.9) / 56, (h * 0.63) / 50);
+    // Behind the cards it's larger than the window.
+    scale = 1.45 * Math.min((w * 0.9) / 56, (h * 0.63) / 50);
     cx = w / 2; cy = h / 2 + 25 * scale;
   }
   watch(new ResizeObserver(resize), canvas);
@@ -187,7 +195,7 @@ export function startLorenz(canvas) {
     for (let k = 1; k < count; k++) {
       const i = (start + k) % TRAIL;
       // Skip by buffer index, not by k, so the same points are drawn every frame (no shimmer).
-      // Drawn large, as on the front page, every point counts: half of them would show corners.
+      // Drawn large, every point counts: half of them would show corners.
       if (scale <= 12 && i % DRAW_EVERY && k !== count - 1) continue;
       const b = Math.min(BUCKETS - 1, Math.floor((k * BUCKETS) / count)); // age: 0 = oldest
       const l = widthLevel(i);
@@ -206,47 +214,32 @@ export function startLorenz(canvas) {
     ctx.stroke();
   }
 
-  // Behind the front page's cards the figure is out of focus, as through frosted glass. Drawn here, because Firefox
-  // doesn't blur with CSS's backdrop-filter: traced again very small, and smeared while it's enlarged.
-  const SMALL = 1 / 12, SOFT = 1 / 3;
-  const small = document.createElement("canvas").getContext("2d"), soft = document.createElement("canvas").getContext("2d");
+  // Behind the cards the figure is out of focus, as through frosted glass: a second canvas, blurred and cut to the shape
+  // of the cards. Not with CSS's backdrop-filter, which doesn't blur in every Firefox.
   const cardsIn = () => {
     const box = canvas.getBoundingClientRect();
     return [...document.querySelectorAll(".glass")].map((card) => card.getBoundingClientRect())
       .filter((r) => r.bottom > 0 && r.top < innerHeight).map((r) => [r.left - box.left, r.top - box.top, r.width, r.height]);
   };
-  function frost(cards) {
-    for (const [g, size] of [[small, SMALL], [soft, SOFT]]) {
-      g.canvas.width = Math.ceil(w * size); g.canvas.height = Math.ceil(h * size); // clears it too
-      g.setTransform(size, 0, 0, size, 0, 0);
+  function frost() {
+    const shape = new Path2D();
+    let outline = "";
+    for (const [x, y, width, height] of cardsIn()) {
+      shape.roundRect(x, y, width, height, R);
+      outline += `M${x + R} ${y}h${width - 2 * R}a${R} ${R} 0 0 1 ${R} ${R}v${height - 2 * R}a${R} ${R} 0 0 1 ${-R} ${R}h${2 * R - width}a${R} ${R} 0 0 1 ${-R} ${-R}v${2 * R - height}a${R} ${R} 0 0 1 ${R} ${-R}z`;
     }
-    trace(small, 2.5); // thicker, or so small it would hardly show
-    const nudges = [-9, -3, 3, 9]; // or the small one's pixels would show
-    nudges.flatMap((dx) => nudges.map((dy) => [dx, dy])).forEach(([dx, dy], n) => {
-      soft.globalAlpha = 1 / (n + 1); // comes down to the average of them all
-      soft.drawImage(small.canvas, dx, dy, w, h);
-    });
-    // Faint lines this small round to grey, so colour what's there again.
-    soft.globalAlpha = 1;
-    soft.globalCompositeOperation = "source-in";
-    soft.fillStyle = trailColor(performance.now());
-    soft.fillRect(0, 0, w, h);
+    soft.style.clipPath = `path("${outline || "M0 0"}")`;
+    trace(glow, 3); // thicker, or it would hardly show once blurred
     ctx.save();
-    ctx.globalAlpha = 1;
-    ctx.beginPath();
-    for (const [x, y, width, height] of cards) ctx.roundRect(x, y, width, height, 20);
-    ctx.clip();
+    ctx.clip(shape);
     ctx.clearRect(0, 0, w, h);
-    ctx.globalAlpha = 0.75; // keeps the small print readable
-    ctx.drawImage(soft.canvas, 0, 0, w, h);
     ctx.restore();
   }
 
   function draw() {
     if (count < 2 || !w) return;
     trace(ctx);
-    const cards = cardsIn();
-    if (cards.length) frost(cards);
+    frost();
   }
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;

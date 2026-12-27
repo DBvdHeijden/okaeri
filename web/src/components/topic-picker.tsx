@@ -10,7 +10,7 @@ import { count } from "@/lib/words";
 
 interface TopicPickerProps {
   max: number;
-  taken: string[]; // names that are tabs already
+  taken: string[]; // names that are topics already
   done: string; // the button that goes on
   cancel: string;
   onDone: () => void;

@@ -111,7 +111,7 @@ export interface Okaeri {
   importFeeds(file: File): Promise<number>; // how many; OPML or glance.yml
 
   place(text: string, media: Medium[]): Promise<Placed>; // waits for the model
-  addTopics(topics: NewTopic[]): Promise<void>; // each becomes a tab; follows its sources, closes the welcome popup
+  addTopics(topics: NewTopic[]): Promise<void>; // each becomes a card; follows its sources, closes the welcome popup
 
   exportData(): Promise<Blob>;
   importData(file: File): Promise<void>;

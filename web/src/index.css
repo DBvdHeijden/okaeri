@@ -62,7 +62,7 @@
   --dim: rgb(0 0 0 / 0.22);
   --card-glass: rgb(255 255 255 / 0.045);
   --card-solid: #232322;
-  --card-rim: rgb(255 255 255 / 0.14);
+  --card-rim: rgb(255 255 255 / 0.2);
   --card-shade: rgb(0 0 0 / 0.35);
   color-scheme: dark;
 }
@@ -102,21 +102,20 @@
 }
 
 
-/* ═══ The feed ═══ */
+/* ═══ Cards ═══ */
 
-/* A page of stories loads in top to bottom; --i is the row's place on it. */
+/* A card's stories load in top to bottom; --i is the story's place on it. */
 .row-in { animation: row-in 260ms var(--ease-spring) backwards; animation-delay: calc(var(--i, 0) * 25ms); }
 @keyframes row-in { from { opacity: 0; translate: 0 6px; } }
-
-
-/* ═══ The front page ═══ */
 
 /* Frosted glass over the figure, which lorenz.js draws out of focus behind it. */
 .glass { position: relative; border-radius: 20px; }
 .glass::before {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
-  background: var(--card-glass);
-  box-shadow: inset 0 1px 1px var(--card-rim), inset 0 0 0 1px color-mix(in srgb, var(--card-rim) 55%, transparent),
+  background: linear-gradient(170deg, color-mix(in srgb, var(--card-rim) 35%, transparent), transparent 180px), var(--card-glass);
+  /* Light catches the top edge, and a little the bottom one. */
+  box-shadow: inset 0 1px 1px var(--card-rim), inset 0 -1px 1px color-mix(in srgb, var(--card-rim) 40%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--card-rim) 55%, transparent), inset 0 0 18px color-mix(in srgb, var(--card-rim) 25%, transparent),
     0 0 0 0.5px var(--card-shade), 0 10px 28px -10px var(--card-shade);
 }
 /* While you hold a card it covers what's under it. */
@@ -161,12 +160,6 @@
 
 /* ═══ Theme switch: a blind that drops (to dark) or rolls up (to light) ═══ */
 
-/* The figure keeps moving on a layer of its own instead of freezing in a snapshot; lorenz.js recolours it. */
-.lorenz { view-transition-name: lorenz; }
-/* Behind the cards it stays in the page, or it would cross in front of them during the switch. */
-.lorenz-behind { view-transition-name: none; }
-::view-transition-old(lorenz) { display: none; }
-::view-transition-new(lorenz) { animation: none; }
 :root {
   --blind-edge: 2px;
   --blind-mask: linear-gradient(to bottom, #000 calc(100% - var(--blind-edge)), transparent);

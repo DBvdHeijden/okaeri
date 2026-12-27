@@ -20,6 +20,12 @@ export function go(changes: Record<string, string | null>) {
   changed();
 }
 
+// A topic's own list, History, or with null the front page.
+export function openTab(tab: string | null) {
+  scrollTo(0, 0);
+  go({ tab });
+}
+
 export function useAddress(): URLSearchParams {
   return new URLSearchParams(useSyncExternalStore(subscribe, () => location.search));
 }

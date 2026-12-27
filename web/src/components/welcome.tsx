@@ -19,7 +19,7 @@ export function Welcome({ settings }: { settings: Settings }) {
           <>
             <div>
               <DialogTitle className="text-2xl tracking-[-0.02em]">What do you like to read about?</DialogTitle>
-              <DialogDescription className="mt-2 text-base">A few words each. Every topic becomes a tab.</DialogDescription>
+              <DialogDescription className="mt-2 text-base">A few words each. Every topic becomes a card.</DialogDescription>
             </div>
             <TopicPicker
               max={MAX_TOPICS} taken={[]} done="Start" cancel="Skip"

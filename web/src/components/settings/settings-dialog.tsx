@@ -3,7 +3,7 @@ import { General } from "@/components/settings/general";
 import { Ranking } from "@/components/settings/ranking";
 import { Sources } from "@/components/settings/sources";
 import { Topics } from "@/components/settings/topics";
-import { Pill } from "@/components/topic-tabs";
+import { Pill } from "@/components/pill";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { okaeri, type Settings, type Status } from "@/data";
 import { go, useAddress } from "@/lib/address";

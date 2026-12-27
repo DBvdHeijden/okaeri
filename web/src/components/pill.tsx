@@ -1,26 +1,5 @@
 import { motion } from "motion/react";
-import type { Topic } from "@/data";
-import { go } from "@/lib/address";
 import { cn } from "@/lib/utils";
-
-export function TopicTabs({ topics, current, frontPage }: { topics: Topic[]; current: Topic; frontPage: boolean }) {
-  return (
-    <motion.nav layoutScroll aria-label="Topics" className="-mx-1 mb-2 flex shrink-0 gap-1 overflow-x-auto p-1">
-      {frontPage && <Pill group="topics" on={false} onClick={() => go({ tab: null, show: null })} className="h-10 px-3.5 text-[15px]">Front page</Pill>}
-      {topics.map((topic) => (
-        <Pill
-          key={topic.id}
-          group="topics"
-          on={topic === current}
-          onClick={() => go({ tab: topic.id, show: null })}
-          className={cn("h-10 px-3.5 text-[15px]", topic.builtin === "history" && "ml-auto")}
-        >
-          {topic.name}
-        </Pill>
-      ))}
-    </motion.nav>
-  );
-}
 
 interface PillProps {
   group: string; // the highlight slides between the pills of one group

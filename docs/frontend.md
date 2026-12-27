@@ -95,18 +95,20 @@ data until the model, the database and the feeds run in the browser. The local a
 | `data/types.ts` | The interface between the screens and everything behind them |
 | `data/sample.ts` | Made-up data that implements it. `?sample=new`, `downloading` or `elsewhere` shows other states |
 | `data/index.ts` | Picks which implementation the app uses |
-| `components/` | The screens: front page, feed, tabs, Settings, the welcome popup |
+| `components/` | The screens: front page, topic lists and History, Settings, the welcome popup |
 | `lib/front-page.ts` | Where the front page's cards go, and which stories each one gets |
 | `components/ui/` | shadcn/ui components, copied in and ours to change |
 | `lib/topic-map.ts`, `lib/lorenz.js` | The map and the figure, ported from `app/static` |
 
-- The address holds what's open: `tab`, `show` (History's list), `settings` (a section), `add` and `arrange`.
+- The address holds what's open: `tab` (a topic or `history`), `settings` (a section), `add` and `arrange`.
 - The front page shows when there's at least one topic besides All. It has a card per topic; a card's name opens that
-  topic's own list (`?tab=`).
+  topic's own list (`?tab=`). History shows what you opened, liked and hid side by side.
+- Every screen is a `Screen`: the greeting, buttons beside it, and glass cards over the figure.
 - The cards fill the window. The higher a card is, the more stories it shows (`fitOf()`).
 - All's big story changes every 15 seconds, with the stories already on the card (`useHeadline()`). Not while you're on
   the card, and not with reduced motion.
-- `lorenz.js` draws the figure out of focus behind the cards itself: Firefox doesn't blur with `backdrop-filter`.
+- The glass is two layers: `lorenz.js` puts a blurred copy of the figure behind every `.glass` element, and `index.css`
+  adds the tint and the bright edge. Not `backdrop-filter`: it doesn't blur in every Firefox.
 - **Settings › Topics › Arrange the front page** moves, resizes and hides cards. Hiding a card hides the topic, as in Settings. The order and sizes are kept
   in `localStorage` (`okaeri.front-page`), so every browser has its own.
 - Cards never show the same story twice. All picks first, then the topics.

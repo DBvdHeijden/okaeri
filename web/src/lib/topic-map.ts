@@ -173,7 +173,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     if (n.kind === "source") {
       return { ...where, title: n.info.name, text: n.info.description, hint: n.left ? "Left out. Click to follow it." : "Click to leave it out." };
     }
-    const text = n.found === null ? "Finding its place…" : n.found ? "" : "No source covers it closely. It still gets a tab.";
+    const text = n.found === null ? "Finding its place…" : n.found ? "" : "No source covers it closely. It still gets a card.";
     return { ...where, title: n.text, text, hint: "" };
   }
 
