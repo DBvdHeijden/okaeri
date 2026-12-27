@@ -11,3 +11,4 @@ VERSION
 catalog/custom_sources.json
 node_modules/
 web/dist/
+web/public/stories/
