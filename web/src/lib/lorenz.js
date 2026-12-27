@@ -1,5 +1,5 @@
 // The Lorenz attractor, drawn as the fading trail of a single particle (the particle itself isn't shown).
-// Decorative only, so it draws little: a few hundred strokes, some 12 times a second.
+// Decorative only, so it draws little: a few hundred strokes, some 6 times a second.
 // Returns a function that stops it, keeping its state for next time.
 export function startLorenz(canvas) {
   const stops = [];
@@ -10,16 +10,17 @@ export function startLorenz(canvas) {
 
   const SIGMA = 10;
   const DT = 0.004;          // integration step
-  const DRAW_MS = 80;        // the figure moves so slowly that more often looks the same
-  const STEPS_PER_DRAW = 5;  // speed of the particle
+  const DRAW_MS = 160;       // the figure moves so slowly that more often looks the same
+  const STEPS_PER_DRAW = 10; // speed of the particle
+  const FROST_EVERY = 2;     // draws: blurred, the figure hardly changes from one to the next
   const TRAIL = 10000;        // points kept in the trail
   const BUCKETS = 40;        // age steps for the fade (alpha)
-  const SPIN = 0.0003;       // slow rotation of the view around the z-axis, rad/draw
+  const SPIN = 0.0006;       // slow rotation of the view around the z-axis, rad/draw
   const [MIN_WIDTH, MAX_WIDTH] = [0.7, 3];  // px, far side → near side
   const PEAK_ALPHA = 0.65;   // the newest part of the trail
   const WIDTH_LEVELS = 7;
   const DEPTH_RANGE = 28;    // attractor spans about ±28 along the hidden axis
-  const HEAD = 60;           // newest points, which fade in: the particle would be seen to jump from draw to draw
+  const HEAD = 120;          // newest points, which fade in: the particle would be seen to jump from draw to draw
 
   let x = 0.1, y = 0, z = 0;
   const xs = new Float32Array(TRAIL), ys = new Float32Array(TRAIL), zs = new Float32Array(TRAIL);
@@ -105,7 +106,7 @@ export function startLorenz(canvas) {
     gradient.addColorStop(1, `rgb(${palette[1]})`);
     return gradient;
   }
-  watch(new MutationObserver(readColors), document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  watch(new MutationObserver(() => { readColors(); wake(); }), document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   const scheme = matchMedia("(prefers-color-scheme: dark)");
   scheme.addEventListener("change", readColors);
   stops.push(() => scheme.removeEventListener("change", readColors));
@@ -150,8 +151,17 @@ export function startLorenz(canvas) {
   const widthLevel = (i) => Math.round(nearness(i) * (WIDTH_LEVELS - 1));
   const widthOf = (level) => MIN_WIDTH + (MAX_WIDTH - MIN_WIDTH) * (level / (WIDTH_LEVELS - 1));
 
-  // Draws every so many points, with curves between them.
-  function trace(ctx, every, thicker) {
+  // The card a point is under, a little in from the edge so its line and the round corners are too.
+  const INSET = 8;
+  const cardOver = (cards, px, py) => {
+    for (const card of cards) {
+      if (px > card[0] + INSET && px < card[0] + card[2] - INSET && py > card[1] + INSET && py < card[1] + card[3] - INSET) return card;
+    }
+    return null;
+  };
+
+  // Draws every so many points, with curves between them. What `cards` cover is left out.
+  function trace(ctx, every, thicker, cards = []) {
     ctx.clearRect(0, 0, w, h);
     cos = Math.cos(angle); sin = Math.sin(angle);
     const start = (head - count + TRAIL) % TRAIL;
@@ -161,12 +171,13 @@ export function startLorenz(canvas) {
     ctx.strokeStyle = trailColor();
     let px = screenX(start), py = screenY(start), mx = px, my = py;
     let bucket = -1, level = -1;
+    let over = null, before = null, lifted = false; // the cards over the last two points, and whether the line was broken off
     for (let k = 1; k < count; k++) {
       const i = (start + k) % TRAIL;
       // Skip by buffer index, not by k, so the same points are drawn every frame (no shimmer).
       if (i % every) continue;
       const age = count - k;
-      const b = age < HEAD ? BUCKETS + Math.floor(age / 10) : Math.floor((k * BUCKETS) / count); // 0 = oldest
+      const b = age < HEAD ? BUCKETS + Math.floor((age * 6) / HEAD) : Math.floor((k * BUCKETS) / count); // 0 = oldest
       const l = widthLevel(i);
       if (b !== bucket || l !== level) {
         if (bucket >= 0) ctx.stroke();
@@ -177,10 +188,13 @@ export function startLorenz(canvas) {
         ctx.beginPath();
         ctx.moveTo(mx, my);
       }
-      const nx = screenX(i), ny = screenY(i);
+      const nx = screenX(i), ny = screenY(i), next = cardOver(cards, nx, ny);
+      const hidden = next && next === over && over === before;
+      if (lifted && !hidden) ctx.moveTo(mx, my);
       mx = (px + nx) / 2; my = (py + ny) / 2;
-      ctx.quadraticCurveTo(px, py, mx, my);
-      px = nx; py = ny;
+      if (!hidden) ctx.quadraticCurveTo(px, py, mx, my);
+      lifted = hidden;
+      px = nx; py = ny; before = over; over = next;
     }
     ctx.stroke();
   }
@@ -192,31 +206,33 @@ export function startLorenz(canvas) {
     return [...document.querySelectorAll(".glass")].map((card) => card.getBoundingClientRect())
       .filter((r) => r.bottom > 0 && r.top < innerHeight).map((r) => [r.left - box.left, r.top - box.top, r.width, r.height]);
   };
-  function frost(cards) {
-    const shape = new Path2D();
+  let shape = new Path2D(), sinceFrost = 0;
+  function cutToCards(cards) {
     let outline = "";
     for (const [x, y, width, height] of cards) {
-      shape.roundRect(x, y, width, height, R);
       outline += `M${x + R} ${y}h${width - 2 * R}a${R} ${R} 0 0 1 ${R} ${R}v${height - 2 * R}a${R} ${R} 0 0 1 ${-R} ${R}h${2 * R - width}a${R} ${R} 0 0 1 ${-R} ${-R}v${2 * R - height}a${R} ${R} 0 0 1 ${R} ${-R}z`;
     }
+    shape = new Path2D(outline);
     soft.style.clipPath = `path("${outline || "M0 0"}")`;
-    trace(glow, 4, 3); // thicker, or it would hardly show once blurred
+  }
+
+  function draw(cards, moved) {
+    if (!w) return;
+    if (moved) cutToCards(cards);
+    trace(ctx, 2, 1, cards);
     ctx.save();
     ctx.clip(shape);
     ctx.clearRect(0, 0, w, h);
     ctx.restore();
-  }
-
-  function draw(cards) {
-    if (!w) return;
-    trace(ctx, 2, 1);
-    frost(cards);
+    if (!moved && ++sinceFrost < FROST_EVERY) return;
+    trace(glow, 4, 3); // thicker, or it would hardly show once blurred
+    sinceFrost = 0;
   }
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let last = 0;
+  let last = 0, raf = 0, timer = 0;
   function frame(now) {
-    const cards = cardsIn(), place = [w, h, palette, ...cards].join();
+    const cards = cardsIn(), place = [w, h, palette, ...cards].join(), moved = place !== drawn;
     // Still during a theme switch too, or its animation would stutter.
     const due = !reduced && !document.documentElement.dataset.themeTransition && now - last >= DRAW_MS;
     if (due) {
@@ -225,12 +241,20 @@ export function startLorenz(canvas) {
       angle += SPIN;
       last = now;
     }
-    // In between, only when a card moves or the theme changes.
-    if (due || place !== drawn) draw(cards);
+    if (due || moved) draw(cards, moved);
     drawn = place;
-    raf = requestAnimationFrame(frame);
+    // Follow a moving card frame by frame. Otherwise sleep until the next drawing.
+    raf = moved ? requestAnimationFrame(frame) : 0;
+    if (!moved) timer = setTimeout(wake, Math.max(0, last + DRAW_MS - now) || DRAW_MS);
   }
-  let raf = requestAnimationFrame(frame);
-  stops.push(() => cancelAnimationFrame(raf));
+  function wake() {
+    clearTimeout(timer);
+    raf ||= requestAnimationFrame(frame);
+  }
+  wake();
+  // Whatever may move a card.
+  watch(new MutationObserver(wake), document.body, { subtree: true, childList: true, attributeFilter: ["class", "style"] });
+  addEventListener("scroll", wake, { passive: true, capture: true });
+  stops.push(() => { removeEventListener("scroll", wake, { capture: true }); clearTimeout(timer); cancelAnimationFrame(raf); });
   return stop;
 }
