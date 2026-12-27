@@ -1,20 +1,25 @@
 import { MoonIcon, SettingsIcon, SunIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { FrontPage } from "@/components/front-page";
 import { HistoryScreen, TopicScreen } from "@/components/lists";
 import { Screen } from "@/components/screen";
-import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
-import { Welcome } from "@/components/welcome";
 import { okaeri, type Settings, type Status, useLive } from "@/data";
 import { go, useAddress } from "@/lib/address";
 import { startLorenz } from "@/lib/lorenz";
 import { toggleTheme } from "@/lib/theme";
 
+// Loaded when first needed: most visits open neither.
+const loadSettings = () => import("@/components/settings/settings-dialog");
+const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })));
+const Welcome = lazy(() => import("@/components/welcome").then((m) => ({ default: m.Welcome })));
+
 export function App() {
   const settings = useLive(["settings"], okaeri.settings);
   const status = useLive(["status"], okaeri.status);
+  const settingsNeeded = useOnce(useAddress().has("settings"));
+  const welcomeNeeded = useOnce(settings?.guide === "welcome");
   if (!settings || !status) return null;
   return (
     <>
@@ -24,16 +29,25 @@ export function App() {
           <SunIcon className="size-[18px] dark:hidden" />
           <MoonIcon className="hidden size-[18px] dark:block" />
         </Button>
-        <Button variant="ghost" size="icon-lg" className="text-muted-foreground" onClick={() => go({ settings: "topics" })} aria-label="Settings">
+        <Button variant="ghost" size="icon-lg" className="text-muted-foreground" onPointerEnter={loadSettings} onClick={() => go({ settings: "topics" })} aria-label="Settings">
           <SettingsIcon className="size-[18px]" />
         </Button>
       </div>
       <Open settings={settings} status={status} />
-      <SettingsDialog settings={settings} status={status} />
-      <Welcome settings={settings} />
+      <Suspense>
+        {settingsNeeded && <SettingsDialog settings={settings} status={status} />}
+        {welcomeNeeded && <Welcome settings={settings} />}
+      </Suspense>
       <Toaster position="bottom-center" className="pointer-events-auto" />
     </>
   );
+}
+
+// True from the first time on, so a dialog stays long enough to animate out.
+function useOnce(now: boolean): boolean {
+  const [was, setWas] = useState(now);
+  if (now && !was) setWas(true);
+  return was || now;
 }
 
 // The screen the address asks for. With a single topic its list is the front page.

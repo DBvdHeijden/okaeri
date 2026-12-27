@@ -68,7 +68,8 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
           </Actions>
         )}
     >
-      <div ref={grid}>
+      {/* A window high while the stories load, or what is under the cards would jump down. */}
+      <div ref={grid} className={cn(!lists && "min-h-dvh")}>
         {cards.length > 0 && (
           <Cards
             cards={cards} columns={columns} rowPx={rowPx(rowsOf(cards))} arranging={arranging} nameOf={nameOf} topicOf={topicOf} links={settings.links}
