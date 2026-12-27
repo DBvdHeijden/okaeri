@@ -55,7 +55,7 @@ DROP TABLE IF EXISTS selected_sources;
 {EVENTS};
 CREATE INDEX IF NOT EXISTS events_key ON events (key);
 
--- One float32 vector per story key and model; model names the dims too, e.g. embeddinggemma-2-text@256.
+-- One float32 vector per story key and model; model names the dims too, e.g. embeddinggemma-2-text@768.
 CREATE TABLE IF NOT EXISTS embeddings (
     key    TEXT NOT NULL,
     model  TEXT NOT NULL,

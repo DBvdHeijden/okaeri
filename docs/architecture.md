@@ -70,7 +70,7 @@ loaded at startup). `custom_sources.json` holds feeds you added yourself.
   `settings.json`.
 - **Embedding runs in a child process.** The model needs about 1.3 GB while it runs. The memory is freed when the
   process exits. It runs at low priority.
-- **The model** is EmbeddingGemma 2 (270M), 8-bit ONNX, pinned to a revision. Vectors are cut to 256 dimensions.
+- **The model** is EmbeddingGemma 2 (270M), 8-bit ONNX, pinned to a revision. Vectors keep all 768 dimensions.
 - **Events are append-only.** Undoing a like adds an `unseed` event. Ranking replays the log.
 - **Age limits apply on read.** A change to `max_age_days` takes effect on the next page load.
 - **Pages are server-rendered.** They work without JS. JS adds paging, saving without a reload, and motion.

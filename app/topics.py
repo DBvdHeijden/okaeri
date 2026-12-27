@@ -12,10 +12,10 @@ from app.models import Source
 from app.sources import SOURCES, TOPICS, speaks
 from app.store import store
 
-# A source is about a topic when it is at least MIN_MATCH close (unrelated ones score up to ~0.66), at most
+# A source is about a topic when it is at least MIN_MATCH close (unrelated ones mostly score below that), at most
 # NEAR_BEST below the closest source, and in a field of the FIELDS_FROM closest sources, or in no field.
-MIN_MATCH = 0.67
-NEAR_BEST = 0.07
+MIN_MATCH = 0.65
+NEAR_BEST = 0.09
 FIELDS_FROM = 2
 # The map: the fields sit on a ring of 1. RING_PULL is how far toward them a point goes; TEMPERATURE how sharply
 # it goes to its nearest field rather than between several.

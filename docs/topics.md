@@ -21,8 +21,8 @@ The popup is in `home.html`; the input and map are in `_about.html`. Its script 
 
 The topic's words and every source description are embedded. `related()` in `app/topics.py` picks the sources:
 
-- closeness to the topic of at least 0.67,
-- and at most 0.07 below the closest source,
+- closeness to the topic of at least 0.65,
+- and at most 0.09 below the closest source,
 - and in a field of the 2 closest sources, or in no field.
 
 With kinds unticked in the popup, only sources of the ticked kinds are candidates. The same rules then apply

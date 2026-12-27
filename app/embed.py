@@ -9,6 +9,7 @@ the welcome popup's map runs the second (LiveEmbedder) for the interests you wri
 """
 
 import asyncio
+import base64
 import hashlib
 import json
 import logging
@@ -30,13 +31,14 @@ log = logging.getLogger("okaeri.embed")
 # The ONNX export of the 270M text model, 8-bit; vision and audio are separate files we never download.
 REPO = "onnx-community/embeddinggemma-2-ONNX"
 REVISION = "daa72c51243991dfcaf9f9137d2c573d8f7790c0"
-DIMS = 256  # Matryoshka: the model card calls quality near-lossless down to 256
+DIMS = 768  # all of it: 256 found measurably fewer of a topic's sources
 MODEL = f"embeddinggemma-2-text@{DIMS}"  # stored with each vector, so a new model or size re-embeds everything
 BATCH = 16  # faster than 32 and ~600 MB less peak RAM, measured on 200 feed items
 SUMMARY_CHARS = 500
 MODEL_DIR = ROOT / "data" / "models" / "embeddinggemma-2"
 MAX_TOKENS = 256  # the title and the start of the summary carry most of the meaning; caps the peak per batch
 CATALOG_VECTORS = ROOT / "catalog" / "vectors.npz"
+WEB_VECTORS = ROOT / "catalog" / "vectors.json"  # the same for the browser version, which can't read npz
 
 Embedder = Callable[[list[str]], np.ndarray]
 
@@ -158,6 +160,23 @@ def write_catalog_vectors(embed: Embedder) -> None:
     np.savez_compressed(CATALOG_VECTORS, model=MODEL, keys=[text_key(t) for t in texts], vectors=vectors)
 
 
+def write_web_vectors() -> None:
+    from app.topics import field_ring  # here: app.topics imports this module
+
+    # A byte per number, by the vector's own largest: a quarter of the size, and as good for finding what's close.
+    vectors = np.load(CATALOG_VECTORS)["vectors"]
+    scaled = np.round(vectors / np.abs(vectors).max(axis=1, keepdims=True) * 127).astype(np.int8)
+    packed = [base64.b64encode(row.tobytes()).decode() for row in scaled]
+    ids, topics = [s.id for s in SOURCES if not s.custom], list(TAG_DESCRIPTIONS)
+    ring = field_ring(vectors[len(ids) :]).round(4).tolist()  # where each topic sits on the welcome popup's map
+    web = {
+        "model": MODEL,
+        "sources": dict(zip(ids, packed)),
+        "topics": {t: {"vector": v, "at": at} for t, v, at in zip(topics, packed[len(ids) :], ring, strict=True)},
+    }
+    WEB_VECTORS.write_text(json.dumps(web, indent=1) + "\n", encoding="utf-8")
+
+
 def load_catalog_vectors(store: Store) -> None:
     """Shipped with the repo, so the welcome popup's map is there without embedding ~100 texts first (~40 s, and longer at
     low priority). A text changed since has no vector here; the refresh loop embeds it as usual."""
@@ -248,5 +267,6 @@ if __name__ == "__main__":
         serve()
     elif sys.argv[1:] == ["catalog"]:
         write_catalog_vectors(load_embedder())
+        write_web_vectors()
     else:
         main()

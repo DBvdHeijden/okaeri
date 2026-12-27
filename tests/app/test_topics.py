@@ -52,8 +52,8 @@ def test_related_keeps_the_close_ones_in_the_fields_of_the_closest():
     #                     space          space+physics  software  no field  science (not close enough)
     closeness = np.array([0.80, 0.78, 0.76, 0.75, 0.70])
     assert topics.related(closeness, sources) == [0, 1, 3]  # jvns is close, but in another field
-    assert topics.related(np.array([0.60, 0.5, 0.5, 0.66, 0.5]), sources) == []  # nothing reaches MIN_MATCH
-    assert topics.related(np.array([0.95, 0.90, 0.2, 0.87, 0.2]), sources) == [0, 1]  # hn: too far below the best
+    assert topics.related(np.array([0.60, 0.5, 0.5, 0.64, 0.5]), sources) == []  # nothing reaches MIN_MATCH
+    assert topics.related(np.array([0.95, 0.90, 0.2, 0.85, 0.2]), sources) == [0, 1]  # hn: too far below the best
 
 
 def test_sources_about_looks_among_the_sources_you_can_read(catalog):

@@ -40,6 +40,7 @@ A source is one feed. The built-in ones are the catalog. You can add your own.
 - **languages**: code and name.
 
 `catalog/vectors.npz` holds the vector of every source and topic. It is loaded at startup.
+`catalog/vectors.json` holds the same for the browser version.
 
 ## Add a source to the catalog
 
