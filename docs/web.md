@@ -65,4 +65,6 @@ cd web && npm ci && npm run build                                            # t
 OKAERI_DB=/var/lib/okaeri/feeds.db uv run scripts/publish_stories.py web/dist/stories   # every 30 minutes
 ```
 
+Let the web server compress (gzip or brotli): that takes the JavaScript to about a third.
+
 A build replaces `web/dist`, so publish the stories again after it.
