@@ -219,7 +219,14 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 const runModel = embedder((progress) => report({ model: { state: "downloading", progress } }));
 
+let gpu: Promise<boolean> | undefined;
+const hasGpu = () => (gpu ??= (async () => !!(await (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu?.requestAdapter()))());
+
 async function embed(texts: string[]): Promise<Float32Array[]> {
+  if (!(await hasGpu())) {
+    if (status.model.state !== "unsupported") report({ model: { state: "unsupported", progress: 0 } });
+    throw new Error("This browser can't run the model: it has no WebGPU.");
+  }
   if (status.model.state !== "ready") report({ model: { state: "downloading", progress: status.model.progress } });
   try {
     const found = await runModel(texts);
@@ -458,7 +465,7 @@ export const okaeri: Okaeri = {
     const picked = topics.flatMap((t) => t.sources);
     const first = settings.guide === "welcome";
     // The first topics replace the starter sources; later ones come on top of what you follow.
-    const before = first && picked.length ? [...picked, ...(await bestPerField(added)), ...own.map((s) => s.id)] : [...settings.following, ...picked];
+    const before = first && picked.length ? [...picked, ...(status.model.state === "ready" ? await bestPerField(added) : []), ...own.map((s) => s.id)] : [...settings.following, ...picked];
     await owe(added);
     await setSettings({
       ...settings, following: [...new Set(before)], guide: first ? "open" : settings.guide,
