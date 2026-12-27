@@ -446,6 +446,7 @@ export const okaeri: Okaeri = {
   }),
   importFeeds: whenOpen(async (file) => (await follow((await feedsIn(file)).filter((f) => /^https?:/.test(f.url) && URL.canParse(f.url)).map((f) => ownFeed(f.url, f.title, "blog")))).length),
 
+  loadModel: whenOpen(async () => void (await embed([topicText("news")]).catch(() => {}))), // running it once also warms it up
   place: whenOpen(async (text, media) => {
     const name = text.trim().slice(0, 100);
     const { fields } = await loadCatalogVectors();
