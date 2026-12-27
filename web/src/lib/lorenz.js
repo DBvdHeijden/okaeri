@@ -22,7 +22,7 @@ export function startLorenz(canvas) {
 
   let x = 0.1, y = 0, z = 0;
   const xs = new Float32Array(TRAIL), ys = new Float32Array(TRAIL), zs = new Float32Array(TRAIL);
-  let head = 0, count = 0, angle = 0.6;
+  let head = 0, count = 0, angle = 2.3; // starts face-on, with both wings showing
 
   // rho and beta drift with wall-clock time, so the two focal points (the wing centres)
   // wander visibly over a few minutes and carry on where they were after a reload.
@@ -84,7 +84,10 @@ export function startLorenz(canvas) {
   stops.push(save, () => removeEventListener("pagehide", save));
 
   // Otherwise skip the transient, so the particle starts on the attractor.
-  if (!restore()) for (let i = 0; i < 3000; i++) step();
+  if (!restore()) {
+    for (let i = 0; i < 3000; i++) step();
+    for (let i = 0; i < TRAIL; i++) { step(); push(); } // a whole figure from the start, not minutes later
+  }
 
   // Warm from top to bottom of the figure. On a theme switch the page's blind (index.css: theme-drop / theme-lift,
   // 640ms, cubic-bezier(0.45, 0, 0.2, 1)) slides between dark above and light below; the trail changes colour along
@@ -169,7 +172,7 @@ export function startLorenz(canvas) {
 
   function draw() {
     ctx.clearRect(0, 0, w, h);
-    if (count < 2) return;
+    if (count < 2 || !w) return;
     cos = Math.cos(angle); sin = Math.sin(angle);
     const start = (head - count + TRAIL) % TRAIL;
 
@@ -181,7 +184,8 @@ export function startLorenz(canvas) {
     for (let k = 1; k < count; k++) {
       const i = (start + k) % TRAIL;
       // Skip by buffer index, not by k, so the same points are drawn every frame (no shimmer).
-      if (i % DRAW_EVERY && k !== count - 1) continue;
+      // Drawn large, as on the front page, every point counts: half of them would show corners.
+      if (scale <= 12 && i % DRAW_EVERY && k !== count - 1) continue;
       const b = Math.min(BUCKETS - 1, Math.floor((k * BUCKETS) / count)); // age: 0 = oldest
       const l = widthLevel(i);
       if (b !== bucket || l !== level) {
@@ -201,8 +205,7 @@ export function startLorenz(canvas) {
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduced) {
-    // Static drawing, no animation: one full trail.
-    if (count < TRAIL) for (let i = 0; i < TRAIL; i++) { step(); push(); }
+    // Static drawing, no animation.
     watch(new ResizeObserver(draw), canvas);
     draw();
     return stop;

@@ -101,7 +101,7 @@ function useArrowKeys(turn: (by: number) => void) {
   }, []);
 }
 
-function progressOf({ model, toEmbed, fetching }: Status): string {
+export function progressOf({ model, toEmbed, fetching }: Status): string {
   if (model.state === "downloading") return `Getting model ${Math.round(model.progress * 100)}%`;
   if (model.state === "failed") return "Couldn't get the model";
   if (toEmbed) return `Reading ${toEmbed} ${toEmbed === 1 ? "story" : "stories"}`;
@@ -111,6 +111,7 @@ function progressOf({ model, toEmbed, fetching }: Status): string {
 function Empty({ topic, view, status }: { topic: Topic; view: HistoryView; status: Status }) {
   const words = topic.builtin === "history" ? { opened: "Nothing opened yet.", liked: "Nothing liked yet.", hidden: "Nothing hidden." }[view]
     : status.fetching ? "Fetching your sources…"
+    : !topic.builtin && !topic.sources.length && status.model.state === "downloading" ? `Finding sources for “${topic.name}”…`
     : !topic.builtin && !topic.sources.length ? `No source covers “${topic.name}” yet. Add one in Settings › Topics.`
     : "Nothing new here in the last two weeks.";
   return <p className="py-6 text-muted-foreground">{words}</p>;

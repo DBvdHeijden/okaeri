@@ -32,6 +32,10 @@
   --warm: #C25A1E;
   --warm-end: #D98A22;
   --dim: rgb(0 0 0 / 0.06);
+  --card-glass: rgb(255 254 250 / 0.62);
+  --card-solid: #FBF9F5;
+  --card-rim: rgb(255 255 255 / 0.95);
+  --card-shade: rgb(90 60 20 / 0.12);
   /* The curve of a spring that settles in 320 ms without a bounce. */
   --ease-spring: linear(0, 0.0953, 0.2765, 0.4588, 0.6118, 0.7294, 0.8153, 0.876, 0.9177, 0.946, 0.9648, 0.9773, 0.9854, 0.9907, 0.9941, 0.9962, 0.9976, 0.9985, 0.9991, 1);
   color-scheme: light;
@@ -56,6 +60,10 @@
   --warm: #F2A066;
   --warm-end: #F5C26B;
   --dim: rgb(0 0 0 / 0.22);
+  --card-glass: rgb(255 255 255 / 0.045);
+  --card-solid: #232322;
+  --card-rim: rgb(255 255 255 / 0.14);
+  --card-shade: rgb(0 0 0 / 0.35);
   color-scheme: dark;
 }
 
@@ -89,6 +97,7 @@
   * { @apply border-border outline-ring/50; scrollbar-width: none; }
   ::-webkit-scrollbar { display: none; }
   body { @apply bg-background font-sans text-foreground antialiased; }
+  html { overscroll-behavior-y: contain; } /* pulling down is the front page's refresh */
   button { cursor: pointer; }
 }
 
@@ -98,6 +107,20 @@
 /* A page of stories loads in top to bottom; --i is the row's place on it. */
 .row-in { animation: row-in 260ms var(--ease-spring) backwards; animation-delay: calc(var(--i, 0) * 25ms); }
 @keyframes row-in { from { opacity: 0; translate: 0 6px; } }
+
+
+/* ═══ The front page ═══ */
+
+/* Frosted glass over the figure. It sits on ::before: on the card itself, a blur would trap what opens from inside it. */
+.glass { position: relative; border-radius: 20px; }
+.glass::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: var(--card-glass); backdrop-filter: blur(14px) saturate(1.5);
+  box-shadow: inset 0 1px 1px var(--card-rim), inset 0 0 0 1px color-mix(in srgb, var(--card-rim) 55%, transparent),
+    0 0 0 0.5px var(--card-shade), 0 10px 28px -10px var(--card-shade);
+}
+/* While you hold a card it covers what's under it. */
+.glass.held::before { background: color-mix(in srgb, var(--background) 88%, transparent); box-shadow: 0 0 0 1.5px var(--warm), 0 24px 50px -12px var(--card-shade); }
 
 
 /* ═══ The topic map (lib/topic-map.ts) ═══ */
@@ -140,6 +163,8 @@
 
 /* The figure keeps moving on a layer of its own instead of freezing in a snapshot; lorenz.js recolours it. */
 .lorenz { view-transition-name: lorenz; }
+/* Behind the cards it stays in the page, or it would cross in front of them during the switch. */
+.lorenz-behind { view-transition-name: none; }
 ::view-transition-old(lorenz) { display: none; }
 ::view-transition-new(lorenz) { animation: none; }
 :root {

@@ -8,6 +8,19 @@ import { type HistoryView, okaeri, type Settings, type Story } from "@/data";
 import { cn } from "@/lib/utils";
 import { ago, count } from "@/lib/words";
 
+// What you can do with a story, wherever it shows.
+function useStory(story: Story, links: Settings["links"], onPreview?: (open: boolean) => void) {
+  const target = links === "new" ? { target: "_blank", rel: "noopener" } : {};
+  const open = () => okaeri.opened(story.id);
+  const hide = async () => {
+    onPreview?.(false);
+    await okaeri.hide(story.id, true);
+    toast("Story hidden", { description: story.title, action: { label: "Undo", onClick: () => okaeri.hide(story.id, false) } });
+  };
+  const link = { href: story.url, ...target, onClick: open, onAuxClick: (e: React.MouseEvent) => { if (e.button === 1) open(); } };
+  return { target, open, hide, link };
+}
+
 interface StoryRowProps {
   story: Story;
   place: number; // on this page, from the top
@@ -18,13 +31,7 @@ interface StoryRowProps {
 }
 
 export function StoryRow({ story, place, view, links, onPreview, ref }: StoryRowProps) {
-  const target = links === "new" ? { target: "_blank", rel: "noopener" } : {};
-  const open = () => okaeri.opened(story.id);
-  const hide = async () => {
-    onPreview(false);
-    await okaeri.hide(story.id, true);
-    toast("Story hidden", { description: story.title, action: { label: "Undo", onClick: () => okaeri.hide(story.id, false) } });
-  };
+  const { target, open, hide, link } = useStory(story, links, onPreview);
   const beside = matchMedia("(min-width: 1200px)").matches; // room for the card right of the column
   return (
     <motion.li ref={ref} layout="position" exit={{ opacity: 0 }} className="group/row row-in h-[75px] w-full border-b" style={{ "--i": place } as React.CSSProperties}>
@@ -33,11 +40,8 @@ export function StoryRow({ story, place, view, links, onPreview, ref }: StoryRow
           <HoverCardTrigger asChild>
             <div className="flex h-full min-w-0 flex-1 flex-col justify-center">
               <a
-                href={story.url}
-                {...target}
-                onClick={open}
-                onAuxClick={(e) => { if (e.button === 1) open(); }}
-                className="line-clamp-2 rounded-sm leading-[1.35] font-medium wrap-anywhere text-pretty transition-colors outline-none visited:text-muted-foreground hover:text-warm focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                {...link}
+                className={cn(LINK, "line-clamp-2 leading-[1.35] font-medium")}
               >
                 {story.title}
               </a>
@@ -46,35 +50,105 @@ export function StoryRow({ story, place, view, links, onPreview, ref }: StoryRow
           </HoverCardTrigger>
           {view === "liked" && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => okaeri.like(story.id, false)}>Remove</Button>}
           {view === "hidden" && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => okaeri.hide(story.id, false)}>Unhide</Button>}
-          {!view && (
-            <div className="-mr-2 flex shrink-0">
-              <Button
-                variant="ghost" size="icon" aria-label={`Like “${story.title}”`} aria-pressed={story.liked}
-                className={cn("text-muted-foreground", story.liked ? "text-warm hover:text-warm" : SHOWN_ON_HOVER)}
-                onClick={() => okaeri.like(story.id, !story.liked)}
-              >
-                {/* A small bounce when it fills. */}
-                <motion.span key={String(story.liked)} initial={story.liked && { scale: 0.7 }} animate={{ scale: 1 }} transition={{ type: "spring", visualDuration: 0.3, bounce: 0.5 }}>
-                  <HeartIcon className={cn(story.liked && "fill-current")} />
-                </motion.span>
-              </Button>
-              <Button variant="ghost" size="icon" aria-label={`Hide “${story.title}”`} className={cn("text-muted-foreground", SHOWN_ON_HOVER)} onClick={hide}>
-                <XIcon />
-              </Button>
-            </div>
-          )}
+          {!view && <Rate story={story} onHide={hide} className="-mr-2" />}
         </div>
-        {story.summary && (
-          <HoverCardContent side={beside ? "right" : "bottom"} align="start" sideOffset={beside ? 100 : 4} collisionPadding={16} className="pointer-events-none w-80 text-sm">
-            <p className="mb-1 font-medium">{story.title}</p>
-            <p className="line-clamp-[12] text-muted-foreground">{story.summary}</p>
-          </HoverCardContent>
-        )}
+        <Preview story={story} side={beside ? "right" : "bottom"} sideOffset={beside ? 100 : 4} />
       </HoverCard>
     </motion.li>
   );
 }
 
+interface CardStoryProps {
+  story: Story;
+  place: number; // on its card, from the top
+  topic?: string; // named on All, where stories of every topic meet
+  links: Settings["links"];
+  onPreview: (open: boolean) => void;
+  ref?: React.Ref<HTMLLIElement>;
+}
+
+// A story on a front page card: smaller, with only where it's from and how old it is.
+export function CardStory({ story, place, topic, links, onPreview, ref }: CardStoryProps) {
+  const { hide, link } = useStory(story, links, onPreview);
+  return (
+    <motion.li ref={ref} layout="position" exit={{ opacity: 0, transition: { duration: 0.12 } }} className="group/row row-in h-[66px]" style={{ "--i": place } as React.CSSProperties}>
+      <HoverCard openDelay={350} closeDelay={80} onOpenChange={(isOpen) => onPreview(isOpen && !!story.summary)}>
+        <HoverCardTrigger asChild>
+          <div>
+            <a {...link} className={cn(LINK, "line-clamp-2 text-sm leading-[1.35]")}>{story.title}</a>
+            <div className="relative [@media(hover:none)]:pr-14">
+              <CardMeta story={story} topic={topic} />
+              {/* Over the end of the line, so it keeps its full width until you hover. */}
+              <Rate story={story} onHide={hide} className="absolute -top-0.5 right-0" small />
+            </div>
+          </div>
+        </HoverCardTrigger>
+        <Preview story={story} side="bottom" sideOffset={4} />
+      </HoverCard>
+    </motion.li>
+  );
+}
+
+// The big story on a wide card, with its summary.
+export function LeadStory({ story, tall, topic, links }: { story: Story; tall: boolean; topic?: string; links: Settings["links"] }) {
+  const { hide, link } = useStory(story, links);
+  return (
+    <motion.article key={story.id} layout="position" className="group/row row-in min-w-0">
+      <a {...link} className={cn(LINK, "line-clamp-3 pb-1 font-semibold text-balance", tall ? "text-[clamp(26px,2.7vw,42px)] leading-[1.08] tracking-[-0.025em]" : "text-[clamp(19px,1.6vw,24px)] leading-[1.2] tracking-[-0.01em]")}>
+        {story.title}
+      </a>
+      {story.summary && <p className={cn("mt-1 max-w-[60ch] text-[15px] leading-normal text-muted-foreground", tall ? "line-clamp-2" : "line-clamp-1")}>{story.summary}</p>}
+      <div className="mt-1 flex items-center gap-2">
+        <CardMeta story={story} topic={topic} />
+        <Rate story={story} onHide={hide} small />
+      </div>
+    </motion.article>
+  );
+}
+
+function CardMeta({ story, topic }: { story: Story; topic?: string }) {
+  return (
+    <p className="mt-px flex min-w-0 gap-1.5 text-[12.5px] leading-[1.4] whitespace-nowrap text-muted-foreground">
+      <span className="truncate">{topic && `${topic} – `}{story.source}</span>
+      <span aria-hidden>–</span>
+      <span className="shrink-0">{ago(story.at)}</span>
+    </p>
+  );
+}
+
+function Rate({ story, onHide, className, small }: { story: Story; onHide: () => void; className?: string; small?: boolean }) {
+  const size = small ? "icon-xs" : "icon";
+  const quiet = cn("text-muted-foreground", small && "bg-(--card-solid)");
+  return (
+    <div className={cn("flex shrink-0", className)}>
+      <Button
+        variant="ghost" size={size} aria-label={`Like “${story.title}”`} aria-pressed={story.liked}
+        className={cn(quiet, story.liked ? "text-warm hover:text-warm" : SHOWN_ON_HOVER)}
+        onClick={() => okaeri.like(story.id, !story.liked)}
+      >
+        {/* A small bounce when it fills. */}
+        <motion.span key={String(story.liked)} initial={story.liked && { scale: 0.7 }} animate={{ scale: 1 }} transition={{ type: "spring", visualDuration: 0.3, bounce: 0.5 }}>
+          <HeartIcon className={cn(story.liked && "fill-current")} />
+        </motion.span>
+      </Button>
+      <Button variant="ghost" size={size} aria-label={`Hide “${story.title}”`} className={cn(quiet, SHOWN_ON_HOVER)} onClick={onHide}>
+        <XIcon />
+      </Button>
+    </div>
+  );
+}
+
+function Preview({ story, side, sideOffset }: { story: Story; side: "right" | "bottom"; sideOffset: number }) {
+  if (!story.summary) return null;
+  return (
+    <HoverCardContent side={side} align="start" sideOffset={sideOffset} collisionPadding={16} className="pointer-events-none w-80 text-sm">
+      <p className="mb-1 font-medium">{story.title}</p>
+      <p className="line-clamp-[12] text-muted-foreground">{story.summary}</p>
+    </HoverCardContent>
+  );
+}
+
+const LINK = "rounded-sm wrap-anywhere text-pretty transition-colors outline-none visited:text-muted-foreground hover:text-warm focus-visible:ring-[3px] focus-visible:ring-ring/50";
 const SHOWN_ON_HOVER = "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-100";
 
 function Meta({ story, view, target, onOpen }: { story: Story; view: HistoryView | null; target: object; onOpen: () => void }) {

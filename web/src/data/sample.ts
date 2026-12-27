@@ -33,8 +33,10 @@ let settings = freshSettings();
 if (scene !== "new") {
   settings.name = "Sam";
   settings.guide = "open";
-  const topics = ["space", "ai", "climate"].map((tag) => ({ name: { space: "Space", ai: "Language models", climate: "Climate" }[tag]!, sources: sourcesWith(tag, 5) }));
+  const topics = ["space", "ai", "climate", "security"].map((tag) => ({ name: { space: "Space", ai: "Language models", climate: "Climate", security: "Security" }[tag]!, sources: sourcesWith(tag, 5) }));
   addTopicsTo(settings, topics);
+  // The same ids after a reload, so the front page finds its layout back.
+  settings.topics.forEach((t) => { if (!t.builtin) t.id = t.name; });
 }
 
 let status: Status = {

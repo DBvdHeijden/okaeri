@@ -1,6 +1,8 @@
 import { MoonIcon, SettingsIcon, SunIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Feed } from "@/components/feed";
+import { FrontPage } from "@/components/front-page";
+import { Greeting } from "@/components/greeting";
 import { Guide } from "@/components/guide";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { TopicTabs } from "@/components/topic-tabs";
@@ -12,14 +14,18 @@ import { type HistoryView, okaeri, type Settings, type Status, useLive } from "@
 import { go, useAddress } from "@/lib/address";
 import { startLorenz } from "@/lib/lorenz";
 import { toggleTheme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 
 export function App() {
   const settings = useLive(["settings"], okaeri.settings);
   const status = useLive(["status"], okaeri.status);
+  const address = useAddress();
   if (!settings || !status) return null;
+  const boards = settings.topics.filter((t) => !t.hidden && t.builtin !== "history");
+  const front = boards.length > 1 && !address.has("tab") && status.access !== "elsewhere";
   return (
     <>
-      <Lorenz />
+      <Lorenz behind={front} />
       <div className="absolute top-4 right-4 z-10 flex gap-1">
         <Button variant="ghost" size="icon-lg" className="text-muted-foreground" onClick={toggleTheme} aria-label="Toggle dark mode">
           <SunIcon className="size-[18px] dark:hidden" />
@@ -29,7 +35,7 @@ export function App() {
           <SettingsIcon className="size-[18px]" />
         </Button>
       </div>
-      <Home settings={settings} status={status} />
+      {front ? <FrontPage settings={settings} status={status} topics={boards} /> : <Home settings={settings} status={status} frontPage={boards.length > 1} />}
       <SettingsDialog settings={settings} status={status} />
       <Welcome settings={settings} />
       <Toaster position="bottom-center" className="pointer-events-auto" />
@@ -37,7 +43,7 @@ export function App() {
   );
 }
 
-function Home({ settings, status }: { settings: Settings; status: Status }) {
+function Home({ settings, status, frontPage }: { settings: Settings; status: Status; frontPage: boolean }) {
   const address = useAddress();
   const tabs = settings.topics.filter((t) => !t.hidden);
   const topic = tabs.find((t) => t.id === address.get("tab")) ?? tabs[0];
@@ -45,16 +51,10 @@ function Home({ settings, status }: { settings: Settings; status: Status }) {
   return (
     // As tall as the window: the feed takes what's left and cuts itself into pages.
     <main className="flex h-dvh max-w-[712px] flex-col px-4 pt-6 pb-4 sm:ml-[clamp(0px,10vw,160px)] sm:pt-10">
-      <header className="mb-5">
-        <p className="mb-1.5 font-mono text-[13px] leading-none font-medium tracking-[0.04em] text-muted-foreground" lang="ja">おかえり</p>
-        <h1 className="text-2xl leading-tight font-semibold tracking-[-0.02em] text-balance sm:text-[28px]">
-          Welcome back{settings.name && <>, <span className="text-warm">{settings.name}</span></>}
-        </h1>
-        <p className="mt-0.5 text-muted-foreground">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
-      </header>
+      <Greeting name={settings.name} />
       {topic ? (
         <>
-          <TopicTabs topics={tabs} current={topic} />
+          <TopicTabs topics={tabs} current={topic} frontPage={frontPage} />
           <ViewSwitch topic={topic} topics={settings.topics} view={view} />
           {status.access === "elsewhere" ? <Elsewhere /> : (
             <Feed
@@ -81,15 +81,17 @@ function Elsewhere() {
   );
 }
 
-// The figure in the empty space beside the column, on wide windows only.
-function Lorenz() {
+// The figure: behind the front page's cards, or in the empty space beside the column, on wide windows only.
+function Lorenz({ behind }: { behind: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => startLorenz(canvas.current), []);
   return (
     <canvas
       ref={canvas}
       aria-hidden
-      className="lorenz pointer-events-none fixed top-0 right-0 hidden h-screen w-[calc(100vw-clamp(0px,10vw,160px)-728px)] min-[1200px]:block"
+      className={cn("lorenz pointer-events-none fixed", behind
+        ? "lorenz-behind top-1/2 left-1/2 -z-10 h-[145vh] w-[145vw] -translate-1/2 opacity-60"
+        : "top-0 right-0 hidden h-screen w-[calc(100vw-clamp(0px,10vw,160px)-728px)] min-[1200px]:block")}
     />
   );
 }
