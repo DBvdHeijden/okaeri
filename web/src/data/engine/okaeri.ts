@@ -16,6 +16,7 @@ const DAY = 24 * 60 * MINUTE;
 const BATCH = 8;
 const AT_ONCE = 8; // feeds fetched together
 const HISTORY = 100;
+const PATIENCE = 4000;
 
 type Known = Source & { url: string; refreshMinutes: number };
 type Shown = Article & Row & { alsoOn: string[]; from: string[] };
@@ -182,6 +183,21 @@ async function errors(): Promise<Record<string, string>> {
   return Object.fromEntries(settings.following.flatMap((id) => (fetched.get(id)?.error ? [[id, fetched.get(id)!.error!]] : [])));
 }
 
+async function fetchAll(sources: Known[]) {
+  const queue = [...sources];
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    for (let source = queue.shift(); source; source = queue.shift()) await fetchOne(source);
+  }));
+}
+
+// A new topic waits for its first stories, but not long: the page keeps the order it first shows, and would hold
+// back what comes in later as new.
+async function firstStories(sourceIds: string[]) {
+  const fetched = await store.fetched();
+  const never = [...new Set(sourceIds)].filter((id) => !fetched.has(id)).flatMap((id) => known.get(id) ?? []);
+  await Promise.race([fetchAll(never), new Promise((done) => setTimeout(done, PATIENCE))]);
+}
+
 let refreshing = false;
 async function refresh(): Promise<void> {
   if (refreshing || status.access !== "ready") return;
@@ -196,10 +212,7 @@ async function refresh(): Promise<void> {
     });
     if (due.length) {
       report({ fetching: true });
-      const queue = [...due];
-      await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-        for (let source = queue.shift(); source; source = queue.shift()) await fetchOne(source);
-      }));
+      await fetchAll(due);
       await store.prune(now - (longestAge + 30) * DAY, MODEL);
       report({ fetching: false, feedErrors: await errors() });
       changed("stories");
@@ -362,12 +375,14 @@ async function findSources() {
     const each = await Promise.all(phrases(t).map((p) => sourcesAbout(p)));
     found.set(t.id, [...new Set(each.flat().map((s) => s.id))]);
   }
-  const next = settings.topics.map((t) => ({ ...t, sources: t.sources.length ? t.sources : (found.get(t.id) ?? []) }));
   const picked = [...found.values()].flat();
-  const starting = settings.following.join() === fresh().following.join();
-  const following = !picked.length ? settings.following
-    : starting ? [...picked, ...(await bestPerField(next.filter((t) => found.has(t.id))))] : [...settings.following, ...picked];
-  await setSettings({ ...settings, topics: next, following: [...new Set(following)] });
+  const starting = picked.length && settings.following.join() === fresh().following.join();
+  if (starting) picked.push(...(await bestPerField(settings.topics.map((t) => ({ ...t, sources: found.get(t.id) ?? [] })))));
+  await firstStories(picked);
+  await setSettings({ // from the settings as they are by now
+    ...settings, following: [...new Set([...(starting ? [] : settings.following), ...picked])],
+    topics: settings.topics.map((t) => ({ ...t, sources: t.sources.length ? t.sources : (found.get(t.id) ?? []) })),
+  });
   owed = owed.filter((id) => !found.has(id) && settings.topics.some((t) => t.id === id)); // one may have come in meanwhile
   await store.keep("owed", owed);
   if (!owed.length && status.model.state === "downloading") report({ model: { state: "waiting", progress: 0 } }); // their vectors were here already
@@ -486,12 +501,13 @@ export const okaeri: Okaeri = {
   addTopics: whenOpen(async (topics) => {
     const added = topics.map(({ name, about, sources }) => ({ id: crypto.randomUUID(), name: name.trim().slice(0, 100), about, builtin: null, sources, hidden: false, sort: "recommended" as const }));
     const picked = topics.flatMap((t) => t.sources);
-    const first = settings.guide === "welcome";
     // The first topics replace the starter sources; later ones come on top of what you follow.
-    const before = first && picked.length ? [...picked, ...(status.model.state === "ready" ? await bestPerField(added) : []), ...own.map((s) => s.id)] : [...settings.following, ...picked];
+    const starting = settings.guide === "welcome" && picked.length;
+    if (starting && status.model.state === "ready") picked.push(...(await bestPerField(added)));
+    await firstStories(picked);
     await owe(added);
     await setSettings({
-      ...settings, following: [...new Set(before)], guide: "done",
+      ...settings, following: [...new Set([...(starting ? own.map((s) => s.id) : settings.following), ...picked])], guide: "done",
       topics: [...settings.topics.slice(0, -1), ...added, settings.topics.at(-1)!],
     });
   }),
