@@ -143,15 +143,19 @@ export function startLorenz(canvas) {
   stops.push(() => scheme.removeEventListener("change", readColors));
 
   let w = 0, h = 0, scale = 1, cx = 0, cy = 0;
+  let drawn = ""; // what the last drawing showed, for when the figure stands still
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     w = canvas.clientWidth; h = canvas.clientHeight;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawn = ""; // a new size clears the canvas
     // Attractor spans roughly ±28 horizontally (any rotation) and 0..50 in z.
     // Paced sits in a square of its own, so it can fill it; the homepage leaves room in a tall side panel.
     // At its widest (face-on, as the view turns) it spans about 56 units, so 0.98 of the width never clips.
-    scale = Math.min((w * 0.9) / 56, (h * 0.63) / 50);
+    // Behind the front page it's larger than the window.
+    const zoom = canvas.classList.contains("lorenz-behind") ? 1.45 : 1;
+    scale = zoom * Math.min((w * 0.9) / 56, (h * 0.63) / 50);
     cx = w / 2; cy = h / 2 + 25 * scale;
   }
   watch(new ResizeObserver(resize), canvas);
@@ -170,9 +174,8 @@ export function startLorenz(canvas) {
   const widthLevel = (i) => Math.round(nearness(i) * (WIDTH_LEVELS - 1));
   const widthOf = (level) => MIN_WIDTH + (MAX_WIDTH - MIN_WIDTH) * (level / (WIDTH_LEVELS - 1));
 
-  function draw() {
+  function trace(ctx, thicker = 1) {
     ctx.clearRect(0, 0, w, h);
-    if (count < 2 || !w) return;
     cos = Math.cos(angle); sin = Math.sin(angle);
     const start = (head - count + TRAIL) % TRAIL;
 
@@ -193,7 +196,7 @@ export function startLorenz(canvas) {
         bucket = b; level = l;
         const t = (b + 1) / BUCKETS;
         ctx.globalAlpha = PEAK_ALPHA * t * t;
-        ctx.lineWidth = widthOf(l);
+        ctx.lineWidth = widthOf(l) * thicker;
         ctx.beginPath();
         ctx.moveTo(px, py);
       }
@@ -203,16 +206,56 @@ export function startLorenz(canvas) {
     ctx.stroke();
   }
 
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduced) {
-    // Static drawing, no animation.
-    watch(new ResizeObserver(draw), canvas);
-    draw();
-    return stop;
+  // Behind the front page's cards the figure is out of focus, as through frosted glass. Drawn here, because Firefox
+  // doesn't blur with CSS's backdrop-filter: traced again very small, and smeared while it's enlarged.
+  const SMALL = 1 / 12, SOFT = 1 / 3;
+  const small = document.createElement("canvas").getContext("2d"), soft = document.createElement("canvas").getContext("2d");
+  const cardsIn = () => {
+    const box = canvas.getBoundingClientRect();
+    return [...document.querySelectorAll(".glass")].map((card) => card.getBoundingClientRect())
+      .filter((r) => r.bottom > 0 && r.top < innerHeight).map((r) => [r.left - box.left, r.top - box.top, r.width, r.height]);
+  };
+  function frost(cards) {
+    for (const [g, size] of [[small, SMALL], [soft, SOFT]]) {
+      g.canvas.width = Math.ceil(w * size); g.canvas.height = Math.ceil(h * size); // clears it too
+      g.setTransform(size, 0, 0, size, 0, 0);
+    }
+    trace(small, 2.5); // thicker, or so small it would hardly show
+    [[-8, -8], [8, -8], [-8, 8], [8, 8]].forEach(([dx, dy], n) => {
+      soft.globalAlpha = 1 / (n + 1); // comes down to the average of the four
+      soft.drawImage(small.canvas, dx, dy, w, h);
+    });
+    // Faint lines this small round to grey, so colour what's there again.
+    soft.globalAlpha = 1;
+    soft.globalCompositeOperation = "source-in";
+    soft.fillStyle = trailColor(performance.now());
+    soft.fillRect(0, 0, w, h);
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    for (const [x, y, width, height] of cards) ctx.roundRect(x, y, width, height, 20);
+    ctx.clip();
+    ctx.clearRect(0, 0, w, h);
+    ctx.globalAlpha = 0.75; // keeps the small print readable
+    ctx.drawImage(soft.canvas, 0, 0, w, h);
+    ctx.restore();
   }
 
+  function draw() {
+    if (count < 2 || !w) return;
+    trace(ctx);
+    const cards = cardsIn();
+    if (cards.length) frost(cards);
+  }
+
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function frame() {
-    if (canvas.clientWidth > 0) { // skip work when hidden on narrow screens
+    if (reduced) {
+      // The figure stands still: draw only when the cards, the size or the theme changed.
+      const now = [w, h, palette, ...cardsIn()].join();
+      if (blind || now !== drawn) draw();
+      drawn = now;
+    } else if (canvas.clientWidth > 0) { // skip work when hidden on narrow screens
       drift();
       for (let i = 0; i < STEPS_PER_FRAME; i++) { step(); push(); }
       angle += SPIN;

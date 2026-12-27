@@ -95,7 +95,11 @@ export function CardStory({ story, place, summary, topic, links, onPreview, ref 
 export function LeadStory({ story, tall, topic, links }: { story: Story; tall: boolean; topic?: string; links: Settings["links"] }) {
   const { hide, link } = useStory(story, links);
   return (
-    <motion.article key={story.id} layout="position" className="group/row row-in min-w-0">
+    <motion.article
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.45 }}
+      // Always as high as the longest title and summary, so nothing moves when another story takes its place.
+      className={cn("group/row min-w-0", tall && "min-h-[calc(3.24*clamp(28px,3vw,48px)+80px)]")}
+    >
       <a {...link} className={cn(LINK, "line-clamp-3 pb-1 font-semibold text-balance", tall ? "text-[clamp(28px,3vw,48px)] leading-[1.08] tracking-[-0.025em]" : "text-[clamp(19px,1.6vw,24px)] leading-[1.2] tracking-[-0.01em]")}>
         {story.title}
       </a>

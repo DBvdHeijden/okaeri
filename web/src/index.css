@@ -32,7 +32,7 @@
   --warm: #C25A1E;
   --warm-end: #D98A22;
   --dim: rgb(0 0 0 / 0.06);
-  --card-glass: rgb(255 254 250 / 0.72);
+  --card-glass: rgb(255 254 250 / 0.62);
   --card-solid: #FBF9F5;
   --card-rim: rgb(255 255 255 / 0.95);
   --card-shade: rgb(90 60 20 / 0.12);
@@ -60,7 +60,7 @@
   --warm: #F2A066;
   --warm-end: #F5C26B;
   --dim: rgb(0 0 0 / 0.22);
-  --card-glass: rgb(38 38 37 / 0.72);
+  --card-glass: rgb(255 255 255 / 0.045);
   --card-solid: #232322;
   --card-rim: rgb(255 255 255 / 0.14);
   --card-shade: rgb(0 0 0 / 0.35);
@@ -111,11 +111,11 @@
 
 /* ═══ The front page ═══ */
 
-/* Frosted glass over the figure. It sits on ::before: on the card itself, a blur would trap what opens from inside it. */
+/* Frosted glass over the figure, which lorenz.js draws out of focus behind it. */
 .glass { position: relative; border-radius: 20px; }
 .glass::before {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
-  background: var(--card-glass); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
+  background: var(--card-glass);
   box-shadow: inset 0 1px 1px var(--card-rim), inset 0 0 0 1px color-mix(in srgb, var(--card-rim) 55%, transparent),
     0 0 0 0.5px var(--card-shade), 0 10px 28px -10px var(--card-shade);
 }

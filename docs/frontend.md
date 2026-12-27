@@ -105,6 +105,9 @@ data until the model, the database and the feeds run in the browser. The local a
   topic's own list (`?tab=`).
 - One page of cards fills the window, and **More stories** deals another under it. The higher a card is, the more
   stories it shows (`fitOf()`).
+- All's big story changes every 15 seconds, with the stories already on the card (`useHeadline()`). Not while you're on
+  the card, and not with reduced motion.
+- `lorenz.js` draws the figure out of focus behind the cards itself: Firefox doesn't blur with `backdrop-filter`.
 - **Settings › Topics › Arrange the front page** moves, resizes and hides cards. Hiding a card hides the topic, as in Settings. The order and sizes are kept
   in `localStorage` (`okaeri.front-page`), so every browser has its own.
 - Cards never show the same story twice. All picks first, then the topics; pages further down get what's left.

@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 
 const PRESETS: { id: Preset; name: string }[] = [{ id: "beside", name: "All beside" }, { id: "top", name: "All on top" }, { id: "even", name: "Even" }];
 const MIN_ROW_PX = 236; // room for two stories
+const HEADLINE_MS = 15_000; // how long All's big story stays
 const BELOW_PX = 80; // left under the first page, for the button to the next
 
 interface FrontPageProps {
@@ -95,7 +96,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
       <div ref={grid}>
         {pages.map((cards, page) => (
           <Page
-            key={page} cards={cards} columns={columns} rowPx={firstRowPx} arranging={arranging} nameOf={nameOf} topicOf={topicOf} links={settings.links}
+            key={page} cards={cards} columns={columns} rowPx={firstRowPx} arranging={arranging} liveHeadline={page === 0 && !arranging} nameOf={nameOf} topicOf={topicOf} links={settings.links}
             onPreview={setPreviewing}
             onTurn={(card) => turn(page, card)}
             onHide={(id) => hide(id, true)}
@@ -152,6 +153,7 @@ interface PageProps {
   columns: number;
   rowPx: number;
   arranging: boolean;
+  liveHeadline: boolean; // All's big story changes by itself
   nameOf: (id: string) => string;
   topicOf: Map<string, string>; // story id -> the topic it belongs to
   links: Settings["links"];
@@ -194,7 +196,7 @@ function Page({ cards, columns, rowPx, arranging, onMove, onResize, ...rest }: P
   }
 }
 
-interface TopicCardProps extends Pick<PageProps, "columns" | "arranging" | "nameOf" | "topicOf" | "links" | "onPreview" | "onTurn" | "onHide"> {
+interface TopicCardProps extends Pick<PageProps, "columns" | "arranging" | "liveHeadline" | "nameOf" | "topicOf" | "links" | "onPreview" | "onTurn" | "onHide"> {
   card: Dealt;
   onDragTo: (point: { x: number; y: number }) => void;
   onStep: (by: number) => void;
@@ -202,11 +204,13 @@ interface TopicCardProps extends Pick<PageProps, "columns" | "arranging" | "name
   onGrow: (by: Size) => void;
 }
 
-function TopicCard({ card, columns, arranging, nameOf, topicOf, links, onPreview, onTurn, onHide, onDragTo, onStep, onSizeTo, onGrow }: TopicCardProps) {
+function TopicCard({ card, columns, arranging, liveHeadline, nameOf, topicOf, links, onPreview, onTurn, onHide, onDragTo, onStep, onSizeTo, onGrow }: TopicCardProps) {
   const drag = useDragControls();
   const [held, setHeld] = useState(false);
   const lastMove = useRef(0);
-  const { id, stories, fit, size: [w, h] } = card;
+  const { id, fit, size: [w, h] } = card;
+  const section = useRef<HTMLElement>(null);
+  const stories = useHeadline(card.stories, liveHeadline && id === "all", section);
   const name = nameOf(id);
   const phone = columns === 1;
   const lead = fit.lead ? stories[0] : null;
@@ -214,7 +218,7 @@ function TopicCard({ card, columns, arranging, nameOf, topicOf, links, onPreview
   const grab = (e: React.PointerEvent) => { if (arranging) drag.start(e); };
   return (
     <motion.section
-      layout="position" aria-label={name}
+      ref={section} layout="position" aria-label={name}
       drag={arranging} dragControls={drag} dragListener={false} dragSnapToOrigin dragMomentum={false}
       onDragStart={() => setHeld(true)} onDragEnd={() => setHeld(false)}
       onDrag={(e) => {
@@ -248,7 +252,11 @@ function TopicCard({ card, columns, arranging, nameOf, topicOf, links, onPreview
           )}
       </div>
       <div inert={arranging} className={cn("flex min-h-0 flex-1 pt-1 pr-2 transition-opacity", fit.tall ? "flex-col" : "gap-10", arranging && "opacity-45")}>
-        {lead && <div className={fit.tall ? "pt-3 pb-8" : "flex-1"}><LeadStory key={lead.id} story={lead} tall={fit.tall} topic={topic(lead)} links={links} /></div>}
+        {lead && (
+          <div className={fit.tall ? "pt-3 pb-8" : "flex-1"}>
+            <AnimatePresence mode="wait" initial={false}><LeadStory key={lead.id} story={lead} tall={fit.tall} topic={topic(lead)} links={links} /></AnimatePresence>
+          </div>
+        )}
         <ol
           className="grid min-h-0 min-w-0 gap-x-10"
           style={phone ? undefined : { flex: `${fit.tall ? 1 : fit.across} 1 0`, gridTemplateColumns: `repeat(${fit.across}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${fit.lines}, minmax(0, 1fr))` }}
@@ -272,6 +280,21 @@ function TopicCard({ card, columns, arranging, nameOf, topicOf, links, onPreview
 }
 
 const STEPS: Record<string, Size> = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
+
+// Every so often the next story on the card becomes the big one, and the one before it takes its place in the list. Not
+// while you're on the card, or it would change under your hand.
+function useHeadline(stories: Story[], live: boolean, card: React.RefObject<HTMLElement | null>): Story[] {
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (!live || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setInterval(() => {
+      if (!document.hidden && !card.current!.matches(":hover, :focus-within")) setTurn((n) => n + 1);
+    }, HEADLINE_MS);
+    return () => clearInterval(timer);
+  }, [live, card]);
+  const first = turn % Math.max(1, stories.length);
+  return [...stories.slice(first, first + 1), ...stories.toSpliced(first, 1)];
+}
 
 // Each topic's stories in the order you first saw them, as in feed.tsx: hidden ones go and come back in place, and new
 // ones wait for a refresh. With nothing new, a refresh leaves out what the first page showed.

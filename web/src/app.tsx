@@ -90,7 +90,7 @@ function Lorenz({ behind }: { behind: boolean }) {
       ref={canvas}
       aria-hidden
       className={cn("lorenz pointer-events-none fixed", behind
-        ? "lorenz-behind top-1/2 left-1/2 -z-10 h-[145vh] w-[145vw] -translate-1/2 opacity-60"
+        ? "lorenz-behind inset-0 -z-10 size-full opacity-60"
         : "top-0 right-0 hidden h-screen w-[calc(100vw-clamp(0px,10vw,160px)-728px)] min-[1200px]:block")}
     />
   );
