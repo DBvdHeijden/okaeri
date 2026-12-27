@@ -42,7 +42,7 @@ export interface Taste {
   halfLifeDays: Record<Medium, number>;
   vectors: Vectors;
   rated: Map<string, Article>; // the stories you opened, liked or hid, which may have left the feed
-  topic?: Float32Array; // what a tab is about, which it goes by until you've rated stories in it
+  topic?: Float32Array[]; // what a topic is about, a vector per phrase: it goes by those until you've rated stories in it
   now: number;
   roll?: (key: string) => number;
 }
@@ -56,7 +56,7 @@ export function recommended<A extends Article>(articles: A[], events: Event[], t
   const ratedIn = (keys: Set<string>) => [...keys].flatMap((k) => known.get(k) ?? []);
 
   let like = vote(newest, [...liked].filter((k) => vectors.has(k)), [...hidden].filter((k) => vectors.has(k)), vectors, w.hidden);
-  if (topic) {
+  if (topic?.length) {
     const n = new Set([...liked, ...hidden]).size;
     const trust = n / (n + HALF_TRUST_AT);
     const close = about(newest, vectors, topic);
@@ -108,10 +108,13 @@ export function vote(articles: Article[], liked: string[], hidden: string[], vec
   });
 }
 
-// How close each story is to what its tab is about, as its place among the tab's stories.
-export function about(articles: Article[], vectors: Vectors, topic: Float32Array): number[] {
+// How close each story is to what its topic is about, as its place among the topic's stories. It goes by the phrase
+// a story fits best. Places are taken per phrase first, because some phrases are close to everything.
+// The Python version has one phrase per topic; with one, the two give the same.
+export function about(articles: Article[], vectors: Vectors, topic: Float32Array[]): number[] {
   const embedded = articles.filter((a) => vectors.has(a.key));
-  const places = percentile(embedded.map((a) => dot(vectors.get(a.key)!, topic)));
+  const perPhrase = topic.map((phrase) => percentile(embedded.map((a) => dot(vectors.get(a.key)!, phrase))));
+  const places = percentile(embedded.map((_, i) => Math.max(...perPhrase.map((p) => p[i]))));
   const placeOf = new Map(embedded.map((a, i) => [a.key, places[i]]));
   return articles.map((a) => placeOf.get(a.key) ?? 0.5);
 }
