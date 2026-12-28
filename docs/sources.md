@@ -50,7 +50,7 @@ A source is one feed. The built-in ones are the catalog. You can add your own.
 
 ## Your own feeds
 
-Settings › Sources has **Add your own feed**:
+Settings › Sources has **Add your own** at the top:
 
 1. Type the address of a site or its feed. `find_feed()` in `app/imports.py` fetches it. If it is a page, it
    follows the page's `<link rel="alternate">` to the feed.
@@ -65,8 +65,8 @@ The same panel imports many feeds from an OPML or glance.yml file. Your feeds ar
 `following` in `settings.json` lists the sources you follow. Only these are fetched. All shows all
 of them. A topic shows the ones picked for it.
 
-Settings › Sources lists the ones you follow. A search word, a medium or a field looks through every source in
-your languages.
+Settings › Sources has every source in your languages, in a closed group per kind. The ones you follow come first. A
+search looks through all groups, also by field, like "space".
 
 ## Fetching
 

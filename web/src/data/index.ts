@@ -4,4 +4,4 @@ import { okaeri } from "./okaeri";
 export { okaeri };
 export { useLive } from "./use-live";
 export * from "./types";
-export { FIELDS, LANGUAGES, MAX_TOPICS, MEDIA, TAGS } from "./catalog";
+export { FIELDS, LANGUAGES, MAX_TOPICS, MEDIA } from "./catalog";
