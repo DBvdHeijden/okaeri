@@ -43,10 +43,9 @@ export function CardStory({ story, place, summary, topic, list, links, onPreview
           <div>
             <a {...link} className={cn(LINK, "line-clamp-2 text-[15px] leading-[1.4]", summary && "font-medium")}>{story.title}</a>
             {summary && story.summary && <p className="mt-0.5 line-clamp-2 text-sm leading-[1.4] text-muted-foreground">{story.summary}</p>}
-            <div className={cn("relative", !view && "[@media(hover:none)]:pr-14")}>
+            <div className="flex items-center gap-1.5">
               {list ? <Meta story={story} view={view ?? null} target={target} onOpen={open} /> : <CardMeta story={story} topic={topic} />}
-              {/* Over the end of the line, so it keeps its full width until you hover. */}
-              {!view && <Rate story={story} onHide={hide} className="absolute -top-0.5 right-0" small />}
+              {!view && <Rate story={story} onHide={hide} />}
               {view === "liked" && <Undo onClick={() => okaeri.like(story.id, false)}>Remove</Undo>}
               {view === "hidden" && <Undo onClick={() => okaeri.hide(story.id, false)}>Unhide</Undo>}
             </div>
@@ -71,21 +70,21 @@ export function LeadStory({ story, tall, topic, full, links }: { story: Story; t
         {story.title}
       </a>
       {story.summary && <p className={cn("mt-1 max-w-[60ch] text-[15px] leading-normal text-muted-foreground", tall ? "line-clamp-2" : "line-clamp-1")}>{story.summary}</p>}
-      <div className="mt-1 flex items-center gap-2">
+      <div className="mt-1 flex items-center gap-1.5">
         {full ? <Meta story={story} view={null} target={target} onOpen={open} /> : <CardMeta story={story} topic={topic} />}
-        <Rate story={story} onHide={hide} small />
+        <Rate story={story} onHide={hide} />
       </div>
     </motion.article>
   );
 }
 
 function Undo({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
-  return <Button variant="ghost" size="xs" className={cn("absolute -top-0.5 right-0 bg-(--card-solid) text-muted-foreground", SHOWN_ON_HOVER)} onClick={onClick}>{children}</Button>;
+  return <Button variant="ghost" size="xs" className={cn("-my-1 -mr-1.5 ml-auto", QUIET, SHOWN_ON_HOVER)} onClick={onClick}>{children}</Button>;
 }
 
 function CardMeta({ story, topic }: { story: Story; topic?: string }) {
   return (
-    <p className="mt-px flex min-w-0 gap-1.5 text-[12.5px] leading-[1.4] whitespace-nowrap text-muted-foreground">
+    <p className="flex min-w-0 gap-1.5 text-[12.5px] leading-[1.4] whitespace-nowrap text-muted-foreground">
       <span className="truncate">{topic && `${topic} – `}{story.source}</span>
       <span aria-hidden>–</span>
       <span className="shrink-0">{ago(story.at)}</span>
@@ -93,23 +92,22 @@ function CardMeta({ story, topic }: { story: Story; topic?: string }) {
   );
 }
 
-function Rate({ story, onHide, className, small }: { story: Story; onHide: () => void; className?: string; small?: boolean }) {
-  const size = small ? "icon-xs" : "icon";
-  const quiet = cn("text-muted-foreground", small && "bg-(--card-solid) [@media(hover:none)]:bg-transparent");
+// At the end of the line under a story, as quiet as the button for other stories on top of its card.
+function Rate({ story, onHide }: { story: Story; onHide: () => void }) {
   return (
-    <div className={cn("flex shrink-0", className)}>
+    <div className="-my-1 -mr-1.5 ml-auto flex shrink-0">
+      {/* Like is last: once it's on it stays, and then it lines up with the edge. */}
+      <Button variant="ghost" size="icon-xs" aria-label={`Hide “${story.title}”`} className={cn(QUIET, SHOWN_ON_HOVER)} onClick={onHide}>
+        <XIcon className="size-3.5" />
+      </Button>
       <Button
-        variant="ghost" size={size} aria-label={`Like “${story.title}”`} aria-pressed={story.liked}
-        className={cn(quiet, story.liked ? "text-warm hover:text-warm" : SHOWN_ON_HOVER)}
-        onClick={() => okaeri.like(story.id, !story.liked)}
+        variant="ghost" size="icon-xs" aria-label={`Like “${story.title}”`} aria-pressed={story.liked}
+        className={cn(QUIET, story.liked ? "text-warm hover:text-warm" : SHOWN_ON_HOVER)} onClick={() => okaeri.like(story.id, !story.liked)}
       >
         {/* A small bounce when it fills. */}
         <motion.span key={String(story.liked)} initial={story.liked && { scale: 0.7 }} animate={{ scale: 1 }} transition={{ type: "spring", visualDuration: 0.3, bounce: 0.5 }}>
-          <HeartIcon className={cn(story.liked && "fill-current")} />
+          <HeartIcon className={cn("size-3.5", story.liked && "fill-current")} />
         </motion.span>
-      </Button>
-      <Button variant="ghost" size={size} aria-label={`Hide “${story.title}”`} className={cn(quiet, SHOWN_ON_HOVER)} onClick={onHide}>
-        <XIcon />
       </Button>
     </div>
   );
@@ -126,6 +124,7 @@ function Preview({ story }: { story: Story }) {
 }
 
 const LINK = "rounded-sm wrap-anywhere text-pretty transition-colors outline-none visited:text-muted-foreground hover:text-warm focus-visible:ring-[3px] focus-visible:ring-ring/50";
+const QUIET = "text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"; // a box would be a dark spot on the glass
 const SHOWN_ON_HOVER = "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-100";
 
 function Meta({ story, view, target, onOpen }: { story: Story; view: HistoryView | null; target: object; onOpen: () => void }) {
@@ -140,7 +139,7 @@ function Meta({ story, view, target, onOpen }: { story: Story; view: HistoryView
   // Points and comments, or without them the source, lead to the discussion.
   const thread = story.discussionUrl;
   return (
-    <p className="mt-px flex gap-1.5 overflow-hidden text-[12.5px] leading-[1.4] whitespace-nowrap text-muted-foreground">
+    <p className="flex min-w-0 gap-1.5 overflow-hidden text-[12.5px] leading-[1.4] whitespace-nowrap text-muted-foreground">
       {parts.map((part, n) => (
         <Fragment key={n}>
           {n > 0 && <span aria-hidden>–</span>}

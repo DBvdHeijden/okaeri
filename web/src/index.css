@@ -33,7 +33,6 @@
   --warm-end: #D98A22;
   --dim: rgb(0 0 0 / 0.06);
   --card-glass: rgb(255 254 250 / 0.62);
-  --card-solid: #FBF9F5;
   --card-rim: rgb(255 255 255 / 0.95);
   --card-shade: rgb(90 60 20 / 0.12);
   /* The curve of a spring that settles in 320 ms without a bounce. */
@@ -61,7 +60,6 @@
   --warm-end: #F5C26B;
   --dim: rgb(0 0 0 / 0.22);
   --card-glass: rgb(255 255 255 / 0.045);
-  --card-solid: #232322;
   --card-rim: rgb(255 255 255 / 0.2);
   --card-shade: rgb(0 0 0 / 0.35);
   color-scheme: dark;
