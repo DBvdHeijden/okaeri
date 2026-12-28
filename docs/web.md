@@ -1,7 +1,7 @@
-# The browser version
+# The hosted version
 
-`web/` is okaeri without a server: ranking, the database and the model run in the reader's browser. The interface is
-React with shadcn/ui. The code behind it is in `web/src/data/engine/`.
+okaeri without a server: ranking, the database and the model run in the reader's browser. It has the same interface as
+the app you install ([frontend.md](frontend.md)). The code behind it is in `web/src/data/engine/`.
 
 ```
 feeds ──publish_stories.py──▶ stories/*.json ──▶ feeds.ts ──▶ SQLite (OPFS) ◀── embed-worker.ts (WebGPU)
@@ -40,8 +40,7 @@ uv run python web/tests/make_expected.py   # what the Python versions make of ma
 cd web && npm test                         # holds the TypeScript versions to it
 ```
 
-The daily dice differ: browsers have no blake2b. Two things are only here: a topic can be about several phrases, and
-All starts from what your topics are about, until you've opened, liked or hidden enough stories.
+The daily dice differ: browsers have no blake2b.
 
 ## Run it
 

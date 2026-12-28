@@ -57,13 +57,12 @@ Settings › Sources has **Add your own feed**:
 2. Check the name (the feed's title) and pick the kind: Papers, Blogs, News or Forums.
 3. Add. The feed is followed at once. **Remove** on its row takes it out again, also from your topics.
 
-The same panel imports many feeds from an OPML or glance.yml file. These go to
-`catalog/custom_sources.json` and are followed at once. They have `custom: true` and are listed in
-`added_sources` in `settings.json`.
+The same panel imports many feeds from an OPML or glance.yml file. Your feeds are in
+`data/custom_sources.json`, which an update leaves alone, and have `custom: true`.
 
 ## Following
 
-`sources.enabled` in `settings.json` lists the sources you follow. Only these are fetched. The All tab shows all
+`following` in `settings.json` lists the sources you follow. Only these are fetched. All shows all
 of them. A topic shows the ones picked for it.
 
 Settings › Sources lists the ones you follow. A search word, a medium or a field looks through every source in

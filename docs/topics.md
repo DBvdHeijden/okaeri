@@ -1,74 +1,53 @@
-# Topics, the welcome popup and the guide
+# Topics and the welcome popup
 
-A topic is a tab on the homepage with its own sources. Topics come from a few words you type.
+A topic is a card on the homepage with its own sources. It has a title, and a few words or sentences that say what it's
+about.
 
 ## First run
 
-A new install opens the homepage with six starter sources and the welcome popup over it.
+A new install follows six starter sources and shows no cards yet.
 
-1. **Hello.** A small card: what okaeri is, and one button.
-2. **The question.** "What do you like to read about?" You type topics, one at a time.
-3. **The map.** Each topic appears as a point. The sources close to it appear around it. Click a source to leave
-   it out. Untick Papers, Blogs, News or Forums to look among the other kinds only.
-4. **Start.** Each topic becomes a tab. Its sources are followed. The starter sources are replaced.
+1. **The model.** okaeri downloads the embedding model while the figure draws itself. After 30 seconds you can go on
+   while it downloads. If the download fails you can try again, or go on without it.
+2. **Hello.** A small card: what okaeri is, and one button.
+3. **A topic.** You give it a title, then words or sentences that find its sources. Each phrase appears as a point on a
+   map, with the sources close to it around it. Click a source to leave it out. Untick Papers, Blogs, News or Forums to
+   look among the other kinds only.
+4. **Start.** Each topic becomes a card. Its sources are followed. The starter sources are replaced.
 
-Skip keeps the starter sources.
+Skip keeps the starter sources. The screens are described in [frontend.md](frontend.md).
 
-The popup is in `home.html`; the input and map are in `_about.html`. Its script is `map.js` (the map) and `initWelcomeIntro` in `app.js` (the hello card). It opens again at
-`/?welcome=1`.
+## How a phrase finds its sources
 
-## How a topic finds its sources
+The phrase and every source description are embedded. `related()` in `app/topics.py` picks the sources:
 
-The topic's words and every source description are embedded. `related()` in `app/topics.py` picks the sources:
-
-- closeness to the topic of at least 0.65,
+- closeness to the phrase of at least 0.65,
 - and at most 0.09 below the closest source,
 - and in a field of the 2 closest sources, or in no field.
 
-With kinds unticked in the popup, only sources of the ticked kinds are candidates. The same rules then apply
-among those, so "papers only" finds the closest paper sources, not the papers among the closest sources.
+With kinds unticked, only sources of the ticked kinds are candidates. The same rules then apply among those, so "papers
+only" finds the closest paper sources, not the papers among the closest sources.
 
-A topic that finds no source still becomes a tab. It shows a note with links to Settings.
+The first topics replace the starter sources with their own, plus the best source per field that no topic covers
+(`best_per_field()`), plus feeds you added yourself. Later topics come on top of what you follow.
 
-`follow_interests()` then builds the tabs and the followed sources: each topic's sources, plus the best source per
-field, plus feeds you added yourself.
+## Topics added before the model is here
+
+They have no sources yet. Once the model is in, the refresher finds them (`find_sources()`) and fetches them at once.
+Until then the page says it's finding sources.
 
 ## Topics in Settings
 
 Settings › Topics lists All, your topics and History.
 
-- **Add a topic**: opens the popup's question and map again (`/settings?add=1`). Type topics, click sources away, Add.
-  Each topic becomes a tab and its sources are followed. Your other topics and sources stay.
-- **Edit**: change the name. Click a source to take it out of the topic. **Add source** searches every source;
-  one you add is followed too.
-- **Hide, Move up, Delete**: per topic.
+- **Add a topic**: the same steps as in the welcome popup. Your other topics and sources stay.
+- **Edit**: change the title, the phrases and the sources. A source you add is followed too.
+- **Hide, move, delete**: per topic.
 
-A tab's sort (Latest or Recommended) is set on the homepage, with the switch above the feed.
+The sort (Latest or Recommended) is set on the topic's own list.
 
 At most 6 topics. All and History can be hidden, not removed.
 
-A topic also ranks by its own name and its own ratings. See [ranking.md](ranking.md#topics).
+A topic also ranks by its own phrases and its own ratings. See [ranking.md](ranking.md#topics).
 
-## The setup guide
-
-After the popup a small pill sits in the corner of the homepage: "Make it yours". It lists three steps:
-
-1. Say what you read about.
-2. Open, like or hide 5 stories.
-3. Look through Settings.
-
-It goes away when all three are done, or when you hide it.
-
-## Guide states
-
-`guide` in `settings.json`:
-
-| State | Meaning |
-|---|---|
-| `welcome` | New install. The popup opens |
-| `picking` | Topics were given. Their vectors are not all ready, so tabs are not built yet |
-| `open` | Tabs are built. The guide pill shows |
-| `done` | Nothing shows |
-
-`home()` in `server.py` moves `picking` to `open` once `follow_interests()` succeeds, and `open` to `done` once every step is
-done. `POST /start-over` goes back to `welcome`.
+**Start over** (Settings › General) goes back to the first run. What you opened stays in History.

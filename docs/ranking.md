@@ -1,6 +1,6 @@
 # How ranking works
 
-Every list of stories goes through `rank()` in `app/rank.py`. A tab sorts its stories one of two ways:
+Every list of stories goes through `rank()` in `app/rank.py`. A topic sorts its stories one of two ways:
 
 - **Latest**: newest first. Stories you hid are left out.
 - **Recommended**: scored from what you opened, liked and hid, and how old each story is. Described below.
@@ -68,20 +68,24 @@ Equal scores stay newest first.
 
 ## Topics
 
-All is scored as above, from everything you opened, liked or hid. A topic (a tab of your own) differs in two ways:
+All is scored from everything you opened, liked or hid. A topic of your own differs in one way: **it learns from itself.**
+Only stories you rated from its sources vote and count for the source signal.
 
-- **It learns from itself.** Only stories you rated from the topic's sources vote and count for the source signal.
-- **It starts from its name.** The topic's name is embedded. With no ratings in the topic, `like` is how close a
-  story is to that name, as its place among the topic's stories (0 furthest, 1 closest). Ratings take over
-  step by step:
+Both **start from phrases**: a topic from its own, All from those of every topic you see.
+
+- The phrases are embedded. With no ratings, `like` is how close a story is to them, as its place among the stories
+  (0 furthest, 1 closest).
+- With several phrases, a story gets its place for the phrase it fits best. Places are taken per phrase first, because
+  some phrases are close to everything.
+- Ratings take over step by step:
 
   ```
   trust = ratings / (ratings + 5)
-  like  = (1 − trust)·closeness to the name + trust·vote
+  like  = (1 − trust)·closeness to the phrases + trust·vote
   ```
 
-  After 5 ratings in the topic the two count the same. After 20 the vote is four fifths. A renamed topic has no
-  vector for its new name and uses the vote alone.
+  After 5 ratings the two count the same. After 20 the vote is four fifths. Without vectors for the phrases, the vote
+  counts alone.
 
 ## The dials
 
@@ -106,7 +110,7 @@ change only when you move them.
 - **A vote, not the nearest like.** Scoring by the single nearest liked story saturates: after a few liked
   papers, every paper is near one. A vote over 5 neighbours does not.
 - **The dials do not learn from clicks.** You click what is shown at the top, so learning from clicks would learn
-  the ranking back. Your taste still updates: the vote is recomputed on every page load.
+  the ranking back. Your taste still updates: the vote is recomputed every time stories are read.
 
 ## How it was measured
 

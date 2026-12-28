@@ -16,9 +16,9 @@
   It learns what you like and ranks your feed. Your data and the algorithm stay locally on your machine.
 </p>
 
-![The okaeri homepage: tabs for your topics, a list of today's stories, and a slowly turning Lorenz figure beside it](.github/main_page.png)
+![The okaeri homepage: a card per topic with today's stories, over a slowly turning Lorenz figure](.github/main_page.png)
 
-You type out during the onboarding what you like to read about. Each topic becomes a tab with its own sources. A small embedding & ranking model on your machine ranks the stories by what you open, like and hide.
+You type out during the onboarding what you like to read about. Each topic becomes a card with its own sources. A small embedding & ranking model on your machine ranks the stories by what you open, like and hide.
 
 ## Install
 
