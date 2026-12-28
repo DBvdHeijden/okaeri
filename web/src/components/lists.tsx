@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronDownIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Actions, Screen } from "@/components/screen";
@@ -8,6 +8,7 @@ import { TopicIcon } from "@/components/topic-icon";
 import { Button } from "@/components/ui/button";
 import { type HistoryView, okaeri, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
 import { openTab } from "@/lib/address";
+import { useKeys } from "@/lib/keys";
 import { topicsOf } from "@/lib/topics";
 import { cn } from "@/lib/utils";
 
@@ -32,12 +33,11 @@ export function TopicScreen({ settings, status, topic }: ListProps) {
       actions={(
         <Actions settings={settings} status={status}>
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { refresh(); scrollTo({ top: 0, behavior: "smooth" }); }}>Refresh</Button>
-          <Home settings={settings} here={topic} />
         </Actions>
       )}
     >
       <ListCard
-        topic={topic} name={topic.name} className="mb-5 flex-1"
+        topic={topic} name={topic.name} className="mb-5 flex-1" back={<Back settings={settings} here={topic} className="-ml-3 mr-0.5" />}
         action={(
           <SortMenu topic={topic}>
             <Button variant="ghost" size="sm" aria-label={`Sorted by ${topic.sort}`} className="group -mr-2.5 gap-1 font-mono text-[13px] font-normal text-muted-foreground">
@@ -73,7 +73,7 @@ export function HistoryScreen({ settings, status, topic }: ListProps) {
   return (
     <Screen
       settings={settings} dimmed={previewing} className="lg:h-dvh"
-      actions={<Actions settings={settings} status={status}><Home settings={settings} here={topic} /></Actions>}
+      actions={<Actions settings={settings} status={status}><Back settings={settings} here={topic} named /></Actions>}
     >
       <div className="mb-5 grid min-h-0 flex-1 content-start items-start gap-5 lg:grid-cols-3 lg:grid-rows-1 lg:content-stretch">
         {lists && VIEWS.map((view, n) => <HistoryCard key={view.id} {...view} stories={lists[n]} links={settings.links} onPreview={setPreviewing} />)}
@@ -108,11 +108,12 @@ function HistoryCard({ id, name, empty, stories, links, onPreview }: HistoryCard
   );
 }
 
-function ListCard({ topic, name, action, className, children }: { topic?: Topic; name: string; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
+function ListCard({ topic, name, back, action, className, children }: { topic?: Topic; name: string; back?: React.ReactNode; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
     <section aria-label={name} className={cn("glass flex min-h-0 min-w-0 flex-col pt-3 pr-6 pl-6", className)}>
       <div className="flex h-9 shrink-0 items-center justify-between">
-        <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">{topic && <TopicIcon topic={topic} />}<span className="truncate">{name}</span></h2>
+        {back}
+        <h2 className="mr-auto flex min-w-0 items-center gap-2 text-sm font-semibold">{topic && <TopicIcon topic={topic} />}<span className="truncate">{name}</span></h2>
         {action}
       </div>
       {children}
@@ -120,11 +121,17 @@ function ListCard({ topic, name, action, className, children }: { topic?: Topic;
   );
 }
 
-// The way back. With only All there's no front page: its list comes first.
-function Home({ settings, here }: { settings: Settings; here: Topic }) {
+// The way back, and Escape. A single topic's list is the front page itself, so it has none.
+function Back({ settings, here, named, className }: { settings: Settings; here: Topic; named?: boolean; className?: string }) {
   const topics = topicsOf(settings).filter((t) => !t.hidden && t.builtin !== "history");
-  if (!topics.length || topics[0] === here && topics.length === 1) return null;
-  return <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => openTab(null)}>{topics.length > 1 ? "Front page" : topics[0].name}</Button>;
+  const home = !topics.length || (topics.length === 1 && topics[0].id === here.id);
+  useKeys({ Escape: () => { if (!home) openTab(null); } });
+  if (home) return null;
+  return (
+    <Button variant="ghost" size={named ? "sm" : "icon"} title="Back (Esc)" aria-label="Back" className={cn("text-muted-foreground", className)} onClick={() => openTab(null)}>
+      <ArrowLeftIcon />{named && "Back"}
+    </Button>
+  );
 }
 
 // How many stories to draw, and a ref for what follows the last one: when that comes into view, there are more.

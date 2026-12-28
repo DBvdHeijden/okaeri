@@ -1,13 +1,13 @@
 import { MoonIcon, SettingsIcon, SunIcon } from "lucide-react";
 import { motion } from "motion/react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Activity, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { FrontPage } from "@/components/front-page";
 import { HistoryScreen, TopicScreen } from "@/components/lists";
 import { Loading } from "@/components/loading";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
-import { okaeri, type Settings, type Status, useLive } from "@/data";
+import { okaeri, type Settings, type Status, type Topic, useLive } from "@/data";
 import { go, useAddress } from "@/lib/address";
 import { useDrawing } from "@/lib/drawing";
 import { startLorenz } from "@/lib/lorenz";
@@ -94,15 +94,26 @@ function Open({ settings, status }: { settings: Settings; status: Status }) {
       </Screen>
     );
   }
-  if (topic?.builtin === "history") return <HistoryScreen settings={settings} status={status} topic={topic} />;
-  // Another list starts over: another topic or sort, or other sources in this one.
-  if (topic) return <TopicScreen key={[topic.id, topic.sort, topic.builtin ? settings.following : topic.sources].join(" ")} settings={settings} status={status} topic={topic} />;
-  if (cards.length) return <FrontPage settings={settings} status={status} topics={cards} />;
+  // The front page stays as you left it while you're in a list.
+  if (cards.length || topic) {
+    return (
+      <>
+        {cards.length > 1 && <Activity mode={topic ? "hidden" : "visible"}><FrontPage settings={settings} status={status} topics={cards} /></Activity>}
+        {topic && <List settings={settings} status={status} topic={topic} />}
+      </>
+    );
+  }
   return (
     <Screen settings={settings}>
       <p className="glass w-fit p-6 text-muted-foreground">Every topic is hidden. Settings › Topics brings them back.</p>
     </Screen>
   );
+}
+
+function List({ settings, status, topic }: { settings: Settings; status: Status; topic: Topic }) {
+  if (topic.builtin === "history") return <HistoryScreen settings={settings} status={status} topic={topic} />;
+  // It starts over with another topic or sort, or other sources in this one.
+  return <TopicScreen key={[topic.id, topic.sort, topic.builtin ? settings.following : topic.sources].join(" ")} settings={settings} status={status} topic={topic} />;
 }
 
 // The figure behind the cards.

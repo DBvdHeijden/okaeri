@@ -1,4 +1,4 @@
-import { ArrowDownWideNarrowIcon, ChevronRightIcon, GripVerticalIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { ArrowDownWideNarrowIcon, GripVerticalIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Actions, Screen } from "@/components/screen";
@@ -11,6 +11,7 @@ import { go, openTab, useAddress } from "@/lib/address";
 import {
   type Card, clampSize, dealPage, type Dealt, DEFAULT_LAYOUT, GAP, inOrder, type Layout, moved, type Preset, rowsOf, savedLayout, saveLayout, type Size, sizesOf,
 } from "@/lib/front-page";
+import { useKeys } from "@/lib/keys";
 import { cn } from "@/lib/utils";
 
 const PRESETS: { id: Preset; name: string }[] = [{ id: "beside", name: "All beside" }, { id: "top", name: "All on top" }, { id: "even", name: "Even" }];
@@ -206,7 +207,7 @@ function TopicCard({ card, columns, arranging, topicWith, topicOf, links, onPrev
               <SortMenu topic={topicWith(id)}>
                 <Button variant="ghost" size="icon" title="Latest or recommended" aria-label={`${name}, sorted by ${topicWith(id).sort}`}><ArrowDownWideNarrowIcon /></Button>
               </SortMenu>
-              <Button variant="ghost" size="icon" title="Other stories" aria-label={`Other stories in ${name}`} onClick={() => onTurn(card)}><ChevronRightIcon /></Button>
+              <Button variant="ghost" size="icon" title="Refresh this card" aria-label={`Refresh ${name}`} onClick={() => onTurn(card)}><RotateCwIcon /></Button>
             </div>
           )}
       </div>
@@ -298,19 +299,6 @@ function useRoom(grid: React.RefObject<HTMLDivElement | null>) {
     return () => removeEventListener("resize", measure);
   }, [grid]);
   return room;
-}
-
-function useKeys(keys: Record<string, () => void>) {
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
-    if (document.querySelector("[role=dialog], [role=alertdialog], [role=menu]")) return; // the keys are theirs
-    keys[e.key]?.();
-  });
-  useEffect(() => {
-    const listener = (e: KeyboardEvent) => onKey(e);
-    document.addEventListener("keydown", listener);
-    return () => document.removeEventListener("keydown", listener);
-  }, []);
 }
 
 // Pulling the page down on a touch screen. Returns how far it's pulled, in px.

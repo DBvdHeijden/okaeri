@@ -39,6 +39,8 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
 - Without the model (the download failed, or no WebGPU) topics come from a list, `field-picker.tsx`: the catalog's fields.
 - The front page shows when there are two topics or more, All included. It has a card per topic; a card's name opens that
   topic's own list (`?tab=`). History shows what you opened, liked and hid side by side.
+- The arrow on a list, Escape or the browser's back closes it. The front page is only hidden meanwhile, so it's as you
+  left it.
 - Every screen is a `Screen`: the greeting, buttons beside it, and glass cards over the figure.
 - The cards fill the window. The higher a card is, the more stories it shows (`fitOf()`).
 - All's big story changes every 15 seconds, with the stories already on the card (`useHeadline()`). Not while you're on
