@@ -119,7 +119,8 @@ export const okaeri: Okaeri = {
     changed("settings", "stories", ...(changes.languages ? ["sources" as const] : []));
   },
   async stories(topicId, view = "opened") {
-    const topic = settings.topics.find((t) => t.id === topicId)!;
+    const topic = settings.topics.find((t) => t.id === topicId);
+    if (!topic) return []; // just deleted
     if (topic.builtin === "history") return history(view);
     const ids = topic.builtin ? settings.following : topic.sources;
     const late = (s: Story) => chance(`${s.id}late`) > 0.97;

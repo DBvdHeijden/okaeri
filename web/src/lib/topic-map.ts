@@ -22,13 +22,13 @@ interface TopicNode extends Node {
   best: number;
   matches: Map<string, number>; // source id -> closeness
   lines: Map<string, SVGLineElement>; // source id -> its thread
+  had: string[]; // its sources from before you left them all out
 }
 interface SourceNode extends Node {
   kind: "source";
   id: string;
   info: Source;
   from: Set<TopicNode>; // the topics it came out of
-  left: boolean; // clicked away
 }
 
 export interface Hint {
@@ -40,6 +40,7 @@ export interface Hint {
 }
 export interface MapOptions {
   sources: Map<string, Source>;
+  out: Set<string>; // sources left out; clicks change it
   place: (text: string) => Promise<Placed>;
   onChange: () => void; // topics() may say something else now
   onHint: (hint: Hint | null) => void;
@@ -108,6 +109,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     topic.matches = new Map(placed.sources.map((s) => [s.id, s.closeness]));
     topic.el.classList.remove("waiting");
     options.onChange();
+    showOut();
     stir();
     // Once it has nearly arrived.
     placed.sources.forEach((s, n) => setTimeout(() => { if (topic.asked === asked) sprout(topic, s.id); }, 500 + n * 120));
@@ -118,7 +120,8 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     if (gone || !topics.includes(topic) || !info) return;
     let source = sources.get(id);
     if (!source) {
-      source = { ...node("map-source", topic), kind: "source", id, info, from: new Set(), left: false };
+      source = { ...node("map-source", topic), kind: "source", id, info, from: new Set() };
+      source.el.classList.toggle("off", options.out.has(id));
       sources.set(id, source);
       nodeOf.set(source.el, source);
     }
@@ -168,13 +171,29 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     }
   }
 
+  const allOut = (topic: TopicNode) => [...topic.matches.keys()].every((id) => options.out.has(id));
+
+  // Leaves sources out, or takes them back.
+  function leave(ids: string[], out: boolean) {
+    for (const id of ids) {
+      if (out) options.out.add(id);
+      else options.out.delete(id);
+    }
+    showOut();
+    options.onChange();
+  }
+  function showOut() {
+    for (const source of sources.values()) source.el.classList.toggle("off", options.out.has(source.id));
+    for (const topic of topics) topic.el.classList.toggle("off", !!topic.found && allOut(topic));
+  }
+
   function hintFor(n: TopicNode | SourceNode): Hint {
     const where = { x: n.x, y: n.y };
     if (n.kind === "source") {
-      return { ...where, title: n.info.name, text: n.info.description, hint: n.left ? "Left out. Click to follow it." : "Click to leave it out." };
+      return { ...where, title: n.info.name, text: n.info.description, hint: options.out.has(n.id) ? "Left out. Click to follow it." : "Click to leave it out." };
     }
     const text = n.found === null ? "Finding its place…" : n.found ? "" : "No source covers it closely.";
-    return { ...where, title: n.text, text, hint: "" };
+    return { ...where, title: n.text, text, hint: !n.found ? "" : allOut(n) ? "Click to take its sources back." : "Click to leave all its sources out." };
   }
 
   const nodeAt = (target: EventTarget | null) => nodeOf.get((target as Element).closest(".map-topic, .map-source")!);
@@ -187,14 +206,17 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     light(null);
     options.onHint(null);
   }
-  // Click a source to leave it out, and again to take it back.
+  // Click a source to leave it out, and again to take it back. Click a topic for all of its sources.
   function onClick(e: MouseEvent) {
-    const source = nodeAt(e.target);
-    if (source?.kind !== "source") return;
-    source.left = !source.left;
-    source.el.classList.toggle("off", source.left);
-    options.onChange();
-    options.onHint(hintFor(source));
+    const n = nodeAt(e.target);
+    if (!n) return;
+    if (n.kind === "source") leave([n.id], !options.out.has(n.id));
+    else if (allOut(n)) leave(n.had.some((id) => n.matches.has(id)) ? n.had : [...n.matches.keys()], false);
+    else {
+      n.had = [...n.matches.keys()].filter((id) => !options.out.has(id));
+      leave(n.had, true);
+    }
+    options.onHint(hintFor(n));
   }
   map.addEventListener("pointerover", onOver);
   map.addEventListener("pointerleave", onLeave);
@@ -281,7 +303,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     const start = { x: map.clientWidth / 2 + (Math.random() - 0.5) * 60, y: map.clientHeight };
     const topic: TopicNode = {
       ...node("map-topic waiting", start), kind: "topic", text, at: { x: (Math.random() - 0.5) * 0.4, y: 0.7 },
-      asked: {}, found: null, best: 0, matches: new Map(), lines: new Map(), vy: -6,
+      asked: {}, found: null, best: 0, matches: new Map(), lines: new Map(), had: [], vy: -6,
     };
     nodeOf.set(topic.el, topic);
     topics.push(topic);
@@ -329,7 +351,8 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
       light(topics.find((t) => t.text === text) ?? null);
     },
     placing: () => topics.some((t) => t.found === null),
-    topics: () => topics.map((t) => ({ text: t.text, sources: [...t.matches.keys()].filter((id) => !sources.get(id)?.left) })),
+    topics: () => topics.map((t) => ({ text: t.text, found: [...t.matches.keys()] })),
+    leave,
     destroy() {
       gone = true;
       resized.disconnect();

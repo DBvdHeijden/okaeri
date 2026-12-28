@@ -31,10 +31,10 @@ export function SettingsDialog({ settings, status }: SectionProps) {
   const due = open && updates?.due;
   useEffect(() => { if (due) okaeri.updates!.check(true); }, [due]);
   return (
-    <Dialog open={open} onOpenChange={() => go({ settings: null, add: null })}>
+    <Dialog open={open} onOpenChange={() => go({ settings: null })}>
       <DialogContent
         onInteractOutside={(e) => { if ((e.target as Element).closest("[data-sonner-toaster]")) e.preventDefault(); }} // Undo is in there
-        className="h-dvh max-w-none grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-none p-0 sm:h-[min(680px,calc(100dvh-48px))] sm:max-w-[min(880px,calc(100%-48px))] sm:grid-cols-[190px_minmax(0,1fr)] sm:grid-rows-1 sm:rounded-xl"
+        className="h-dvh max-w-none grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-none p-0 sm:h-[min(680px,calc(100dvh-48px))] sm:max-w-[min(980px,calc(100%-48px))] sm:grid-cols-[190px_minmax(0,1fr)] sm:grid-rows-1 sm:rounded-xl"
       >
         <nav aria-label="Settings" className="flex gap-0.5 overflow-x-auto border-b bg-background p-3 pr-12 sm:flex-col sm:pr-3 sm:border-r sm:border-b-0 sm:pt-7">
           <p lang="ja" className="mb-4 ml-3 hidden font-mono text-[13px] leading-none font-medium text-muted-foreground sm:block">設定</p>

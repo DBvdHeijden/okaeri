@@ -133,7 +133,8 @@
   background: var(--warm);
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--warm) 18%, transparent);
   animation: point-in 400ms var(--ease-spring) backwards;
-  transition: box-shadow 200ms ease, opacity 200ms ease;
+  cursor: pointer;
+  transition: box-shadow 200ms ease, opacity 200ms ease, background-color 200ms ease;
 }
 /* point-in stays first: without it, losing .waiting would start it over and the point would shrink to nothing. */
 .map-topic.waiting { animation: point-in 400ms var(--ease-spring) backwards, point-wait 1.2s ease-in-out infinite alternate; }
@@ -147,6 +148,7 @@
 }
 .map-source.leaving { opacity: 0; }
 /* Left out (a click): a ring instead of a dot. */
+.map-topic.off { background: var(--background); box-shadow: inset 0 0 0 2px var(--warm); }
 .map-source.off, .map-source.off.lit { background: var(--background); box-shadow: inset 0 0 0 1.5px var(--muted-foreground); }
 /* Hovering a point lights it and what it's tied to; the rest steps back. */
 .map-focused :is(.map-topic, .map-source):not(.lit) { opacity: 0.35; }

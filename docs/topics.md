@@ -12,7 +12,7 @@ A new install follows six starter sources and shows no cards yet.
 2. **Hello.** A small card: what okaeri is, where to contribute, and one button.
 3. **Topics.** You give one a title, then a line of words or a sentence for each thing it's about. While you type, each
    line appears as a point on a map, with the sources close to it around it. With only a title, the title finds them.
-   Click a source to leave it out. Untick Papers, Blogs, News or Forums to look among the other kinds only. The topics
+   Click a source to leave it out, or a line's point for all of its sources; click again to undo. Untick Papers, Blogs, News or Forums to look among the other kinds only. The topics
    you have are in a list beside it, to go back to, take away or add to.
 4. **Start with 2 topics.** Each topic becomes a card. Its sources are followed. The starter sources are replaced.
 
@@ -39,11 +39,12 @@ Until then the page says it's finding sources.
 
 ## Topics in Settings
 
-Settings › Topics lists All, your topics and History.
+Settings › Topics lists All, your topics and History, with the open one beside the list.
 
-- **Add a topic**: the same steps as in the welcome popup. Your other topics and sources stay.
-- **Edit**: change the title, the lines and the sources. A changed line looks for its sources again. A source you add is followed too.
-- **Hide, move, delete**: per topic.
+- **Another topic**: the same steps, in the same place. Your other topics and sources stay.
+- **Change**: the title, the lines and the sources, on the same map. A changed line looks for its sources again. Rings are
+  sources it finds that you left out. Sources you add yourself are below the map, and are followed too.
+- **Hide, move, delete**: in the open topic's menu.
 
 The sort (Latest or Recommended) is set on the topic's own list.
 

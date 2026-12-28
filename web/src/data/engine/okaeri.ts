@@ -445,7 +445,8 @@ export const okaeri: Okaeri = {
   }),
 
   stories: whenOpen(async (topicId, view = "opened") => {
-    const topic = settings.topics.find((t) => t.id === topicId)!;
+    const topic = settings.topics.find((t) => t.id === topicId);
+    if (!topic) return []; // just deleted
     if (topic.builtin === "history") return history(view);
     const stories = await pool(topic.builtin ? settings.following : topic.sources);
     if (topic.sort === "latest") return shown(latest(stories, events));

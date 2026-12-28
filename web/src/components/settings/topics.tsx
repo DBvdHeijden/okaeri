@@ -1,65 +1,133 @@
-import { EllipsisIcon, LayoutDashboardIcon, PlusIcon, XIcon } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { EllipsisIcon, LayoutDashboardIcon } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
+import { FieldPicker } from "@/components/field-picker";
 import type { SectionProps } from "@/components/settings/settings-dialog";
-import { PICKER, TopicPicker } from "@/components/topic-picker";
-import { phrasesIn, same, TopicText, usePaused } from "@/components/topic-text";
+import { AddTopic, type Draft, noteOf, TopicList, TopicPane } from "@/components/topic-pane";
+import { phrasesIn, same } from "@/components/topic-text";
 import { Button } from "@/components/ui/button";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { MAX_TOPICS, MEDIA, okaeri, type Settings, type Source, type Topic, useLive } from "@/data";
-import { go, useAddress } from "@/lib/address";
+import { MAX_TOPICS, okaeri, type Settings, type Topic, useLive } from "@/data";
+import { go } from "@/lib/address";
 import { cn } from "@/lib/utils";
 import { count } from "@/lib/words";
 
-export function Topics({ settings }: SectionProps) {
-  const sources = useLive(["sources"], okaeri.sources) ?? [];
-  const adding = useAddress().get("add") !== null;
-  const [editing, setEditing] = useState<string | null>(null);
-  const { topics } = settings;
+const NEW = "new"; // the id of the one you're adding
+const unnamed: Draft = { id: NEW, name: "", about: [], sources: [], typing: false, busy: false };
+
+// Your topics, the open one beside them, and a new one in the same place.
+export function Topics({ settings, status }: SectionProps) {
+  const sources = useLive(["sources"], okaeri.sources);
+  const { topics, following } = settings;
   const own = topics.filter((t) => !t.builtin);
-  const room = MAX_TOPICS - own.length;
-  const closeAdd = () => go({ add: null });
+  const [picked, setPicked] = useState(own[0]?.id ?? NEW);
+  const [opened, setOpened] = useState<string[]>([]); // they stay around, as one may still be looking for sources
+  const [draft, setDraft] = useState<Draft | null>(own.length ? null : unnamed);
+  const [byList, setByList] = useState(false); // a new one from the list, as the model isn't here
+  const [adding, setAdding] = useState(false); // the first stories may take a few seconds
+  const { state } = status.model;
+  const shown = picked === NEW && draft ? NEW : (topics.find((t) => t.id === picked) ?? own[0] ?? topics[0]).id;
+  const taken = (id: string, name: string) => topics.some((t) => t.id !== id && same(t.name, name));
 
-  const change = (topic: Topic, changes: Partial<Topic>) => okaeri.save({ topics: topics.map((t) => (t.id === topic.id ? { ...t, ...changes } : t)) });
-  const move = (topic: Topic, by: number) => {
-    const next = topics.filter((t) => t !== topic);
-    next.splice(topics.indexOf(topic) + by, 0, topic);
-    okaeri.save({ topics: next });
-  };
+  // One change after the other, each on what the last one left.
+  const queue = useRef(Promise.resolve());
+  const save = useCallback((changes: (now: Settings) => Partial<Settings>) => {
+    queue.current = queue.current.then(async () => okaeri.save(changes(await okaeri.settings())));
+    return queue.current;
+  }, []);
+  const change = (topic: Topic, changes: Partial<Topic>) => save((now) => ({ topics: now.topics.map((t) => (t.id === topic.id ? { ...t, ...changes } : t)) }));
+  const move = (topic: Topic, by: number) => save((now) => {
+    const at = now.topics.findIndex((t) => t.id === topic.id);
+    return { topics: now.topics.toSpliced(at, 1).toSpliced(at + by, 0, now.topics[at]) };
+  });
   const remove = async (topic: Topic) => {
-    await okaeri.save({ topics: topics.filter((t) => t !== topic) });
-    const restore = async () => {
-      const now = (await okaeri.settings()).topics;
-      okaeri.save({ topics: [...now.slice(0, -1), topic, now.at(-1)!] });
-    };
-    toast(`${topic.name} deleted`, { action: { label: "Undo", onClick: restore } });
+    await save((now) => ({ topics: now.topics.filter((t) => t.id !== topic.id) }));
+    toast(`${topic.name} deleted`, { action: { label: "Undo", onClick: () => save((now) => ({ topics: now.topics.toSpliced(-1, 0, topic) })) } });
   };
+  // What you change in a topic is saved at once. A source in a topic is one you follow.
+  const edit = useCallback((next: Draft) => save((now) => {
+    const old = now.topics.find((t) => t.id === next.id);
+    if (!old || !next.name || next.typing) return {};
+    const free = !now.topics.some((t) => t !== old && same(t.name, next.name));
+    const reworded = next.about.join("\n") !== phrasesIn(old.about, old.name).join("\n");
+    const topic = { ...old, name: free ? next.name : old.name, about: reworded ? next.about : old.about, sources: next.busy ? old.sources : next.sources };
+    if (JSON.stringify(topic) === JSON.stringify(old)) return {};
+    return { following: [...new Set([...now.following, ...topic.sources])], topics: now.topics.map((t) => (t === old ? topic : t)) };
+  }), [save]);
 
+  const open = (id: string) => { setOpened([...new Set([...opened, shown, id])]); setPicked(id); };
+  const start = () => { setDraft(draft ?? unnamed); open(NEW); };
+  const stop = () => { setDraft(null); setByList(false); setPicked(own[0]?.id ?? "all"); };
+  const added = async () => {
+    setPicked((await okaeri.settings()).topics.at(-2)!.id);
+    setDraft(null);
+    setByList(false);
+    setAdding(false);
+  };
+  const add = async ({ name, about, sources }: Draft) => {
+    setAdding(true);
+    await okaeri.addTopics([{ name, about, sources }]);
+    await added();
+  };
+  if (!sources) return null;
+  const panes = topics.filter((t) => t.id === shown || (!t.builtin && opened.includes(t.id)));
+  const items = [
+    ...topics.map((t) => ({ id: t.id, name: t.name, note: t.hidden ? "Hidden" : aboutOf(t), faded: t.hidden })),
+    ...(draft ? [{ id: NEW, name: draft.name, note: draft.name ? "Not added yet" : noteOf(draft) }] : []),
+  ];
   return (
     <>
-      <ul className="border-t">
-        <AnimatePresence initial={false}>
-          {topics.map((topic) => (
-            <motion.li key={topic.id} layout="position" exit={{ opacity: 0, height: 0 }} className="overflow-hidden border-b">
-              <div className="flex min-h-12 items-center gap-3">
-                <span className={cn("truncate transition-opacity", topic.hidden && "opacity-50")}>{topic.name}</span>
-                <span className="flex-1 truncate font-mono text-xs text-muted-foreground">{topic.hidden ? "Hidden" : about(topic)}</span>
-                {topic.builtin ? (
-                  <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => change(topic, { hidden: !topic.hidden })}>{topic.hidden ? "Show" : "Hide"}</Button>
+      <div className="@container">
+        <div className="flex min-h-[440px] flex-col gap-3 sm:h-[calc(min(680px,100dvh-48px)-190px)] @lg:flex-row">
+          <TopicList items={items} open={shown} onOpen={open}>
+            {!draft && <AddTopic room={own.length < MAX_TOPICS} onClick={start} />}
+          </TopicList>
+          <div className="relative min-h-[380px] min-w-0 flex-1 rounded-xl border">
+            {draft && (
+              <div inert={shown !== NEW} className={cn("absolute inset-0 flex flex-col p-4 sm:p-5", shown !== NEW && "invisible")}>
+                {byList || state === "unsupported" ? (
+                  <FieldPicker
+                    max={MAX_TOPICS - own.length} taken={topics.map((t) => t.name)} sources={sources} cancel="Cancel" onCancel={stop} onDone={added}
+                    done={(n) => (n ? `Add ${count(n, "topic")}` : "Add")}
+                  />
                 ) : (
                   <>
-                    <Button variant="ghost" size="sm" className="text-muted-foreground" aria-expanded={editing === topic.id} onClick={() => setEditing(editing === topic.id ? null : topic.id)}>
-                      {editing === topic.id ? "Done" : "Edit"}
-                    </Button>
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                      <TopicPane id={NEW} taken={taken(NEW, draft.name)} sources={sources} onChange={setDraft} />
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                      <span className="mr-auto font-mono text-xs text-muted-foreground" role="status">
+                        {adding ? "Getting the first stories…" : state === "downloading" ? `Getting the model, ${Math.round(status.model.progress * 100)}%` : state === "failed" ? "Couldn't get the model" : ""}
+                      </span>
+                      {(state === "downloading" || state === "failed") && <Button variant="ghost" onClick={() => setByList(true)}>Pick from a list</Button>}
+                      <Button variant="ghost" onClick={stop}>Cancel</Button>
+                      <Button disabled={adding || !draft.name || draft.busy || taken(NEW, draft.name)} onClick={() => add(draft)}>Add this topic</Button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+            {panes.map((topic) => (
+              <div key={topic.id} inert={topic.id !== shown} className={cn("absolute inset-0 overflow-y-auto p-4 sm:p-5", topic.id !== shown && "invisible")}>
+                {topic.builtin ? (
+                  <>
+                    <h3 className="text-xl font-semibold tracking-[-0.01em]">{topic.name}</h3>
+                    <p className="mt-2 mb-4 text-muted-foreground">
+                      {topic.builtin === "all" ? "Stories from every source you follow, on the big card." : "What you opened, liked and hid."}
+                    </p>
+                    <Button variant="outline" onClick={() => change(topic, { hidden: !topic.hidden })}>{topic.hidden ? "Show" : "Hide"}</Button>
+                  </>
+                ) : (
+                  <>
+                    <TopicPane
+                      id={topic.id} topic={topic} taken={false} sources={sources} following={following} onChange={edit}
+                      mapless={state === "unsupported" || state === "failed"}
+                    />
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon-sm" className="-ml-2 text-muted-foreground" aria-label={`More for ${topic.name}`}><EllipsisIcon /></Button>
+                        <Button variant="ghost" size="icon-sm" className="absolute top-4 right-4 text-muted-foreground" aria-label={`More for ${topic.name}`}><EllipsisIcon /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem disabled={topic === own[0]} onSelect={() => move(topic, -1)}>Move up</DropdownMenuItem>
@@ -72,132 +140,18 @@ export function Topics({ settings }: SectionProps) {
                   </>
                 )}
               </div>
-              <AnimatePresence initial={false}>
-                {editing === topic.id && (
-                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
-                    <TopicEditor topic={topic} settings={settings} sources={sources} onChange={(changes) => change(topic, changes)} />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.li>
-          ))}
-        </AnimatePresence>
-      </ul>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {room > 0 && <Button variant="outline" onClick={() => go({ add: "1" })}><PlusIcon /> Add a topic</Button>}
-        {topics.filter((t) => !t.hidden && t.builtin !== "history").length > 1 && (
-          <Button variant="outline" onClick={() => { scrollTo(0, 0); go({ settings: null, tab: null, arrange: "1" }); }}><LayoutDashboardIcon /> Arrange the front page</Button>
-        )}
+            ))}
+          </div>
+        </div>
       </div>
-      <Dialog open={adding && room > 0} onOpenChange={closeAdd}>
-        <DialogContent className={cn("rounded-xl", PICKER)}>
-          <DialogTitle className="text-2xl tracking-[-0.02em]">What else do you like to read about?</DialogTitle>
-          <TopicPicker max={room} taken={topics.map((t) => t.name)} done={(topics) => (topics ? `Add ${count(topics, "topic")}` : "Add")} cancel="Cancel" onDone={closeAdd} onCancel={closeAdd} />
-        </DialogContent>
-      </Dialog>
+      {topics.filter((t) => !t.hidden && t.builtin !== "history").length > 1 && (
+        <Button variant="outline" className="mt-4" onClick={() => { scrollTo(0, 0); go({ settings: null, tab: null, arrange: "1" }); }}><LayoutDashboardIcon /> Arrange the front page</Button>
+      )}
     </>
   );
 }
 
-function about(topic: Topic): string {
+function aboutOf(topic: Topic): string {
   if (topic.builtin) return topic.builtin === "history" ? "Links you opened" : "Everything";
-  return topic.sources.length ? count(topic.sources.length, "source") : "No sources yet";
+  return topic.sources.length ? count(topic.sources.length, "source") : "No sources";
 }
-
-interface TopicEditorProps {
-  topic: Topic;
-  settings: Settings;
-  sources: Source[];
-  onChange: (changes: Partial<Topic>) => void;
-}
-
-function TopicEditor({ topic, settings, sources, onChange }: TopicEditorProps) {
-  const [title, setTitle] = useState(topic.name);
-  const [lines, setLines] = useState(topic.about.length ? topic.about : [""]);
-  const [finding, setFinding] = useState(false);
-  const taken = settings.topics.some((t) => t.id !== topic.id && same(t.name, title));
-  const byId = new Map(sources.map((s) => [s.id, s]));
-  // A source in a topic is one you follow.
-  const add = (id: string) => okaeri.save({
-    following: [...new Set([...settings.following, id])],
-    topics: settings.topics.map((t) => (t.id === topic.id ? { ...t, sources: [...t.sources, id] } : t)),
-  });
-  // What a line finds comes with it, and goes with it unless another line finds it too.
-  const foundBy = async (phrases: string[]) => (await Promise.all(phrases.map((p) => okaeri.place(p, MEDIA.map((m) => m.id))))).flatMap((placed) => placed.sources.map((s) => s.id));
-  const lookAgain = async (before: string[], about: string[]) => {
-    setFinding(true);
-    try {
-      const [gone, kept, come] = await Promise.all([
-        foundBy(before.filter((p) => !about.includes(p))), foundBy(about.filter((p) => before.includes(p))), foundBy(about.filter((p) => !before.includes(p))),
-      ]);
-      const now = await okaeri.settings(); // it may have changed while the model was looking
-      await okaeri.save({
-        following: [...new Set([...now.following, ...come])],
-        topics: now.topics.map((t) => (t.id === topic.id ? { ...t, sources: [...new Set([...t.sources.filter((id) => !gone.includes(id) || kept.includes(id)), ...come])] } : t)),
-      });
-    } catch {
-      toast("Couldn't look for sources. You can add them yourself.");
-    }
-    setFinding(false);
-  };
-  // Saved once you stop typing for a moment.
-  const name = usePaused(title.trim());
-  const phrases = usePaused(phrasesIn(lines, title.trim()).join("\n"));
-  const saveText = useEffectEvent(() => {
-    const before = phrasesIn(topic.about, topic.name);
-    const reworded = phrases !== "" && phrases !== before.join("\n");
-    const renamed = name !== "" && name !== topic.name && !taken;
-    if (reworded || renamed) onChange({ ...(renamed && { name }), ...(reworded && { about: phrases.split("\n") }) });
-    if (reworded) lookAgain(before, phrases.split("\n"));
-  });
-  useEffect(() => saveText(), [name, phrases]);
-  return (
-    <div className="grid gap-4 px-1 pt-1 pb-4">
-      <TopicText title={title} lines={lines} taken={taken} onTitle={setTitle} onLines={setLines} />
-      <p className="-mb-2 text-sm font-medium" role="status">{finding ? "Finding sources…" : "Sources"}</p>
-      <div className="flex flex-wrap gap-1.5">
-        {topic.sources.flatMap((id) => byId.get(id) ?? []).map((source) => (
-          <Button
-            key={source.id} variant="outline" size="xs" className="h-7 rounded-full font-mono font-normal" aria-label={`Remove ${source.name}`}
-            onClick={() => onChange({ sources: topic.sources.filter((id) => id !== source.id) })}
-          >
-            {source.name} <XIcon className="text-muted-foreground" />
-          </Button>
-        ))}
-        <SourceSearch sources={sources.filter((s) => !topic.sources.includes(s.id))} following={settings.following} onPick={add} />
-      </div>
-    </div>
-  );
-}
-
-function SourceSearch({ sources, following, onPick }: { sources: Source[]; following: string[]; onPick: (id: string) => void }) {
-  const row = (source: Source) => (
-    <CommandItem key={source.id} value={source.id} keywords={[source.name, source.medium, source.site, source.description, ...source.tags]} onSelect={() => onPick(source.id)}>
-      {source.name} <span className="ml-auto truncate font-mono text-xs text-muted-foreground">{source.medium} · {source.site}</span>
-    </CommandItem>
-  );
-  const yours = sources.filter((s) => following.includes(s.id));
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="xs" className="h-7 rounded-full border-dashed font-mono font-normal text-muted-foreground"><PlusIcon /> Add source</Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-[min(420px,calc(100vw-32px))] p-0">
-        <Command filter={matches}>
-          <CommandInput placeholder="Find a source to add" />
-          <CommandList>
-            <CommandEmpty>No sources match that.</CommandEmpty>
-            {yours.length > 0 && <CommandGroup heading="You follow">{yours.map(row)}</CommandGroup>}
-            <CommandGroup heading="Everything else">{sources.filter((s) => !following.includes(s.id)).map(row)}</CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-// Plain words, not cmdk's loose letter matching: "arxiv" shouldn't find "Ars Technica".
-const matches = (_id: string, search: string, keywords: string[] = []) => {
-  const text = keywords.join(" ").toLowerCase();
-  return search.toLowerCase().split(/\s+/).every((word) => text.includes(word)) ? 1 : 0;
-};
