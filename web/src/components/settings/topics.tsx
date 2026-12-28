@@ -23,7 +23,7 @@ export function Topics({ settings, status }: SectionProps) {
   const { topics, following } = settings;
   const own = topics.filter((t) => !t.builtin);
   const [picked, setPicked] = useState(own[0]?.id ?? NEW);
-  const [opened, setOpened] = useState<string[]>([]); // they stay around, as one may still be looking for sources
+  const [opened, setOpened] = useState<string[]>([]); // they stay around: one may still be looking for sources, and its map stays as it was
   const [draft, setDraft] = useState<Draft | null>(own.length ? null : unnamed);
   const [byList, setByList] = useState(false); // a new one from the list, as the model isn't here
   const [adding, setAdding] = useState(false); // the first stories may take a few seconds
@@ -78,7 +78,7 @@ export function Topics({ settings, status }: SectionProps) {
     await added();
   };
   if (!sources) return null;
-  const panes = topics.filter((t) => t.id === shown || (!t.builtin && opened.includes(t.id)));
+  const panes = topics.filter((t) => t.id === shown || opened.includes(t.id));
   const items = [
     ...topics.map((t) => ({ id: t.id, name: t.name, note: t.hidden ? "Hidden" : aboutOf(t, following.length), faded: t.hidden })),
     ...(draft ? [{ id: NEW, name: draft.name, note: draft.name ? "Not added yet" : noteOf(draft) }] : []),
@@ -123,7 +123,7 @@ export function Topics({ settings, status }: SectionProps) {
                     <p className="mt-2 mb-4 text-muted-foreground">
                       {topic.builtin === "all" ? `The big card, with stories from all ${following.length} sources you follow.` : "What you opened, liked and hid."}
                     </p>
-                    {topic.builtin === "all" && <Overview key={own.map((t) => t.sources).join("\n")} topics={own} sources={sources} following={following} onOpen={open} onFollow={follow} />}
+                    {topic.builtin === "all" && <Overview key={JSON.stringify(own.map((t) => [t.name, t.sources]))} topics={own} sources={sources} following={following} onOpen={open} onFollow={follow} />}
                     <Button variant="outline" size="sm" className="absolute top-4 right-4" onClick={() => change(topic, { hidden: !topic.hidden })}>{topic.hidden ? "Show" : "Hide"}</Button>
                   </div>
                 ) : (

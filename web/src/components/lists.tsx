@@ -19,7 +19,7 @@ interface ListProps {
 // Everything in one topic, on one card.
 export function TopicScreen({ settings, status, topic }: ListProps) {
   const fresh = useLive(["stories"], () => okaeri.stories(topic.id));
-  const { shown, waiting, showNew } = useSteadyOrder(fresh);
+  const { shown, refresh } = useSteadyOrder(fresh);
   const [previewing, setPreviewing] = useState(false);
   const [drawn, end] = useBatches();
   const [lead, ...rest] = shown;
@@ -28,7 +28,7 @@ export function TopicScreen({ settings, status, topic }: ListProps) {
       settings={settings} dimmed={previewing}
       actions={(
         <Actions settings={settings} status={status}>
-          {waiting > 0 && <Button variant="ghost" size="sm" className="text-warm hover:text-warm" onClick={() => { showNew(); scrollTo({ top: 0, behavior: "smooth" }); }}>{waiting} new {waiting === 1 ? "story" : "stories"}</Button>}
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { refresh(); scrollTo({ top: 0, behavior: "smooth" }); }}>Refresh</Button>
           <Home settings={settings} here={topic} />
         </Actions>
       )}
@@ -129,17 +129,15 @@ function useBatches() {
 }
 
 // Stories come in, and a like changes the ranking, while you're reading. The list keeps the order you first saw:
-// one you hide goes (and comes back in its place), new ones wait until you ask.
+// one you hide goes (and comes back in its place), new ones wait for a refresh.
 function useSteadyOrder(fresh: Story[] | undefined) {
   const [order, setOrder] = useState<string[]>();
   if (fresh?.length && !order) setOrder(fresh.map((s) => s.id));
-  if (!fresh || !order) return { shown: fresh ?? [], waiting: 0, showNew: () => {} };
+  if (!fresh || !order) return { shown: fresh ?? [], refresh: () => {} };
   const byId = new Map(fresh.map((s) => [s.id, s]));
-  const known = new Set(order);
   return {
     shown: order.flatMap((id) => byId.get(id) ?? []),
-    waiting: fresh.filter((s) => !known.has(s.id)).length,
-    showNew: () => setOrder(fresh.map((s) => s.id)),
+    refresh: () => setOrder(fresh.map((s) => s.id)),
   };
 }
 

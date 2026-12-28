@@ -30,7 +30,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
   const arranging = useAddress().has("arrange"); // from Settings › Topics
   const [previewing, setPreviewing] = useState(false);
   const [turned, setTurned] = useState<Record<string, string[]>>({}); // topic id -> stories turned past
-  const { lists, waiting, refresh: nextLists } = useSteadyLists(topics);
+  const { lists, refresh: nextLists } = useSteadyLists(topics);
 
   const change = (next: Layout) => { setLayout(next); saveLayout(next); setTurned({}); };
   const ids = inOrder(topics.map((t) => t.id), layout.order);
@@ -49,11 +49,9 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
 
   useKeys({ r: () => { if (!arranging) refresh(); }, Escape: () => { if (arranging) doneArranging(); } });
   const pulled = usePull(() => { if (!arranging) refresh(); });
-  const scrolled = useScrolled();
 
   const nameOf = (id: string) => topics.find((t) => t.id === id)!.name;
   const topicOf = new Map(topics.filter((t) => !t.builtin).flatMap((t) => lists?.[t.id]?.map((s) => [s.id, t.name] as const) ?? []));
-  const newStories = `${waiting} new ${waiting === 1 ? "story" : "stories"}`;
 
   return (
     <Screen
@@ -62,9 +60,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
         ? <ArrangeBar layout={layout} hidden={settings.topics.filter((t) => t.hidden && t.builtin !== "history")} onPreset={(preset) => change({ ...DEFAULT_LAYOUT, preset })} onShow={(id) => hide(id, false)} onDone={doneArranging} />
         : (
           <Actions settings={settings} status={status}>
-            <Button variant="ghost" size="sm" className={waiting ? "text-warm hover:text-warm" : "text-muted-foreground"} onClick={refresh}>
-              {waiting ? newStories : "Refresh"}
-            </Button>
+            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={refresh}>Refresh</Button>
           </Actions>
         )}
     >
@@ -84,13 +80,6 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
       </div>
       {lists && !cards.length && <p className="py-6 text-muted-foreground">{status.fetching ? "Fetching your sources…" : "Nothing new here in the last two weeks."}</p>}
 
-      <AnimatePresence>
-        {waiting > 0 && scrolled && !arranging && (
-          <motion.div className="fixed inset-x-0 top-4 z-20 mx-auto w-fit" initial={{ y: -70 }} animate={{ y: 0 }} exit={{ y: -70 }}>
-            <Button className="h-10 rounded-full bg-warm px-5 text-background shadow-lg hover:bg-warm/90" onClick={refresh}>{newStories}</Button>
-          </motion.div>
-        )}
-      </AnimatePresence>
       <div aria-hidden className="fixed top-0 left-1/2 z-20 -ml-5 grid size-10 place-items-center rounded-full border bg-background text-warm" style={{ transform: `translateY(${pulled - 50}px) rotate(${pulled * 4}deg)` }}>
         <RotateCwIcon className="size-4" />
       </div>
@@ -269,24 +258,24 @@ function useSteadyLists(topics: Topic[]) {
   const [seen, setSeen] = useState(new Set<string>());
   const idsOf = (lists: Record<string, Story[]>) => Object.fromEntries(Object.entries(lists).map(([id, stories]) => [id, stories.map((s) => s.id)]));
   if (fresh && order?.key !== key && Object.values(fresh).some((stories) => stories.length)) setOrder({ key, ids: idsOf(fresh) });
-  if (!fresh || order?.key !== key) return { lists: fresh, waiting: 0, refresh: () => {} };
+  if (!fresh || order?.key !== key) return { lists: fresh, refresh: () => {} };
 
   const lists: Record<string, Story[]> = {};
-  const waiting = new Set<string>();
+  let waiting = false;
   for (const [id, stories] of Object.entries(fresh)) {
     const byId = new Map(stories.map((s) => [s.id, s]));
     const known = new Set(order.ids[id]);
     lists[id] = order.ids[id].flatMap((story) => (seen.has(story) ? [] : byId.get(story) ?? []));
-    for (const s of stories) if (!known.has(s.id)) waiting.add(s.id);
+    waiting ||= stories.some((s) => !known.has(s.id));
   }
   const refresh = (shown: string[]) => {
-    if (waiting.size) return setOrder({ key, ids: idsOf(fresh) });
+    if (waiting) return setOrder({ key, ids: idsOf(fresh) });
     const next = new Set([...seen, ...shown]);
     // Too little left to fill a page: start over.
     const enough = Object.values(fresh).every((stories) => stories.some((s) => !next.has(s.id)));
     setSeen(enough ? next : new Set());
   };
-  return { lists, waiting: waiting.size, refresh };
+  return { lists, refresh };
 }
 
 // How many columns fit across, and how much height the cards have.
@@ -303,17 +292,6 @@ function useRoom(grid: React.RefObject<HTMLDivElement | null>) {
     return () => removeEventListener("resize", measure);
   }, [grid]);
   return room;
-}
-
-function useScrolled(): boolean {
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const look = () => setScrolled(scrollY > 160);
-    look();
-    addEventListener("scroll", look, { passive: true });
-    return () => removeEventListener("scroll", look);
-  }, []);
-  return scrolled;
 }
 
 function useKeys(keys: Record<string, () => void>) {

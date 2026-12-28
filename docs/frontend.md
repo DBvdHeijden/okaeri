@@ -50,5 +50,5 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
   in `localStorage` (`okaeri.front-page`), so every browser has its own.
 - Cards never show the same story twice. All picks first, then the topics.
 - Both lists keep their order while you read. A story you hide goes, Undo puts it back in its place, and new stories wait
-  behind "n new". With nothing new, **Refresh** moves the front page on to stories it hasn't shown yet.
+  for **Refresh**. With nothing new, it moves the front page on to stories it hasn't shown yet.
 - Fonts and the catalog are read from `app/static/fonts` and `catalog/`, not copied.
