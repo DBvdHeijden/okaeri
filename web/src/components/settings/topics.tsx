@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FieldPicker } from "@/components/field-picker";
 import type { SectionProps } from "@/components/settings/settings-dialog";
-import { AddTopic, type Draft, noteOf, TopicList, TopicPane } from "@/components/topic-pane";
+import { AddTopic, AWAY, type Draft, noteOf, Overview, TopicList, TopicPane } from "@/components/topic-pane";
 import { phrasesIn, same } from "@/components/topic-text";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,7 +52,8 @@ export function Topics({ settings, status }: SectionProps) {
     if (!old || !next.name || next.typing) return {};
     const free = !now.topics.some((t) => t !== old && same(t.name, next.name));
     const reworded = next.about.join("\n") !== phrasesIn(old.about, old.name).join("\n");
-    const topic = { ...old, name: free ? next.name : old.name, about: reworded ? next.about : old.about, sources: next.busy ? old.sources : next.sources };
+    const kept = !next.busy && next.sources.toSorted().join() !== old.sources.toSorted().join() ? next.sources : old.sources;
+    const topic = { ...old, name: free ? next.name : old.name, about: reworded ? next.about : old.about, sources: kept };
     if (JSON.stringify(topic) === JSON.stringify(old)) return {};
     return { following: [...new Set([...now.following, ...topic.sources])], topics: now.topics.map((t) => (t === old ? topic : t)) };
   }), [save]);
@@ -74,7 +75,7 @@ export function Topics({ settings, status }: SectionProps) {
   if (!sources) return null;
   const panes = topics.filter((t) => t.id === shown || (!t.builtin && opened.includes(t.id)));
   const items = [
-    ...topics.map((t) => ({ id: t.id, name: t.name, note: t.hidden ? "Hidden" : aboutOf(t), faded: t.hidden })),
+    ...topics.map((t) => ({ id: t.id, name: t.name, note: t.hidden ? "Hidden" : aboutOf(t, following.length), faded: t.hidden })),
     ...(draft ? [{ id: NEW, name: draft.name, note: draft.name ? "Not added yet" : noteOf(draft) }] : []),
   ];
   return (
@@ -86,7 +87,7 @@ export function Topics({ settings, status }: SectionProps) {
           </TopicList>
           <div className="relative min-h-[380px] min-w-0 flex-1 rounded-xl border">
             {draft && (
-              <div inert={shown !== NEW} className={cn("absolute inset-0 flex flex-col p-4 sm:p-5", shown !== NEW && "invisible")}>
+              <div inert={shown !== NEW} className={cn("absolute inset-0 flex flex-col p-4 sm:p-5", shown !== NEW && AWAY)}>
                 {byList || state === "unsupported" ? (
                   <FieldPicker
                     max={MAX_TOPICS - own.length} taken={topics.map((t) => t.name)} sources={sources} cancel="Cancel" onCancel={stop} onDone={added}
@@ -95,7 +96,7 @@ export function Topics({ settings, status }: SectionProps) {
                 ) : (
                   <>
                     <div className="min-h-0 flex-1 overflow-y-auto">
-                      <TopicPane id={NEW} taken={taken(NEW, draft.name)} sources={sources} onChange={setDraft} />
+                      <TopicPane id={NEW} taken={taken(NEW, draft.name)} sources={sources} following={following} onChange={setDraft} />
                     </div>
                     <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
                       <span className="mr-auto font-mono text-xs text-muted-foreground" role="status">
@@ -110,15 +111,16 @@ export function Topics({ settings, status }: SectionProps) {
               </div>
             )}
             {panes.map((topic) => (
-              <div key={topic.id} inert={topic.id !== shown} className={cn("absolute inset-0 overflow-y-auto p-4 sm:p-5", topic.id !== shown && "invisible")}>
+              <div key={topic.id} inert={topic.id !== shown} className={cn("absolute inset-0 overflow-y-auto p-4 sm:p-5", topic.id !== shown && AWAY)}>
                 {topic.builtin ? (
-                  <>
+                  <div className="flex min-h-full flex-col">
                     <h3 className="text-xl font-semibold tracking-[-0.01em]">{topic.name}</h3>
                     <p className="mt-2 mb-4 text-muted-foreground">
-                      {topic.builtin === "all" ? "Stories from every source you follow, on the big card." : "What you opened, liked and hid."}
+                      {topic.builtin === "all" ? `The big card, with stories from all ${following.length} sources you follow.` : "What you opened, liked and hid."}
                     </p>
-                    <Button variant="outline" onClick={() => change(topic, { hidden: !topic.hidden })}>{topic.hidden ? "Show" : "Hide"}</Button>
-                  </>
+                    {topic.builtin === "all" && <Overview key={[following, ...own.map((t) => t.sources)].join("\n")} topics={own} sources={sources} following={following} onOpen={open} />}
+                    <Button variant="outline" className="mt-3 self-start" onClick={() => change(topic, { hidden: !topic.hidden })}>{topic.hidden ? "Show" : "Hide"}</Button>
+                  </div>
                 ) : (
                   <>
                     <TopicPane
@@ -151,7 +153,7 @@ export function Topics({ settings, status }: SectionProps) {
   );
 }
 
-function aboutOf(topic: Topic): string {
-  if (topic.builtin) return topic.builtin === "history" ? "Links you opened" : "Everything";
+function aboutOf(topic: Topic, following: number): string {
+  if (topic.builtin) return topic.builtin === "history" ? "Links you opened" : count(following, "source");
   return topic.sources.length ? count(topic.sources.length, "source") : "No sources";
 }

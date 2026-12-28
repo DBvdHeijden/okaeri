@@ -28,7 +28,7 @@ interface SourceNode extends Node {
   kind: "source";
   id: string;
   info: Source;
-  from: Set<TopicNode>; // the topics it came out of
+  from: Set<TopicNode>; // the topics it came out of; none for a source on its own
 }
 
 export interface Hint {
@@ -44,6 +44,7 @@ export interface MapOptions {
   place: (text: string) => Promise<Placed>;
   onChange: () => void; // topics() may say something else now
   onHint: (hint: Hint | null) => void;
+  onOpen?: (text: string) => void; // an overview: a topic opens with a click, and nothing is left out here
 }
 
 const SETTLE_MS = 2000;
@@ -53,6 +54,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const topics: TopicNode[] = [];
   const sources = new Map<string, SourceNode>();
+  let own: string[] = []; // sources that are there on their own
   const nodeOf = new WeakMap<Element, TopicNode | SourceNode>();
   let gone = false;
 
@@ -78,10 +80,17 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
   }
 
   // A topic goes where it was placed. A source goes around its topic, further out the weaker it fits, each next one in
-  // the biggest gap left (the golden angle); or between the topics it's about.
+  // the biggest gap left (the golden angle); or between the topics it's about. Those on
+  // their own fan out across from the topics; in an overview they spread over the map.
   function goal(n: TopicNode | SourceNode): Point {
     if (n.kind === "topic") return toPx(n.at);
     const near = [...n.from];
+    if (!near.length) {
+      const nth = own.indexOf(n.id), sum = (axis: "x" | "y") => topics.reduce((total, t) => total + t.at[axis], 0);
+      const reach = options.onOpen ? Math.sqrt((nth + 0.5) / own.length) : 0.75;
+      const angle = options.onOpen ? nth * 2.4 - 0.8 : Math.atan2(-sum("y"), -sum("x")) + (nth % 2 ? 1 : -1) * Math.ceil(nth / 2) * 0.45;
+      return toPx({ x: Math.cos(angle) * reach, y: Math.sin(angle) * reach });
+    }
     const x = near.reduce((sum, t) => sum + t.x, 0) / near.length;
     const y = near.reduce((sum, t) => sum + t.y, 0) / near.length;
     if (near.length > 1) return { x, y };
@@ -92,7 +101,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
 
   // The better a source fits any of its topics, the bigger its dot.
   function resize(source: SourceNode) {
-    const size = 5 + 5 * Math.max(...[...source.from].map((t) => fit(t, source.id)));
+    const size = source.from.size ? 5 + 5 * Math.max(...[...source.from].map((t) => fit(t, source.id))) : 8;
     source.el.style.setProperty("--size", `${size}px`);
     const r = size / 2 + 4;
     source.box = { l: -r, r, t: -r, b: r };
@@ -115,16 +124,26 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     placed.sources.forEach((s, n) => setTimeout(() => { if (topic.asked === asked) sprout(topic, s.id); }, 500 + n * 120));
   }
 
-  function sprout(topic: TopicNode, id: string) {
+  function appear(id: string, from: Point): SourceNode | undefined {
     const info = options.sources.get(id);
-    if (gone || !topics.includes(topic) || !info) return;
-    let source = sources.get(id);
-    if (!source) {
-      source = { ...node("map-source", topic), kind: "source", id, info, from: new Set() };
-      source.el.classList.toggle("off", options.out.has(id));
-      sources.set(id, source);
-      nodeOf.set(source.el, source);
-    }
+    if (sources.has(id) || !info) return sources.get(id);
+    const source: SourceNode = { ...node("map-source", from), kind: "source", id, info, from: new Set() };
+    source.el.classList.toggle("off", options.out.has(id));
+    sources.set(id, source);
+    nodeOf.set(source.el, source);
+    return source;
+  }
+
+  function vanish(source: SourceNode) {
+    sources.delete(source.id);
+    source.el.classList.add("leaving");
+    setTimeout(() => source.el.remove(), 300);
+  }
+
+  function sprout(topic: TopicNode, id: string) {
+    if (gone || !topics.includes(topic)) return;
+    const source = appear(id, topic);
+    if (!source) return;
     source.from.add(topic);
     resize(source);
     const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
@@ -145,13 +164,8 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
       fadeOut(line, { opacity: 0 });
       const source = sources.get(id)!;
       source.from.delete(topic);
-      if (source.from.size) {
-        resize(source);
-        continue;
-      }
-      sources.delete(id);
-      source.el.classList.add("leaving");
-      setTimeout(() => source.el.remove(), 300);
+      if (source.from.size || own.includes(id)) resize(source);
+      else vanish(source);
     }
     topic.lines.clear();
   }
@@ -161,6 +175,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     map.classList.toggle("map-focused", !!n);
     for (const el of map.querySelectorAll(".lit")) el.classList.remove("lit");
     if (!n) return;
+    n.el.classList.add("lit");
     for (const topic of n.kind === "source" ? n.from : [n]) {
       topic.el.classList.add("lit");
       for (const [id, line] of topic.lines) {
@@ -189,6 +204,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
 
   function hintFor(n: TopicNode | SourceNode): Hint {
     const where = { x: n.x, y: n.y };
+    if (options.onOpen) return n.kind === "source" ? { ...where, title: n.info.name, text: n.info.description, hint: "" } : { ...where, title: n.text, text: "", hint: "Click to open it." };
     if (n.kind === "source") {
       return { ...where, title: n.info.name, text: n.info.description, hint: options.out.has(n.id) ? "Left out. Click to follow it." : "Click to leave it out." };
     }
@@ -210,6 +226,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
   function onClick(e: MouseEvent) {
     const n = nodeAt(e.target);
     if (!n) return;
+    if (options.onOpen) return n.kind === "topic" ? options.onOpen(n.text) : undefined;
     if (n.kind === "source") leave([n.id], !options.out.has(n.id));
     else if (allOut(n)) leave(n.had.some((id) => n.matches.has(id)) ? n.had : [...n.matches.keys()], false);
     else {
@@ -236,6 +253,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     const life = Math.max(0, (calmAt - now) / SETTLE_MS), t = now / 1000;
     const all = [...topics, ...sources.values()];
     if (life > 0) settle(all, life, t);
+    else if (map.closest("[inert]")) return void requestAnimationFrame(frame); // another topic is open
     calm += ((life > 0 ? 0 : 1) - calm) * 0.02;
     for (const n of all) {
       const reach = REDUCED ? 0 : calm * WANDER_PX[n.kind], pace = 0.5 + (n.phase % 1) * 0.3;
@@ -305,6 +323,12 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
       ...node("map-topic waiting", start), kind: "topic", text, at: { x: (Math.random() - 0.5) * 0.4, y: 0.7 },
       asked: {}, found: null, best: 0, matches: new Map(), lines: new Map(), had: [], vy: -6,
     };
+    if (options.onOpen) {
+      const name = Object.assign(document.createElement("span"), { className: "map-name", textContent: text });
+      topic.el.append(name);
+      const half = name.offsetWidth / 2;
+      topic.box = { l: -half, r: half, t: topic.box.t, b: name.offsetHeight + 12 };
+    }
     nodeOf.set(topic.el, topic);
     topics.push(topic);
     place(topic);
@@ -339,6 +363,20 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
       }
       old.forEach(remove);
       options.onChange();
+      stir();
+    },
+    // Sources that are there on their own, whatever the topics find.
+    showOwn(ids: string[]) {
+      const before = own;
+      own = ids;
+      for (const id of ids) {
+        const source = appear(id, { x: map.clientWidth / 2, y: map.clientHeight });
+        if (source) resize(source);
+      }
+      for (const id of before) {
+        const source = sources.get(id);
+        if (source && !source.from.size && !ids.includes(id)) vanish(source);
+      }
       stir();
     },
     // Other kinds of source to look among: every topic looks again.

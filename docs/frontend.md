@@ -34,7 +34,7 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
   there are no lines, the title finds them.
 - `topic-pane.tsx` has the list of topics and the open one beside it. The popup (`topic-picker.tsx`) and Settings › Topics
   both use them. The popup keeps its size, and its button says how many topics you go on with. In Settings a change to a
-  topic is saved at once, and a new one when you add it.
+  topic is saved at once, and a new one when you add it. All has an overview: every source you follow, on the same map.
 - Without the model (the download failed, or no WebGPU) topics come from a list, `field-picker.tsx`: the catalog's fields.
 - The front page shows when there's at least one topic besides All. It has a card per topic; a card's name opens that
   topic's own list (`?tab=`). History shows what you opened, liked and hid side by side.

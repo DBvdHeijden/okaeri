@@ -136,6 +136,7 @@
   cursor: pointer;
   transition: box-shadow 200ms ease, opacity 200ms ease, background-color 200ms ease;
 }
+.map-name { position: absolute; top: 18px; left: 50%; translate: -50%; font-size: 12px; font-weight: 500; white-space: nowrap; }
 /* point-in stays first: without it, losing .waiting would start it over and the point would shrink to nothing. */
 .map-topic.waiting { animation: point-in 400ms var(--ease-spring) backwards, point-wait 1.2s ease-in-out infinite alternate; }
 .map-source {

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { FieldPicker } from "@/components/field-picker";
-import { AddTopic, type Draft, noteOf, TopicList, TopicPane } from "@/components/topic-pane";
+import { AddTopic, AWAY, type Draft, noteOf, TopicList, TopicPane } from "@/components/topic-pane";
 import { same } from "@/components/topic-text";
 import { Button } from "@/components/ui/button";
 import { DialogDescription } from "@/components/ui/dialog";
@@ -78,7 +78,7 @@ function Maker({ max, taken, done, cancel, onDone, onCancel, sources, model, onL
           <div className="relative min-h-0 flex-1 rounded-xl border">
             {/* The others stay around, still finding their sources and keeping the ones you left out. */}
             {drafts.map((draft) => (
-              <div key={draft.id} inert={draft.id !== open} className={cn("absolute inset-0 overflow-y-auto p-4 sm:p-5", draft.id !== open && "invisible")}>
+              <div key={draft.id} inert={draft.id !== open} className={cn("absolute inset-0 overflow-y-auto p-4 sm:p-5", draft.id !== open && AWAY)}>
                 <TopicPane id={draft.id} taken={isTaken(draft)} sources={sources} onChange={change} />
               </div>
             ))}
