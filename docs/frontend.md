@@ -46,8 +46,10 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
   the bright edge. Not `backdrop-filter`: it doesn't blur in every Firefox.
 - The graphics card draws the figure (`lorenz-webgl.js`), about 30 times a second. Without one it stands still
   (`lorenz-canvas.js`), as it does with reduced motion. `lorenz.js` moves the particle and says when to draw.
-- **Settings › Topics › Arrange the front page** moves, resizes and hides cards. Hiding a card hides the topic, as in Settings. The order and sizes are kept
-  in `localStorage` (`okaeri.front-page`), so every browser has its own.
+- **Settings › Topics › Arrange the front page** moves, resizes and hides cards. Hiding a card hides the topic, as in
+  Settings. The order and sizes are kept in `localStorage` (`okaeri.front-page`), so every browser has its own.
+- A topic's icon (`topic-icon.tsx`) is picked by the model, see [topics.md](topics.md). Until it's known, or when none
+  is close, it's a #.
 - Cards never show the same story twice. All picks first, then the topics.
 - Both lists keep their order while you read. A story you hide goes, Undo puts it back in its place, and new stories wait
   for **Refresh**. With nothing new, it moves the front page on to stories it hasn't shown yet.
