@@ -30,3 +30,22 @@ jobs:
       - run: uv run pytest --cov=app --cov-report=term
       # The minimum (pyproject.toml: fail_under) fails the step above; the table goes on the summary page.
       - run: uv run coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      # Installs serve app/web as it is in git, so it has to be what web/ builds.
+      - run: npm run build:local
+      - run: test -z "$(git status --porcelain ../app/web)" || { echo "app/web is out of date. Run npm run build:local and commit it."; exit 1; }
