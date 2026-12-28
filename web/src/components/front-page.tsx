@@ -1,0 +1,324 @@
+import { ArrowDownWideNarrowIcon, GripVerticalIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { AnimatePresence, motion, useDragControls } from "motion/react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { Actions, Screen } from "@/components/screen";
+import { SortMenu } from "@/components/sort-menu";
+import { CardStory, LeadStory } from "@/components/story-row";
+import { TopicIcon } from "@/components/topic-icon";
+import { Button } from "@/components/ui/button";
+import { okaeri, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
+import { go, openTab, useAddress } from "@/lib/address";
+import {
+  type Card, clampSize, dealPage, type Dealt, DEFAULT_LAYOUT, GAP, inOrder, type Layout, moved, type Preset, rowsOf, savedLayout, saveLayout, type Size, sizesOf,
+} from "@/lib/front-page";
+import { useKeys } from "@/lib/keys";
+import { cn } from "@/lib/utils";
+
+const PRESETS: { id: Preset; name: string }[] = [{ id: "beside", name: "All beside" }, { id: "top", name: "All on top" }, { id: "even", name: "Even" }];
+const MIN_ROW_PX = 236; // room for two stories
+const HEADLINE_MS = 15_000; // how long All's big story stays
+const BELOW_PX = 36; // the margin under the cards
+
+interface FrontPageProps {
+  settings: Settings;
+  status: Status;
+  topics: Topic[]; // the ones that show, without History
+}
+
+// Every topic at once, on cards the reader arranges. They fill the window.
+export function FrontPage({ settings, status, topics }: FrontPageProps) {
+  const grid = useRef<HTMLDivElement>(null);
+  const { columns, room } = useRoom(grid);
+  const [layout, setLayout] = useState(savedLayout);
+  const arranging = useAddress().has("arrange"); // from Settings › Topics
+  const [previewing, setPreviewing] = useState(false);
+  const [turned, setTurned] = useState<Record<string, string[]>>({}); // topic id -> stories turned past
+  const { lists, refresh: nextLists } = useSteadyLists(topics);
+
+  const change = (next: Layout) => { setLayout(next); saveLayout(next); setTurned({}); };
+  const ids = inOrder(topics.map((t) => t.id), layout.order);
+  const rowPx = (rows: number) => Math.max(MIN_ROW_PX, (room - (rows - 1) * GAP) / rows);
+  const cards = lists ? dealPage({ ids, layout, columns, rowPx, lists, turned }) : [];
+
+  const refresh = () => {
+    nextLists(cards.flatMap((card) => card.stories.map((s) => s.id)));
+    setTurned({});
+    scrollTo({ top: 0, behavior: "smooth" });
+  };
+  // Past the last one, the card starts over.
+  const turn = (card: Dealt) => setTurned((all) => ({ ...all, [card.id]: card.more ? [...(all[card.id] ?? []), ...card.stories.map((s) => s.id)] : [] }));
+  const doneArranging = () => go({ arrange: null });
+  const hide = (id: string, hidden: boolean) => okaeri.save({ topics: settings.topics.map((t) => (t.id === id ? { ...t, hidden } : t)) });
+
+  useKeys({ r: () => { if (!arranging) refresh(); }, Escape: () => { if (arranging) doneArranging(); } });
+  const pulled = usePull(() => { if (!arranging) refresh(); });
+
+  const topicWith = (id: string) => topics.find((t) => t.id === id)!;
+  const topicOf = new Map(topics.filter((t) => !t.builtin).flatMap((t) => lists?.[t.id]?.map((s) => [s.id, t.name] as const) ?? []));
+
+  return (
+    <Screen
+      settings={settings} dimmed={previewing}
+      actions={arranging
+        ? <ArrangeBar layout={layout} hidden={settings.topics.filter((t) => t.hidden && t.builtin !== "history")} onPreset={(preset) => change({ ...DEFAULT_LAYOUT, preset })} onShow={(id) => hide(id, false)} onDone={doneArranging} />
+        : (
+          <Actions settings={settings} status={status}>
+            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={refresh}>Refresh</Button>
+          </Actions>
+        )}
+    >
+      {/* A window high while the stories load, or what is under the cards would jump down. */}
+      <div ref={grid} className={cn(!lists && "min-h-dvh")}>
+        {cards.length > 0 && (
+          <Cards
+            cards={cards} columns={columns} rowPx={rowPx(rowsOf(cards))} arranging={arranging} topicWith={topicWith} topicOf={topicOf} links={settings.links}
+            onPreview={setPreviewing}
+            onTurn={turn}
+            onHide={(id) => hide(id, true)}
+            onMove={(id, to) => change({ ...layout, order: moved(ids, id, to) })}
+            // The first card you resize fixes the others too, or they'd change size along with it.
+            onResize={(id, size) => change({ ...layout, sizes: { ...(columns === 4 && !Object.keys(layout.sizes).length ? sizesOf(ids, layout, columns) : layout.sizes), [id]: size } })}
+          />
+        )}
+      </div>
+      {lists && !cards.length && <p className="py-6 text-muted-foreground">{status.fetching ? "Fetching your sources…" : "Nothing new here in the last two weeks."}</p>}
+
+      <div aria-hidden className="fixed top-0 left-1/2 z-20 -ml-5 grid size-10 place-items-center rounded-full border bg-background text-warm" style={{ transform: `translateY(${pulled - 50}px) rotate(${pulled * 4}deg)` }}>
+        <RotateCwIcon className="size-4" />
+      </div>
+    </Screen>
+  );
+}
+
+function ArrangeBar({ layout, hidden, onPreset, onShow, onDone }: { layout: Layout; hidden: Topic[]; onPreset: (preset: Preset) => void; onShow: (id: string) => void; onDone: () => void }) {
+  const touched = Object.keys(layout.sizes).length > 0;
+  return (
+    <div className="mb-5 flex flex-wrap items-center gap-1.5">
+      {hidden.length > 0 && <span className="text-sm text-muted-foreground">Hidden</span>}
+      {hidden.map((t) => <Button key={t.id} variant="secondary" size="sm" onClick={() => onShow(t.id)}>+ {t.name}</Button>)}
+      <span className={cn("text-sm text-muted-foreground", hidden.length > 0 && "sm:ml-3")}>Start from</span>
+      {PRESETS.map(({ id, name }) => (
+        <Button key={id} variant="secondary" size="sm" aria-pressed={!touched && layout.preset === id} className="aria-pressed:ring-[1.5px] aria-pressed:ring-warm aria-pressed:ring-inset" onClick={() => onPreset(id)}>{name}</Button>
+      ))}
+      <Button size="sm" className="sm:ml-3" onClick={onDone}>Done</Button>
+    </div>
+  );
+}
+
+interface CardsProps {
+  cards: Dealt[];
+  columns: number;
+  rowPx: number;
+  arranging: boolean;
+  topicWith: (id: string) => Topic;
+  topicOf: Map<string, string>; // story id -> the topic it belongs to
+  links: Settings["links"];
+  onPreview: (open: boolean) => void;
+  onTurn: (card: Dealt) => void;
+  onHide: (id: string) => void;
+  onMove: (id: string, to: number) => void;
+  onResize: (id: string, size: Size) => void;
+}
+
+function Cards({ cards, columns, rowPx, arranging, onMove, onResize, ...rest }: CardsProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const cell = (point: { x: number; y: number }) => {
+    const { left, top, width } = box.current!.getBoundingClientRect();
+    return { x: ((point.x - left) / (width + GAP)) * columns, y: (point.y - top) / (rowPx + GAP) };
+  };
+  const cardAt = (point: { x: number; y: number }) => {
+    if (columns === 1) {
+      return cards.findIndex((_, n) => { const r = box.current!.children[n].getBoundingClientRect(); return point.y > r.top && point.y < r.bottom; });
+    }
+    const { x, y } = cell(point);
+    return cards.findIndex((c) => x >= c.column && x < c.column + c.size[0] && y >= c.row && y < c.row + c.size[1]);
+  };
+  return (
+    <div ref={box} className="mb-5 grid gap-5" style={columns > 1 ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: rowPx } : undefined}>
+      {cards.map((card, n) => (
+        <TopicCard
+          key={card.id} card={card} columns={columns} arranging={arranging} {...rest}
+          onDragTo={(point) => { const to = cardAt(point); if (to >= 0 && to !== n) onMove(card.id, to); }}
+          onStep={(by) => { if (cards[n + by]) onMove(card.id, n + by); }}
+          onSizeTo={(point) => { const { x, y } = cell(point); resize(card, [Math.round(x - card.column), Math.round(y - card.row)]); }}
+          onGrow={([w, h]) => resize(card, [card.size[0] + w, card.size[1] + h])}
+        />
+      ))}
+    </div>
+  );
+  function resize(card: Card, wanted: Size) {
+    const size = clampSize(wanted, columns);
+    if (size.join() !== card.size.join()) onResize(card.id, size);
+  }
+}
+
+interface TopicCardProps extends Pick<CardsProps, "columns" | "arranging" | "topicWith" | "topicOf" | "links" | "onPreview" | "onTurn" | "onHide"> {
+  card: Dealt;
+  onDragTo: (point: { x: number; y: number }) => void;
+  onStep: (by: number) => void;
+  onSizeTo: (point: { x: number; y: number }) => void;
+  onGrow: (by: Size) => void;
+}
+
+function TopicCard({ card, columns, arranging, topicWith, topicOf, links, onPreview, onTurn, onHide, onDragTo, onStep, onSizeTo, onGrow }: TopicCardProps) {
+  const drag = useDragControls();
+  const [held, setHeld] = useState(false);
+  const lastMove = useRef(0);
+  const { id, fit, size: [w, h] } = card;
+  const section = useRef<HTMLElement>(null);
+  const stories = useHeadline(card.stories, !arranging && id === "all", section);
+  const { name } = topicWith(id);
+  const phone = columns === 1;
+  const lead = fit.lead ? stories[0] : null;
+  const topic = (s: Story) => (id === "all" ? topicOf.get(s.id) : undefined);
+  const grab = (e: React.PointerEvent) => { if (arranging) drag.start(e); };
+  return (
+    <motion.section
+      ref={section} layout="position" aria-label={name}
+      drag={arranging} dragControls={drag} dragListener={false} dragSnapToOrigin dragMomentum={false}
+      onDragStart={() => setHeld(true)} onDragEnd={() => setHeld(false)}
+      onDrag={(e) => {
+        const now = performance.now(); // cards that make way need a moment before the next one does
+        if (now - lastMove.current < 260) return;
+        lastMove.current = now;
+        onDragTo({ x: (e as PointerEvent).clientX, y: (e as PointerEvent).clientY });
+      }}
+      onPointerDown={(e) => { if (e.pointerType === "mouse" && !(e.target as Element).closest("button")) grab(e); }}
+      className={cn("glass group/card flex min-w-0 flex-col pt-3 pr-4 pb-4 pl-6", arranging && "cursor-grab outline-[1.5px] outline-dashed outline-warm/50 select-none", held && "held z-10 cursor-grabbing outline-none")}
+      style={phone ? undefined : { gridColumn: `${card.column + 1} / span ${w}`, gridRow: `${card.row + 1} / span ${h}` }}
+    >
+      <div className="flex h-9 shrink-0 items-center">
+        {arranging && (
+          <Button
+            variant="ghost" size="icon" className="-ml-3 cursor-grab touch-none text-muted-foreground" aria-label={`Move ${name}. Use the arrow keys.`} onPointerDown={grab}
+            onKeyDown={(e) => { const by = STEPS[e.key]; if (by) { e.preventDefault(); onStep(by[0] + by[1]); } }}
+          >
+            <GripVerticalIcon />
+          </Button>
+        )}
+        <TopicIcon topic={topicWith(id)} className="mr-2" />
+        <h2 className="truncate text-sm font-semibold">
+          {arranging ? name : <button type="button" className="rounded-sm transition-colors outline-none hover:text-warm focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => openTab(id)}>{name}</button>}
+        </h2>
+        {arranging
+          ? <Button variant="ghost" size="icon" className="ml-auto text-muted-foreground" aria-label={`Hide ${name}`} onClick={() => onHide(id)}><XIcon /></Button>
+          : (
+            <div className="ml-auto flex text-muted-foreground opacity-0 transition-opacity group-hover/card:opacity-100 has-focus-visible:opacity-100 has-data-[state=open]:opacity-100 [@media(hover:none)]:hidden">
+              <SortMenu topic={topicWith(id)}>
+                <Button variant="ghost" size="icon" title="Latest or recommended" aria-label={`${name}, sorted by ${topicWith(id).sort}`}><ArrowDownWideNarrowIcon /></Button>
+              </SortMenu>
+              <Button variant="ghost" size="icon" title="Refresh this card" aria-label={`Refresh ${name}`} onClick={() => onTurn(card)}><RotateCwIcon /></Button>
+            </div>
+          )}
+      </div>
+      <div inert={arranging} className={cn("flex min-h-0 flex-1 pt-1 pr-2 transition-opacity", fit.tall ? "flex-col" : "gap-10", arranging && "opacity-45")}>
+        {lead && (
+          <div className={fit.tall ? "pt-3 pb-8" : "flex-1"}>
+            <AnimatePresence mode="wait" initial={false}><LeadStory key={lead.id} story={lead} tall={fit.tall} topic={topic(lead)} links={links} /></AnimatePresence>
+          </div>
+        )}
+        <ol
+          className="grid min-h-0 min-w-0 gap-x-10"
+          style={phone ? undefined : { flex: `${fit.tall ? 1 : fit.across} 1 0`, gridTemplateColumns: `repeat(${fit.across}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${fit.lines}, minmax(0, 1fr))` }}
+        >
+          <AnimatePresence mode="popLayout" initial={false}>
+            {stories.slice(lead ? 1 : 0).map((story, n) => <CardStory key={story.id} story={story} place={n} summary={fit.tall && !phone} topic={topic(story)} links={links} onPreview={onPreview} />)}
+          </AnimatePresence>
+        </ol>
+      </div>
+      {arranging && !phone && (
+        <button
+          type="button" aria-label={`Resize ${name}. Use the arrow keys.`}
+          className="absolute right-0 bottom-0 size-10 cursor-nwse-resize touch-none rounded-[20px] outline-none after:absolute after:right-2 after:bottom-2 after:size-3.5 after:rounded-br-[9px] after:border-r-[3px] after:border-b-[3px] after:border-warm focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onSizeTo({ x: e.clientX, y: e.clientY }); }}
+          onKeyDown={(e) => { const by = STEPS[e.key]; if (by) { e.preventDefault(); onGrow(by); } }}
+        />
+      )}
+    </motion.section>
+  );
+}
+
+const STEPS: Record<string, Size> = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
+
+// Every so often the next story on the card becomes the big one, and the one before it takes its place in the list. Not
+// while you're on the card, or it would change under your hand.
+function useHeadline(stories: Story[], live: boolean, card: React.RefObject<HTMLElement | null>): Story[] {
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (!live || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setInterval(() => {
+      if (!document.hidden && !card.current!.matches(":hover, :focus-within")) setTurn((n) => n + 1);
+    }, HEADLINE_MS);
+    return () => clearInterval(timer);
+  }, [live, card]);
+  const first = turn % Math.max(1, stories.length);
+  return [...stories.slice(first, first + 1), ...stories.toSpliced(first, 1)];
+}
+
+// Each topic's stories in the order you first saw them, as in lists.tsx: hidden ones go and come back in place, and new
+// ones wait for a refresh. With nothing new, a refresh leaves out what the page showed.
+function useSteadyLists(topics: Topic[]) {
+  const key = topics.map((t) => [t.id, t.sort, ...t.sources].join(" ")).join("|");
+  const fresh = useLive(["stories"], async () => Object.fromEntries(await Promise.all(topics.map(async (t) => [t.id, await okaeri.stories(t.id)] as const))), key);
+  const [order, setOrder] = useState<{ key: string; ids: Record<string, string[]> }>();
+  const [seen, setSeen] = useState(new Set<string>());
+  const idsOf = (lists: Record<string, Story[]>) => Object.fromEntries(Object.entries(lists).map(([id, stories]) => [id, stories.map((s) => s.id)]));
+  if (fresh && order?.key !== key && Object.values(fresh).some((stories) => stories.length)) setOrder({ key, ids: idsOf(fresh) });
+  if (!fresh || order?.key !== key) return { lists: fresh, refresh: () => {} };
+
+  const lists: Record<string, Story[]> = {};
+  let waiting = false;
+  for (const [id, stories] of Object.entries(fresh)) {
+    const byId = new Map(stories.map((s) => [s.id, s]));
+    const known = new Set(order.ids[id]);
+    lists[id] = order.ids[id].flatMap((story) => (seen.has(story) ? [] : byId.get(story) ?? []));
+    waiting ||= stories.some((s) => !known.has(s.id));
+  }
+  const refresh = (shown: string[]) => {
+    if (waiting) return setOrder({ key, ids: idsOf(fresh) });
+    const next = new Set([...seen, ...shown]);
+    // Too little left to fill a page: start over.
+    const enough = Object.values(fresh).every((stories) => stories.some((s) => !next.has(s.id)));
+    setSeen(enough ? next : new Set());
+  };
+  return { lists, refresh };
+}
+
+// How many columns fit across, and how much height the cards have.
+function useRoom(grid: React.RefObject<HTMLDivElement | null>) {
+  const [room, setRoom] = useState({ columns: 4, room: 700 });
+  useLayoutEffect(() => {
+    const measure = () => {
+      const columns = innerWidth >= 1100 ? 4 : innerWidth >= 700 ? 2 : 1;
+      const top = grid.current!.getBoundingClientRect().top + scrollY;
+      setRoom({ columns, room: innerHeight - top - BELOW_PX });
+    };
+    measure();
+    addEventListener("resize", measure);
+    return () => removeEventListener("resize", measure);
+  }, [grid]);
+  return room;
+}
+
+// Pulling the page down on a touch screen. Returns how far it's pulled, in px.
+function usePull(onPull: () => void): number {
+  const [pulled, setPulled] = useState(0);
+  const done = useEffectEvent(onPull);
+  useEffect(() => {
+    let from: number | null = null, now = 0;
+    const set = (px: number) => { now = px; setPulled(px); };
+    const start = (e: TouchEvent) => { from = scrollY <= 0 && !document.querySelector("[role=dialog]") ? e.touches[0].clientY : null; };
+    const move = (e: TouchEvent) => { if (from !== null) set(scrollY > 0 ? 0 : Math.max(0, Math.min(110, (e.touches[0].clientY - from) / 2))); };
+    const end = () => { if (now > 64) done(); set(0); };
+    addEventListener("touchstart", start, { passive: true });
+    addEventListener("touchmove", move, { passive: true });
+    addEventListener("touchend", end);
+    return () => {
+      removeEventListener("touchstart", start);
+      removeEventListener("touchmove", move);
+      removeEventListener("touchend", end);
+    };
+  }, []);
+  return pulled;
+}

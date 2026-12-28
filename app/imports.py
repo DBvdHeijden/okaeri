@@ -41,7 +41,7 @@ def find_feed(address: str) -> tuple[str, str]:
     raise ValueError("no feed found")
 
 
-def source_from_url(url: str, name: str = "", tag: str = "", medium: str = "blog") -> dict:
+def source_from_url(url: str, name: str = "", medium: str = "blog") -> dict:
     parsed = urlsplit(url)
     domain = parsed.netloc or parsed.path.split("/")[0]
     clean_domain = domain.lower().replace("www.", "")
@@ -51,7 +51,7 @@ def source_from_url(url: str, name: str = "", tag: str = "", medium: str = "blog
         "id": source_id,
         "name": name or clean_domain,
         "medium": medium,
-        "tags": [tag] if tag else [],
+        "tags": [],
         "url": url,
         "site": clean_domain,
         "language": "en",

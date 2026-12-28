@@ -1,26 +1,29 @@
+"""The web server: the pages built from web/ (in app/web), and what they ask for, as JSON. docs/routes.md lists it."""
+
 import asyncio
-import json
-import logging
+import hashlib
 import os
 import time
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 import httpx
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 
 from app import settings, topics, update
 from app.embed import (
     about_document,
+    download_progress,
     load_catalog_vectors,
     model_downloaded,
     pending,
+    phrases,
     stored_vectors,
     text_key,
 )
@@ -28,38 +31,16 @@ from app.fetch import Refresher
 from app.imports import feeds_in, find_feed, source_from_url
 from app.models import Article, Event, Source
 from app.rank import rank, switched_on
-from app.sources import (
-    BY_ID,
-    CUSTOM_PROBLEMS,
-    LANGUAGES,
-    MEDIA,
-    SOURCES,
-    TOPICS,
-    add_custom_source,
-    in_tab,
-    medium_of,
-    remove_custom_source,
-    speaks,
-    tab_covers,
-)
+from app.sources import BY_ID, SOURCES, add_custom_source, medium_of, remove_custom_source, speaks
 from app.store import store
-from app.topics import (
-    follow_interests,
-    make_about_map,
-    place,
-    readable,
-    related,
-    sources_about,
-    spoken_sources,
-    vector_for,
-)
-
-log = logging.getLogger("okaeri")
 
 HERE = Path(__file__).parent
-PAGE_SIZE = 100  # app.js splits these into viewport-sized pages
+WEB = HERE / "web"
 HISTORY_SIZE = 100
-HISTORY_VIEWS = {"opened": "Opened", "liked": "Liked", "hidden": "Hidden"}
+FIRST_STORIES_SECONDS = 4
+DAY = 24 * 60 * 60
+
+Medium = Literal["paper", "blog", "news", "forum"]
 
 
 @asynccontextmanager
@@ -68,7 +49,7 @@ async def lifespan(app: FastAPI):
     app.state.refresher = None
     load_catalog_vectors(store())
     if os.environ.get("OKAERI_FETCH", "1") != "0":
-        app.state.refresher = Refresher(store(), BY_ID)
+        app.state.refresher = Refresher(store(), BY_ID, changed)
         task = asyncio.create_task(app.state.refresher.run())
     yield
     topics.live.stop()
@@ -77,25 +58,41 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="okaeri", lifespan=lifespan)
-app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-templates = Jinja2Templates(directory=HERE / "templates")
 
 
-def static(path: str) -> str:
-    # The version changes with the file, so browsers can keep it without asking (see cache_static).
-    return f"/static/{path}?v={int((HERE / 'static' / path).stat().st_mtime)}"
+# --- the pages ---
+
+app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="assets")
+# Another build is another page: one that's open loads itself again when this changes.
+BUILD = hashlib.sha1((WEB / "index.html").read_bytes()).hexdigest()[:12]
 
 
-templates.env.globals["static"] = static
+@app.get("/")
+def page():
+    return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/settings")
+def settings_page():
+    # Where v0.3.0 and before had Settings, and where their Update button comes back to.
+    return RedirectResponse("/?settings=general")
+
+
+@app.get("/favicon.svg", include_in_schema=False)
+def favicon():
+    return FileResponse(HERE / "static" / "favicon.svg")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon_ico():
+    # Some browsers ask for /favicon.ico regardless of the <link> tags.
+    return FileResponse(HERE / "static" / "favicon-32.png", media_type="image/png")
 
 
 @app.middleware("http")
-async def cache_static(request: Request, call_next):
-    # Without this Firefox re-checks the stylesheet on many page switches; when the server is busy fetching,
-    # that wait outlasts its paint delay and it flashes an empty window. Fonts, linked from style.css without
-    # a version, are cached too: give a changed font a new file name.
+async def cache_assets(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/static/"):
+    if request.url.path.startswith("/assets/"):  # their names change with what's in them
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return response
 
@@ -108,34 +105,144 @@ def same_origin(request: Request) -> bool:
 
 
 @app.middleware("http")
-async def refuse_cross_site_posts(request: Request, call_next):
-    # Any website can submit a form to localhost; only our own pages may change state.
-    if request.method == "POST" and not same_origin(request):
+async def refuse_cross_site_changes(request: Request, call_next):
+    # Any website can send a form to localhost; only our own pages may change something.
+    if request.method not in ("GET", "HEAD") and not same_origin(request):
         return PlainTextResponse("Cross-site request refused", status_code=403)
     return await call_next(request)
 
 
-def ago(dt: datetime) -> str:
-    seconds = (datetime.now(UTC) - dt).total_seconds()
-    for unit, size in (("w", 604800), ("d", 86400), ("h", 3600), ("m", 60)):
-        if seconds >= size:
-            return f"{int(seconds // size)}{unit}"
-    return "now"
+# --- what's new ---
+
+# A number for each thing a page shows. The page asks for the status now and then, and loads what has another number.
+revisions = dict.fromkeys(("settings", "stories", "sources", "updates"), time.time_ns())
 
 
-def count(n: int, word: str) -> str:
-    return f"{n:,} {word}" + ("" if n == 1 else "s")
+def changed(*what: str) -> None:
+    revisions.update(dict.fromkeys(what, time.time_ns()))
 
 
-templates.env.filters["ago"] = ago
-templates.env.filters["count"] = count
-templates.env.globals["medium_of"] = medium_of
-templates.env.globals["media"] = MEDIA
+def refresher() -> Refresher | None:
+    return getattr(app.state, "refresher", None)
 
 
-def history(view: str) -> list[Article]:
-    """Opened, liked or hidden stories, most recent first; chronological by design, so not ranked."""
+def wake_refresher() -> None:
+    if working := refresher():
+        working.wake.set()
+
+
+def model_status() -> dict:
+    working = refresher()
+    if model_downloaded():
+        # The page says "finding sources" for as long as this says "downloading".
+        return {"state": "downloading" if working and topics.waiting() else "ready", "progress": 1}
+    if working and working.child == "download":
+        return {"state": "downloading", "progress": download_progress()}
+    return {"state": "failed" if working and working.failed() else "waiting", "progress": 0}
+
+
+@app.get("/api/status")
+def status() -> dict:
+    working, events = refresher(), store().events()
+    rated = {e.key for e in events if e.type == "click"}
+    rated |= switched_on(events, "seed", "unseed").keys() | switched_on(events, "hide", "unhide").keys()
+    return {
+        "build": BUILD,
+        "revisions": revisions,
+        "model": model_status(),
+        "toEmbed": len(pending(store())) if working and working.child == "embed" else 0,
+        "fetching": bool(working and working.fetching),
+        "feedErrors": store().feed_errors(settings.following()),
+        "rated": len(rated),
+    }
+
+
+# --- settings ---
+
+
+class Topic(BaseModel):
+    id: str
+    name: str
+    about: list[str]
+    builtin: Literal["all", "history"] | None
+    sources: list[str]
+    hidden: bool
+    sort: Literal["latest", "recommended"]
+
+
+class Weights(BaseModel):
+    like: float
+    hidden: float
+    fresh: float
+    popular: float
+    random: float
+
+
+class Changes(BaseModel):
+    """Only the settings that change are sent."""
+
+    name: str = ""
+    links: Literal["new", "same"] = "new"
+    languages: list[str] = []
+    ranking: Weights | None = None
+    following: list[str] = []
+    topics: list[Topic] = []
+    guide: Literal["welcome", "done"] = "done"
+
+
+@app.get("/api/settings")
+def get_settings() -> dict:
+    return settings.load()
+
+
+# The calls that change settings.json are async, so they run one after the other and never undo each other's change.
+@app.patch("/api/settings")
+async def change_settings(changes: Changes) -> None:
+    new = changes.model_dump(exclude_unset=True)
+    if "languages" in new:  # sources in a language you dropped go too
+        follows = [BY_ID[i] for i in new.get("following", settings.following()) if i in BY_ID]
+        new["following"] = [s.id for s in follows if s.custom or speaks(s, new["languages"])]
+        changed("sources")
+    settings.change(**new)
+    changed("settings", "stories")
+    wake_refresher()
+
+
+@app.post("/api/start-over")
+async def start_over() -> None:
+    """As on the first run, but what you opened stays in History. Likes and hides are taken back as events, so the log
+    stays whole."""
+    settings.reset()
     events = store().events()
+    for on, off in (("seed", "unseed"), ("hide", "unhide")):
+        for key in switched_on(events, on, off):
+            store().add_event(off, key)
+    changed("settings", "sources", "stories")
+    wake_refresher()
+
+
+# --- stories ---
+
+
+def as_json(article: Article, liked: dict[str, datetime]) -> dict:
+    return {
+        "id": article.id,
+        "title": article.title,
+        "url": article.url,
+        "source": article.source,
+        "medium": medium_of(article),
+        "at": article.published_at.isoformat(),
+        "alsoOn": article.also_on,
+        "discussionUrl": article.discussion_url,
+        "score": article.score,
+        "comments": article.comments,
+        "summary": article.summary,
+        "liked": article.key in liked,
+    }
+
+
+def history(view: str, events: list[Event]) -> list[Article]:
+    """Opened, liked or hidden stories, most recent first; chronological by design, so not ranked."""
     times = {
         "opened": {e.key: e.at for e in events if e.type == "click"},
         "liked": switched_on(events, "seed", "unseed"),
@@ -145,215 +252,213 @@ def history(view: str) -> list[Article]:
     return store().stories(dict(newest), BY_ID)  # the whole catalog: links stay for sources you no longer follow
 
 
-def event_stories(events: list[Event]) -> dict[str, Article]:
-    """The stories you opened, liked or hid, for how their sources went. From every story still stored: many have
-    left the feed."""
-    return {a.key: a for a in store().stories({e.key: e.at for e in events}, BY_ID)}
+def feed(topic: dict, events: list[Event]) -> list[Article]:
+    """A topic's stories, in its sort."""
+    loaded = settings.load()
+    ids = loaded["following"] if topic["builtin"] else topic["sources"]
+    articles = store().articles({i: BY_ID[i] for i in ids if i in BY_ID})
+    if topic["sort"] == "latest":
+        return rank(articles, events, loaded)
+    # The stories you opened, liked or hid, for how their sources went. Many have left the feed.
+    rated, vectors = {a.key: a for a in store().stories({e.key: e.at for e in events}, BY_ID)}, stored_vectors(store())
+    if topic["builtin"]:  # All learns from everything, and starts from every topic you see
+        abouts = [t for t in loaded["topics"] if not (t["builtin"] or t["hidden"])]
+    else:
+        events = [e for e in events if e.key in rated and set(rated[e.key].source_ids) & set(ids)]
+        abouts = [topic]
+    keys = dict.fromkeys(text_key(about_document(phrase)) for t in abouts for phrase in phrases(t))
+    return rank(articles, events, loaded, vectors, "recommended", rated, [vectors[k] for k in keys if k in vectors])
 
 
-def recommended(pool: list[Article], events: list[Event], tab: dict) -> list[Article]:
-    """All learns from everything you opened, liked or hid. A topic of yours learns from what you rated in it
-    (stories from its sources), and starts from what it's about: the vector of its name, if it has one (a topic
-    you renamed doesn't)."""
-    rated, vectors = event_stories(events), stored_vectors(store())
-    if tab["builtin"]:
-        return rank(pool, events, settings.load(), vectors, "recommended", rated)
-    events = [e for e in events if e.key in rated and in_tab(rated[e.key], tab)]
-    topic = vectors.get(text_key(about_document(tab["name"])))
-    return rank(pool, events, settings.load(), vectors, "recommended", rated, topic)
-
-
-def feed(selected: dict[str, Source], tab: dict) -> list[Article]:
-    """A tab's stories, in its sort."""
-    if tab.get("unmatched"):  # an interest no source covers: nothing, rather than everything
+@app.get("/api/stories/{topic_id}")
+def stories(topic_id: str, view: Literal["opened", "liked", "hidden"] = "opened") -> list[dict]:
+    topic = next((t for t in settings.load()["topics"] if t["id"] == topic_id), None)
+    if not topic:  # deleted, or started over, while the page was asking
         return []
-    pool = [a for a in store().articles(selected) if in_tab(a, tab)]
     events = store().events()
-    return recommended(pool, events, tab) if tab["sort"] == "recommended" else rank(pool, events, settings.load())
+    found = history(view, events) if topic["builtin"] == "history" else feed(topic, events)
+    liked = switched_on(events, "seed", "unseed")
+    return [as_json(a, liked) for a in found]
 
 
-@app.get("/", response_class=HTMLResponse)
-def home(
-    request: Request,
-    tab: str = "",
-    n: Annotated[int, Query(ge=1)] = PAGE_SIZE,
-    show: Literal["opened", "liked", "hidden"] = "opened",
-    welcome: bool = False,  # the way back to the popup, from the guide and from Settings
-):
-    guide = settings.guide()
-    if guide == "picking" and follow_interests():
-        settings.set_guide(guide := "open")
-        wake_refresher(request)
-    # The guide goes by itself once everything on it is done.
-    steps = guide_steps() if guide in ("picking", "open") else None
-    if guide == "open" and all(step["done"] for step in steps):
-        settings.set_guide(guide := "done")
-        steps = None
-    return templates.TemplateResponse(
-        request,
-        "home.html",
-        {
-            **feed_context(tab, n, show),
-            "welcome": guide == "welcome" or welcome,
-            "intro": guide == "welcome",
-            "guide": steps,
-            "about": settings.about(),
-            "max_interests": settings.MAX_INTERESTS,
-        },
-    )
-
-
-def feed_context(tab: str = "", n: int = PAGE_SIZE, show: str = "opened") -> dict:
-    """What home.html needs to draw a tab's feed: on the homepage, and behind Settings."""
-    selected = {i: BY_ID[i] for i in settings.enabled_sources() if i in BY_ID}
-    tabs = settings.tabs()
-    active = next((t for t in tabs if t["slug"] == tab), tabs[0])  # the first tab is the default
-    ranked = history(show) if active["history"] else feed(selected, active)
-    return {
-        "articles": ranked[:n],
-        "more": len(ranked) > n,
-        "n": n,
-        "page_size": PAGE_SIZE,
-        "tab": active,
-        "tabs": tabs,
-        "show": show,
-        "history_views": HISTORY_VIEWS,
-        "pending": store().pending(selected),
-        "today": datetime.now().strftime("%A, %d %B").replace(" 0", " "),  # not %-d: Windows doesn't have it
-        "name": settings.name(),
-        "liked": switched_on(store().events(), "seed", "unseed"),
-        "links": settings.links(),
-    }
-
-
-@app.post("/sort/{tab}")
-def sort_tab(tab: str, sort: Annotated[Literal["latest", "recommended"], Form()]):
-    if not settings.set_sort(tab, sort):
+def add_event(type: str, id: str) -> None:
+    article = store().article(id, BY_ID)  # the whole catalog, so History works for sources you no longer follow
+    if not article:
         raise HTTPException(404)
-    return RedirectResponse(f"/?tab={tab}", status_code=303)
+    store().add_event(type, article.key)
+    changed("stories")
 
 
-def background_work(request: Request) -> str:
-    """What the embedding child is doing, shown in Settings; empty when nothing runs."""
-    refresher = getattr(request.app.state, "refresher", None)
-    if not (refresher and refresher.embedding):
-        return ""
-    if not model_downloaded():
-        return "downloading language model (~330 MB, one time)…"
-    return f"indexing articles: {len(pending(store())):,} to go"
+@app.post("/api/stories/{id}/opened")
+def opened(id: str) -> None:
+    add_event("click", id)
 
 
-@app.get("/progress", response_class=PlainTextResponse)
-def progress(request: Request) -> str:
-    return background_work(request)
+@app.post("/api/stories/{id}/like")
+def like(id: str, on: Annotated[bool, Body(embed=True)]) -> None:
+    add_event("seed" if on else "unseed", id)
 
 
-def find_article(id: str) -> Article:
-    # The whole catalog, so History links still work for sources no longer followed.
-    if article := store().article(id, BY_ID):
-        return article
-    raise HTTPException(404)
+@app.post("/api/stories/{id}/hide")
+def hide(id: str, on: Annotated[bool, Body(embed=True)]) -> None:
+    add_event("hide" if on else "unhide", id)
 
 
-@app.get("/r/{id}")
-def open_article(id: str, to: str = ""):
-    article = find_article(id)
-    store().add_event("click", article.key)
-    return RedirectResponse(article.discussion_url if to == "thread" else article.url, status_code=302)
+@app.delete("/api/history")
+def clear_history() -> None:
+    """Forget every opened, liked and hidden story, and with them everything Recommended learned."""
+    store().clear_events()
+    changed("stories")
 
 
-def back(request: Request) -> RedirectResponse:
-    return RedirectResponse(request.headers.get("referer", "/"), status_code=303)
+# --- topics ---
 
 
-@app.post("/hide/{id}")
-def hide(request: Request, id: str):
-    store().add_event("hide", find_article(id).key)
-    return back(request)
+@app.post("/api/model")
+async def load_model() -> None:
+    """The refresher gets the model by itself; this has it try again at once after a failure."""
+    working = refresher()
+    if working and working.failed():
+        working.try_again()
 
 
-@app.post("/unhide/{id}")
-def unhide(request: Request, id: str):
-    store().add_event("unhide", find_article(id).key)
-    return back(request)
+@app.post("/api/place")
+async def place(text: Annotated[str, Body()], media: Annotated[list[Medium], Body()]) -> dict:
+    """Where a phrase goes on the map, and the sources about it (of these media) with how close each is."""
+    (vector,) = await topics.vectors_for(phrases({"about": [text], "name": text}))
+    x, y = topics.on_the_map(vector)
+    found = topics.sources_about(vector, media)
+    return {"x": x, "y": y, "sources": [{"id": id, "closeness": closeness} for id, closeness in found.items()]}
 
 
-@app.get("/favicon.ico", include_in_schema=False)
-def favicon():
-    # Some browsers ask for /favicon.ico regardless of the <link> tags.
-    return FileResponse(HERE / "static" / "favicon-32.png", media_type="image/png")
+@app.post("/api/icon")
+async def icon(name: Annotated[str, Body()], about: Annotated[list[str], Body()]) -> str | None:
+    """The icon that fits a topic, by its name at lucide.dev."""
+    return await topics.icon_for(name, about)
 
 
-def wake_refresher(request: Request) -> None:
-    if refresher := getattr(request.app.state, "refresher", None):
-        refresher.wake.set()
+class NewTopic(BaseModel):
+    name: str
+    about: list[str]
+    sources: list[str]
 
 
-# Settings: your name, the ranking, tabs, languages and sources, and a way to start over.
+@app.post("/api/topics")
+async def add_topics(new: list[NewTopic]) -> None:
+    """The first topics replace the starter sources; later ones come on top of what you follow. They show up once their
+    first stories are in."""
+    added = [topics.new_topic(t.name, t.about, t.sources) for t in new]
+    picked = [id for t in added for id in t["sources"]]
+    follows = settings.following()
+    if picked and settings.load()["guide"] == "welcome":
+        follows = [i for i in follows if i in BY_ID and BY_ID[i].custom]
+        if len(added) > 1 and model_downloaded():
+            follows += topics.best_per_field(
+                await topics.vectors_for([p for t in added if t["sources"] for p in phrases(t)])
+            )
+    settings.change(following=list(dict.fromkeys([*follows, *picked])))
+    wake_refresher()
+    until = time.monotonic() + FIRST_STORIES_SECONDS
+    while refresher() and store().pending(picked) and time.monotonic() < until:
+        await asyncio.sleep(0.1)
+    all_topic, *others, history_topic = settings.load()["topics"]
+    settings.change(topics=[all_topic, *others, *added, history_topic], guide="done")
+    changed("settings", "stories")
+    wake_refresher()  # finds sources for a topic that came without
 
 
-def tab_editor_context() -> dict:
-    """What the topics editor (_tabs.html) needs."""
-    return {"tabs": settings.all_tabs()}
+# --- sources ---
 
 
-templates.env.globals["tab_covers"] = tab_covers
-templates.env.globals["custom_problems"] = CUSTOM_PROBLEMS
+def source_json(source: Source) -> dict:
+    keys = ("id", "name", "medium", "tags", "site", "language", "description", "custom")
+    return {key: getattr(source, key) for key in keys}
 
 
-@app.get("/settings", response_class=HTMLResponse)
-def settings_page(request: Request, tab: str = "", add: bool = False):
-    """Settings is a panel over the homepage: the feed you came from (`tab`) is drawn behind it, dimmed.
-    `add` opens the popup that adds topics."""
-    if settings.guide() != "done":
-        settings.see_guide_step("settings")  # coming here ticks the guide's step
-    enabled = settings.enabled_sources()
-    context = tab_editor_context()
-    return templates.TemplateResponse(
-        request,
-        "settings.html",
-        {
-            # Behind the panel nothing asks for attention: no "fetching" that reloads the page, no guide.
-            **feed_context(tab) | {"pending": False},
-            **context,
-            **ranking_context(),
-            "room_for_topics": (room := settings.MAX_TABS - sum(not t["builtin"] for t in context["tabs"])),
-            "adding": add and room > 0,
-            # The ones you follow first, each lot by name.
-            "sources": sorted(spoken_sources(), key=lambda s: (s.id not in enabled, s.name.lower())),
-            "selected": enabled,
-            "topics": sorted(TOPICS),
-            "languages": LANGUAGES,
-            "spoken": settings.languages(),
-            "progress": background_work(request),
-            "name": settings.name(),
-            "version": update.current(),
-            "can_update": update.managed(),
-            "update": update_state,
-            "newer": newer_version(),
-            "update_due": update_due(),
-        },
+@app.get("/api/sources")
+def sources() -> list[dict]:
+    return [source_json(s) for s in topics.spoken_sources()]
+
+
+def follow(ids: list[str]) -> None:
+    settings.change(following=list(dict.fromkeys([*settings.following(), *ids])))
+    changed("settings", "sources", "stories")
+    wake_refresher()
+
+
+@app.post("/api/feeds/find")
+def find_source(address: Annotated[str, Body(embed=True)]) -> dict:
+    """The feed behind an address you typed (a site or its feed), with a name to start from."""
+    try:
+        url, title = find_feed(address)
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError) as e:
+        raise HTTPException(400, "Couldn't find a feed there. Try the address of the feed itself.") from e
+    known = next((s for s in SOURCES if s.url == url), None)
+    return {"url": url, "name": known.name if known else title, "known": bool(known)}
+
+
+@app.post("/api/feeds")
+async def add_feed(
+    url: Annotated[str, Body()], name: Annotated[str, Body()], medium: Annotated[Medium, Body()]
+) -> dict:
+    source = add_custom_source(
+        source_from_url(url, name.strip()[:60], medium=medium)
+    )  # one we have keeps its own fields
+    follow([source.id])
+    return source_json(source)
+
+
+@app.delete("/api/feeds/{id}")
+async def remove_feed(id: str) -> None:
+    """Remove a feed you added yourself; its stories go from the page with it."""
+    remove_custom_source(id)
+
+    def without(ids: list[str]) -> list[str]:
+        return [i for i in ids if i != id]
+
+    now = settings.load()
+    settings.change(
+        following=without(now["following"]), topics=[t | {"sources": without(t["sources"])} for t in now["topics"]]
     )
+    changed("settings", "sources", "stories")
 
+
+@app.post("/api/feeds/import")
+async def import_feeds(file: Annotated[UploadFile, File()]) -> int:
+    content = (await file.read()).decode("utf-8", errors="ignore")
+    # Anything could be in an uploaded file; the message is something you can send us.
+    try:
+        found = feeds_in(file.filename.lower(), content)
+    except Exception as e:
+        raise HTTPException(400, f"Couldn't read {file.filename}: {e}") from e
+    follow([add_custom_source(source_from_url(url, title)).id for url, title in found])
+    return len(found)
+
+
+# --- updates ---
 
 # The last look for a newer version: "checked" (when), "latest" (its tag) or "error", then "updating".
 update_state: dict = {}
-DAY = 24 * 60 * 60
 
 
-def newer_version() -> str | None:
-    """The release to update to, when the last look found one."""
+@app.get("/api/updates")
+def updates() -> dict:
     latest = update_state.get("latest")
-    return latest if update.managed() and latest and latest != update.current() else None
+    managed = update.managed()
+    return {
+        "version": update.current(),
+        "managed": managed,
+        "newer": latest if managed and latest != update.current() else None,
+        "checked": "latest" in update_state,
+        "failed": update_state.get("error", False),
+        "updating": "updating" in update_state,
+        # Settings looks for a newer version by itself when it opens, once a day at most.
+        "due": managed and "updating" not in update_state and time.time() - update_state.get("checked", 0) > DAY,
+    }
 
 
-def update_due() -> bool:
-    """Settings looks for a newer version by itself when it opens (app.js), once a day at most."""
-    return update.managed() and "updating" not in update_state and time.time() - update_state.get("checked", 0) > DAY
-
-
-@app.post("/update/check")
-def check_for_update(quiet: Annotated[bool, Form()] = False):
+@app.post("/api/updates/check")
+def check_for_update(quiet: Annotated[bool, Body(embed=True)]) -> None:
     """`quiet` is Settings looking by itself: it says nothing when GitHub can't be reached."""
     update_state.clear()
     update_state["checked"] = time.time()
@@ -361,246 +466,19 @@ def check_for_update(quiet: Annotated[bool, Form()] = False):
         update_state["latest"] = update.latest_release()
     except OSError:  # offline, GitHub is down, or no release yet
         update_state["error"] = not quiet
-    return RedirectResponse("/settings#general", status_code=303)
+    changed("updates")
 
 
-@app.post("/update")
-def start_update():
-    """Update to the release the last check found. The updater restarts okaeri; the page waits for it (app.js)."""
-    if newer_version():
+@app.post("/api/updates/install")
+def install_update() -> None:
+    """Update to the release the last check found. The updater restarts okaeri, and the page then loads itself again."""
+    if updates()["newer"]:
         update_state["updating"] = True
         update.start()
-    return RedirectResponse("/settings#general", status_code=303)
+        changed("updates")
 
 
 @app.get("/version", response_class=PlainTextResponse)
 def version() -> str:
+    """A page of v0.3.0 or before asks this while it updates, to know when okaeri is back."""
     return update.current()
-
-
-def ranking_context() -> dict:
-    return {"weights": settings.weights(), "has_history": bool(store().events())}
-
-
-@app.post("/settings")
-def settings_submit(
-    request: Request,
-    name: Annotated[str | None, Form()] = None,
-    links: Annotated[Literal["new", "same"] | None, Form()] = None,
-    sources: Annotated[list[str] | None, Form()] = None,
-    languages: Annotated[list[str] | None, Form()] = None,
-    tabs: Annotated[str | None, Form()] = None,  # JSON from the tab editor; absent without JS
-    like: Annotated[float | None, Form()] = None,
-    hidden: Annotated[float | None, Form()] = None,
-    fresh: Annotated[float | None, Form()] = None,
-    popular: Annotated[float | None, Form()] = None,
-    surprise: Annotated[float | None, Form(alias="random")] = None,  # not `random`: that's the module
-):
-    if name is not None:
-        settings.set_name(name)
-    if links:
-        settings.set_links(links)
-    # At least one language: unticking them all keeps the ones you had.
-    if picked := [lang for lang in languages or [] if lang in LANGUAGES]:
-        settings.set_languages(picked)
-    # Sources in a language you dropped go too.
-    settings.set_enabled_sources([i for i in sources or [] if i in BY_ID and speaks(BY_ID[i], settings.languages())])
-    if None not in (like, hidden, fresh, popular, surprise):
-        settings.set_weights({"like": like, "hidden": hidden, "fresh": fresh, "popular": popular, "random": surprise})
-    if tabs is not None:
-        settings.set_tabs(json.loads(tabs))
-    wake_refresher(request)
-    return RedirectResponse("/", status_code=303)
-
-
-@app.post("/topics")
-async def add_topics(
-    request: Request,
-    about: Annotated[list[str] | None, Form()] = None,
-    drop: Annotated[list[str] | None, Form()] = None,  # the sources you clicked away on the map
-    media: Annotated[list[str] | None, Form()] = None,  # the kinds of source left ticked; none means all
-):
-    """Topics added in Settings, as in the welcome popup: each a tab of the sources about it, which you then
-    follow. Without JS they come in one field, separated by commas. Without the model (still downloading on a
-    new install) a tab comes without sources, and says so."""
-    for text in dict.fromkeys(part.strip()[:100] for a in about or [] for part in a.split(",")):
-        tabs = settings.all_tabs()
-        room = sum(not t["builtin"] for t in tabs) < settings.MAX_TABS
-        if text and room and settings.slug(text) not in {t["slug"] for t in tabs}:
-            found = sources_about(await vector_for(about_document(text)), media or ()) if model_downloaded() else []
-            settings.add_topic(text, [i for i in found if i not in (drop or [])])
-    wake_refresher(request)
-    return RedirectResponse("/settings#topics", status_code=303)
-
-
-@app.post("/history/clear")
-def clear_history():
-    """Forget every opened, liked and hidden story, and with them everything Recommended learned."""
-    store().clear_events()
-    return RedirectResponse("/settings", status_code=303)
-
-
-@app.post("/start-over")
-def start_over():
-    """As on the first run: every setting goes back to its default, the welcome popup comes again, and likes and
-    dislikes go too. Those are taken back as events, so the log stays whole; a dislike is a hide, so stories
-    hidden on the homepage come back as well. Opened stories stay."""
-    settings.reset()
-    events = store().events()
-    for key in switched_on(events, "seed", "unseed"):
-        store().add_event("unseed", key)
-    for key in switched_on(events, "hide", "unhide"):
-        store().add_event("unhide", key)
-    return RedirectResponse("/", status_code=303)
-
-
-def waiting() -> JSONResponse:
-    # The model is still downloading, or the catalog changed and is being embedded: the page asks again.
-    return JSONResponse({"waiting": True}, status_code=503)
-
-
-@app.get("/welcome/map")
-async def welcome_map():
-    if not model_downloaded() or not (m := await make_about_map()):
-        return waiting()
-    return {"sources": [m["sources"][i] for i in readable()]}
-
-
-@app.post("/welcome/place")
-async def welcome_place(text: Annotated[str, Form()], media: Annotated[list[str] | None, Form()] = None):
-    """Where one of your interests goes on the map, and the sources about it (of these media, if any are given)
-    with how close each is."""
-    if not model_downloaded() or not (m := await make_about_map()):
-        return waiting()
-    vector = await vector_for(about_document(text.strip()[:100]))
-    ((x, y),) = place(vector[None], m["topic_vectors"], m["ring"]).tolist()
-    indexes = readable(media or ())
-    candidates = [SOURCES[i] for i in indexes]
-    closeness = m["source_vectors"][indexes] @ vector
-    return {
-        "x": x,
-        "y": y,
-        "sources": [{"id": candidates[i].id, "closeness": float(closeness[i])} for i in related(closeness, candidates)],
-    }
-
-
-@app.post("/welcome")
-async def welcome(
-    request: Request,
-    about: Annotated[list[str] | None, Form()] = None,
-    drop: Annotated[list[str] | None, Form()] = None,  # the sources you clicked away on the map
-    media: Annotated[list[str] | None, Form()] = None,  # the kinds of source left ticked; none means all
-    skip: Annotated[str, Form()] = "",
-):
-    """The welcome popup's answer. Without JS the interests come in one field, separated by commas. Skipped or
-    left empty, the starter sources stay; either way the guide takes over."""
-    if not skip:
-        settings.set_about([part for a in about or [] for part in a.split(",")], drop or [], media or [])
-    if not skip and model_downloaded():
-        for a in settings.about():
-            await vector_for(about_document(a))
-    # "picking": the homepage follows your interests as soon as each has its vector (see home).
-    settings.set_guide("picking" if settings.about() and not skip else "open")
-    wake_refresher(request)  # embeds any interest that's still without, and fetches the sources picked
-    return RedirectResponse("/", status_code=303)
-
-
-GUIDE_STORIES = 5  # liked, opened or hidden, before the guide calls Recommended taught
-
-
-def guide_steps() -> list[dict]:
-    """The homepage's short checklist of what's left to make okaeri yours."""
-    stories = min(GUIDE_STORIES, sum(e.type in ("click", "hide", "seed") for e in store().events()))
-    return [
-        {"label": "Say what you read about", "done": bool(settings.about()), "href": "/?welcome=1"},
-        {
-            "label": "Like or hide a few stories",
-            "done": stories == GUIDE_STORIES,
-            "note": f"{stories} of {GUIDE_STORIES}",
-        },
-        {"label": "Look through Settings", "done": bool(settings.guide_seen()), "href": "/settings"},
-    ]
-
-
-@app.post("/guide/done")
-def guide_done(request: Request):
-    settings.set_guide("done")
-    return back(request)
-
-
-@app.post("/sources/find")
-def find_source(url: Annotated[str, Form()]):
-    """The feed behind an address you typed (a site or its feed), with a name to start from."""
-    try:
-        feed_url, title = find_feed(url.strip())
-    except (httpx.HTTPError, ValueError):
-        return JSONResponse({"error": "Couldn't find a feed there. Try the address of the feed itself."}, 400)
-    known = next((s for s in SOURCES if s.url == feed_url), None)
-    return {"url": feed_url, "name": known.name if known else title, "known": bool(known)}
-
-
-@app.post("/sources/add-url")
-def add_custom_url(
-    url: Annotated[str, Form()],
-    name: Annotated[str, Form()] = "",
-    medium: Annotated[str, Form()] = "blog",
-    tag: Annotated[str, Form()] = "",
-):
-    url = url.strip()
-    if not url:
-        return JSONResponse({"error": "URL cannot be empty"}, status_code=400)
-    # A feed we already have keeps its own fields; the page tells you which, since your field won't apply.
-    known = any(s.url == url for s in SOURCES)
-    source_dict = source_from_url(url, name.strip()[:60], tag, medium if medium in MEDIA else "blog")
-    source_obj = add_custom_source(source_dict)
-    settings.add_sources([source_obj.id])
-    return JSONResponse(
-        {
-            "status": "ok",
-            "known": known,
-            "source": {
-                "tags": list(source_obj.tags),
-                "id": source_obj.id,
-                "name": source_obj.name,
-                "site": source_obj.site,
-                "medium": source_obj.medium,
-                "language": source_obj.language,
-                "description": source_obj.description,
-            },
-        }
-    )
-
-
-@app.post("/sources/remove/{id}")
-def remove_source(id: str):
-    """Remove a feed you added yourself; its stories go from the feed with it."""
-    remove_custom_source(id)
-    settings.forget_source(id)
-    return RedirectResponse("/settings#sources", status_code=303)
-
-
-@app.post("/sources/import-file")
-async def import_sources_file(file: Annotated[UploadFile, File()]):
-    content = (await file.read()).decode("utf-8", errors="ignore")
-    filename = file.filename.lower()
-    if not (filename.endswith((".opml", ".yml", ".yaml")) or "<opml" in content):
-        return JSONResponse({"error": "Unsupported file format. Provide OPML or glance.yml"}, status_code=400)
-    # Anything could be in an uploaded file; the message is something you can send us.
-    try:
-        feeds = feeds_in(filename, content)
-    except Exception as e:
-        return JSONResponse({"error": f"Failed to parse {file.filename}: {e}"}, status_code=400)
-
-    imported = [add_custom_source(source_from_url(url, name=title)).id for url, title in feeds]
-    settings.add_sources(imported)
-    return JSONResponse({"status": "ok", "imported_count": len(imported), "source_ids": imported})
-
-
-@app.post("/rate/{id}")
-def rate(request: Request, id: str, rating: Annotated[Literal["up", "none"], Form()]):
-    """Like a story ("up"), or take the like back ("none")."""
-    key = find_article(id).key
-    liked = key in switched_on(store().events(), "seed", "unseed")
-    if liked != (rating == "up"):
-        store().add_event("seed" if rating == "up" else "unseed", key)
-    return back(request)

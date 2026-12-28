@@ -1,0 +1,177 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is([data-theme="dark"] *));
+
+/* The fonts are the local app's. The Japanese file holds only the kickers' glyphs (おかえり, 設定). */
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400 600; font-display: swap; src: url(../../app/static/fonts/plex-sans.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url(../../app/static/fonts/plex-mono-400.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url(../../app/static/fonts/plex-mono-500.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Sans JP"; font-weight: 500; font-display: swap; src: url(../../app/static/fonts/plex-sans-jp-500.woff2) format("woff2"); }
+
+/* okaeri's colours under shadcn's names, so its components take them as they are. --warm and --warm-end are read by
+   lorenz.js too, which needs them as hex. */
+:root {
+  --radius: 0.625rem;
+  --background: #F4F1EA;
+  --foreground: #2A2722;
+  --popover: #F4F1EA;
+  --popover-foreground: #2A2722;
+  --primary: #2A2722;
+  --primary-foreground: #F4F1EA;
+  --secondary: #EAE6DB;
+  --secondary-foreground: #2A2722;
+  --muted: #EAE6DB;
+  --muted-foreground: #6A665E;
+  --accent: #EAE6DB;
+  --accent-foreground: #2A2722;
+  --destructive: #A8321A;
+  --border: #E1DCD0;
+  --input: #D3CDBE;
+  --ring: #C25A1E;
+  --warm: #C25A1E;
+  --warm-end: #D98A22;
+  --dim: rgb(0 0 0 / 0.06);
+  --card-glass: rgb(255 254 250 / 0.62);
+  --card-rim: rgb(255 255 255 / 0.95);
+  --card-shade: rgb(90 60 20 / 0.12);
+  /* The curve of a spring that settles in 320 ms without a bounce. */
+  --ease-spring: linear(0, 0.0953, 0.2765, 0.4588, 0.6118, 0.7294, 0.8153, 0.876, 0.9177, 0.946, 0.9648, 0.9773, 0.9854, 0.9907, 0.9941, 0.9962, 0.9976, 0.9985, 0.9991, 1);
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --background: #191918;
+  --foreground: #D4D4CF;
+  --popover: #1F1F1E;
+  --popover-foreground: #D4D4CF;
+  --primary: #D4D4CF;
+  --primary-foreground: #191918;
+  --secondary: #262624;
+  --secondary-foreground: #D4D4CF;
+  --muted: #262624;
+  --muted-foreground: #A2A29D;
+  --accent: #2C2C2A;
+  --accent-foreground: #D4D4CF;
+  --destructive: #E5765B;
+  --border: #2C2C2A;
+  --input: #3A3A37;
+  --ring: #F2A066;
+  --warm: #F2A066;
+  --warm-end: #F5C26B;
+  --dim: rgb(0 0 0 / 0.22);
+  --card-glass: rgb(255 255 255 / 0.045);
+  --card-rim: rgb(255 255 255 / 0.2);
+  --card-shade: rgb(0 0 0 / 0.35);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Sans JP", ui-monospace, "SF Mono", Menlo, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-warm: var(--warm);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; scrollbar-width: none; }
+  ::-webkit-scrollbar { display: none; }
+  body { @apply bg-background font-sans text-foreground antialiased; }
+  html { overscroll-behavior-y: contain; } /* pulling down is the front page's refresh */
+  button { cursor: pointer; }
+}
+
+
+/* ═══ Cards ═══ */
+
+/* A card's stories load in top to bottom; --i is the story's place on it. */
+.row-in { animation: row-in 260ms var(--ease-spring) backwards; animation-delay: calc(var(--i, 0) * 25ms); }
+@keyframes row-in { from { opacity: 0; translate: 0 6px; } }
+
+/* Frosted glass over the figure, which lorenz.js draws out of focus behind it. */
+.glass { position: relative; border-radius: 20px; }
+.glass::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--card-rim) 35%, transparent), transparent 180px), var(--card-glass);
+  /* Light catches the top edge, and a little the bottom one. */
+  box-shadow: inset 0 1px 1px var(--card-rim), inset 0 -1px 1px color-mix(in srgb, var(--card-rim) 40%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--card-rim) 55%, transparent), inset 0 0 18px color-mix(in srgb, var(--card-rim) 25%, transparent),
+    0 0 0 0.5px var(--card-shade), 0 10px 28px -10px var(--card-shade);
+}
+/* While you hold a card it covers what's under it. */
+.glass.held::before { background: color-mix(in srgb, var(--background) 88%, transparent); box-shadow: 0 0 0 1.5px var(--warm), 0 24px 50px -12px var(--card-shade); }
+
+
+/* ═══ The topic map (lib/topic-map.ts) ═══ */
+
+.map-links line { stroke: color-mix(in srgb, var(--warm) 35%, transparent); stroke-width: 1; transition: stroke 200ms ease, opacity 200ms ease; }
+.map-topic, .map-source { position: absolute; top: 0; left: 0; border-radius: 50%; }
+/* A little more to hover than the dot itself: the small ones are hard to catch. */
+.map-topic::before, .map-source::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
+.map-topic {
+  width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  background: var(--warm);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--warm) 18%, transparent);
+  animation: point-in 400ms var(--ease-spring) backwards;
+  cursor: pointer;
+  transition: box-shadow 200ms ease, opacity 200ms ease, background-color 200ms ease;
+}
+.map-name { position: absolute; top: 18px; left: 50%; translate: -50%; font-size: 12px; font-weight: 500; white-space: nowrap; }
+/* point-in stays first: without it, losing .waiting would start it over and the point would shrink to nothing. */
+.map-topic.waiting { animation: point-in 400ms var(--ease-spring) backwards, point-wait 1.2s ease-in-out infinite alternate; }
+.map-source {
+  --size: 8px;
+  width: var(--size); height: var(--size); margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  background: color-mix(in srgb, var(--muted-foreground) 70%, var(--warm));
+  cursor: pointer;
+  animation: point-in 300ms ease-out backwards;
+  transition: opacity 300ms ease, scale 200ms var(--ease-spring), background-color 200ms ease;
+}
+.map-source.leaving { opacity: 0; }
+/* Left out (a click): a ring instead of a dot. */
+.map-topic.off { background: var(--background); box-shadow: inset 0 0 0 2px var(--warm); }
+.map-source.off, .map-source.off.lit { background: var(--background); box-shadow: inset 0 0 0 1.5px var(--muted-foreground); }
+/* Hovering a point lights it and what it's tied to; the rest steps back. */
+.map-focused :is(.map-topic, .map-source):not(.lit) { opacity: 0.35; }
+.map-focused .map-links line:not(.lit) { opacity: 0.25; }
+.map-links line.lit { stroke: color-mix(in srgb, var(--warm) 80%, transparent); }
+.map-topic.lit { box-shadow: 0 0 0 10px color-mix(in srgb, var(--warm) 28%, transparent); }
+.map-source.lit { scale: 1.4; background: var(--warm); }
+@keyframes point-in { from { scale: 0; } }
+@keyframes point-wait { to { opacity: 0.35; } }
+
+
+/* ═══ Theme switch: a blind that drops (to dark) or rolls up (to light) ═══ */
+
+/* Everything takes its new colours at once, or links and buttons would fade behind the blind. */
+[data-theme-transition] *, [data-theme-transition] *::before, [data-theme-transition] *::after { transition: none !important; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+[data-theme-transition="down"]::view-transition-new(root) { animation: theme-drop 640ms cubic-bezier(0.45, 0, 0.2, 1) both; }
+[data-theme-transition="up"]::view-transition-old(root) { z-index: 1; animation: theme-lift 640ms cubic-bezier(0.45, 0, 0.2, 1) both; }
+@keyframes theme-drop { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
+@keyframes theme-lift { from { clip-path: inset(0); } to { clip-path: inset(0 0 100%); } }
+
+
+/* ═══ Reduced motion ═══ */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

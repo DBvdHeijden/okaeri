@@ -1,7 +1,7 @@
 """Try out the article embeddings: the feed items nearest to a query or to another article.
 
 uv run scripts/similar.py "some query text"
-uv run scripts/similar.py --item <id>    # the id from /r/<id>
+uv run scripts/similar.py --item <id>    # an id from /api/stories/all
 """
 
 import argparse
@@ -26,7 +26,7 @@ if bool(args.query) == bool(args.item):
 
 store = open_store(default_path())
 vectors = stored_vectors(store)
-feed = [a for a in store.articles({i: BY_ID[i] for i in settings.enabled_sources() if i in BY_ID}) if a.key in vectors]
+feed = [a for a in store.articles({i: BY_ID[i] for i in settings.following() if i in BY_ID}) if a.key in vectors]
 
 if args.item:
     article = store.article(args.item, BY_ID)

@@ -40,6 +40,7 @@ A source is one feed. The built-in ones are the catalog. You can add your own.
 - **languages**: code and name.
 
 `catalog/vectors.npz` holds the vector of every source and topic. It is loaded at startup.
+`catalog/vectors.json` holds the same for the browser version.
 
 ## Add a source to the catalog
 
@@ -49,24 +50,23 @@ A source is one feed. The built-in ones are the catalog. You can add your own.
 
 ## Your own feeds
 
-Settings › Sources has **Add your own feed**:
+Settings › Sources has **Add your own** at the top:
 
 1. Type the address of a site or its feed. `find_feed()` in `app/imports.py` fetches it. If it is a page, it
    follows the page's `<link rel="alternate">` to the feed.
 2. Check the name (the feed's title) and pick the kind: Papers, Blogs, News or Forums.
 3. Add. The feed is followed at once. **Remove** on its row takes it out again, also from your topics.
 
-The same panel imports many feeds from an OPML or glance.yml file. These go to
-`catalog/custom_sources.json` and are followed at once. They have `custom: true` and are listed in
-`added_sources` in `settings.json`.
+The same panel imports many feeds from an OPML or glance.yml file. Your feeds are in
+`data/custom_sources.json`, which an update leaves alone, and have `custom: true`.
 
 ## Following
 
-`sources.enabled` in `settings.json` lists the sources you follow. Only these are fetched. The All tab shows all
+`following` in `settings.json` lists the sources you follow. Only these are fetched. All shows all
 of them. A topic shows the ones picked for it.
 
-Settings › Sources lists the ones you follow. A search word, a medium or a field looks through every source in
-your languages.
+Settings › Sources has every source in your languages, in a closed group per kind. The ones you follow come first. A
+search looks through all groups, also by field, like "space".
 
 ## Fetching
 

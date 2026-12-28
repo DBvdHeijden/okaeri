@@ -15,6 +15,21 @@ uv run pytest
 uv run pre-commit install         # once: lint and format on every commit
 ```
 
+The interface is in `web/` and needs Node 22 or newer. okaeri itself serves a built copy of it, in `app/web`:
+
+```sh
+cd web && npm install
+npm run dev:local     # the interface you're editing, on the okaeri that `uv run main.py` started
+npm run build:local   # updates app/web; commit it with your change
+```
+
+The hosted version runs without the Python app. [docs/web.md](docs/web.md) explains it:
+
+```sh
+uv run scripts/publish_stories.py web/public/stories   # today's stories; skip it to work on made-up ones
+cd web && npm run dev                                  # add ?sample to the address for those
+```
+
 On Windows, set variables in PowerShell first, like `$env:OKAERI_DB = "$env:TEMP\x.db"`. The background service there
 only runs on the default port. Windows support is new and lightly tested, so bug reports and fixes from Windows
 users are especially welcome.
@@ -25,7 +40,7 @@ To see what the embeddings consider close:
 
 ```sh
 uv run scripts/similar.py "protein folding"   # feed items nearest to a search query
-uv run scripts/similar.py --item <id>         # nearest to an article; the id is the one in /r/<id>
+uv run scripts/similar.py --item <id>         # nearest to an article; ids are in /api/stories/all
 ```
 
 [docs/](docs/README.md) explains how okaeri works. Start with [docs/architecture.md](docs/architecture.md).
@@ -38,7 +53,7 @@ The full rules are in [AGENTS.md](AGENTS.md). They're written for AI coding agen
 - Standard library first. Add a dependency only when it saves real effort.
 - Comment the *why*, never the *what*.
 - Only handle errors at real boundaries (network, files, user input).
-- No frontend framework and no build step.
+- One interface (`web/`, React) for the installed and the hosted version.
 
 ## Working with AI
 
@@ -62,12 +77,13 @@ Using an AI agent or vibe coding is fine. A lot of okaeri was built that way. Bu
 ## Pull requests
 
 - Branch from `main`, and keep to one change per PR.
-- Commit messages and PR titles are `<type>: <summary>`, like `fix: keep a tab's sort after renaming it`.
+- Commit messages and PR titles are `<type>: <summary>`, like `fix: keep a topic's sort after renaming it`.
   Types: `feat`, `fix`, `docs`, `refactor`, `test`, `ci`, `chore`, `perf`. A hook checks commits
   ([commitizen](https://commitizen-tools.github.io/commitizen/)); CI checks the PR title, which becomes the
   commit on `main`.
 - Say what changed and why. Add a screenshot if it's visible on the page.
-- Run `uv run pytest` before you push. CI runs it and the pre-commit hooks on every PR.
+- Run `uv run pytest` before you push, and after a change in `web/` also `npm test`, `npm run build` and
+  `npm run build:local` there. CI runs them and the pre-commit hooks on every PR.
 
 ## Releases
 

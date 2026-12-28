@@ -11,11 +11,11 @@ OPML = """<opml><body>
 
 
 def test_source_from_url():
-    source = source_from_url("https://www.Example.org/feed.xml", tag="ai")
-    assert source["name"] == source["site"] == "example.org" and source["tags"] == ["ai"]
+    source = source_from_url("https://www.Example.org/feed.xml")
+    assert source["name"] == source["site"] == "example.org" and source["tags"] == []
     assert source["id"].startswith("example-org-") and source["medium"] == "blog"
     other = source_from_url("https://www.example.org/other.xml", name="Other")
-    assert other["id"] != source["id"] and other["name"] == "Other" and other["tags"] == []
+    assert other["id"] != source["id"] and other["name"] == "Other"
     assert source_from_url("example.org/feed")["site"] == "example.org"  # no scheme
     assert source_from_url("https://example.org/feed", medium="forum")["medium"] == "forum"
 

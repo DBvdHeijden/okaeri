@@ -1,14 +1,16 @@
 """Article embeddings with EmbeddingGemma 2, run locally; rank() uses them for Recommended.
 
     python -m app.embed          # embed everything pending, then exit
+    python -m app.embed download # get the model, then exit
     python -m app.embed serve    # embed texts as they come: a JSON list per line on stdin, their vectors on stdout
     python -m app.embed catalog  # write the catalog's vectors to catalog/vectors.npz (scripts/sample_sources.py runs it)
 
-The refresh loop runs the first as a short-lived child process, so the server never holds the model in memory;
-the welcome popup's map runs the second (LiveEmbedder) for the interests you write there.
+The refresh loop runs the first two as short-lived child processes, so the server never holds the model in memory;
+topics.py runs the third (LiveEmbedder) for what you say your topics are about.
 """
 
 import asyncio
+import base64
 import hashlib
 import json
 import logging
@@ -22,7 +24,7 @@ import numpy as np
 
 from app import ROOT, settings
 from app.models import Article, Source
-from app.sources import BY_ID, SOURCES, TAG_DESCRIPTIONS
+from app.sources import BY_ID, ICONS, SOURCES, TAG_DESCRIPTIONS
 from app.store import Store, article_id, default_path, open_store
 
 log = logging.getLogger("okaeri.embed")
@@ -30,19 +32,22 @@ log = logging.getLogger("okaeri.embed")
 # The ONNX export of the 270M text model, 8-bit; vision and audio are separate files we never download.
 REPO = "onnx-community/embeddinggemma-2-ONNX"
 REVISION = "daa72c51243991dfcaf9f9137d2c573d8f7790c0"
-DIMS = 256  # Matryoshka: the model card calls quality near-lossless down to 256
+DIMS = 768  # all of it: 256 found measurably fewer of a topic's sources
 MODEL = f"embeddinggemma-2-text@{DIMS}"  # stored with each vector, so a new model or size re-embeds everything
 BATCH = 16  # faster than 32 and ~600 MB less peak RAM, measured on 200 feed items
 SUMMARY_CHARS = 500
 MODEL_DIR = ROOT / "data" / "models" / "embeddinggemma-2"
+MODEL_BYTES = 346_390_603  # the three files we download, for the progress
 MAX_TOKENS = 256  # the title and the start of the summary carry most of the meaning; caps the peak per batch
 CATALOG_VECTORS = ROOT / "catalog" / "vectors.npz"
+WEB_VECTORS = ROOT / "catalog" / "vectors.json"  # the same for the browser version, which can't read npz
 
 Embedder = Callable[[list[str]], np.ndarray]
 
 
 def load_embedder() -> Embedder:
     """Download the model on first use; returns texts -> unit float32 vectors of DIMS."""
+    os.environ["HF_HUB_DISABLE_XET"] = "1"  # as fast, and Xet's file hardly grows until the end: no progress to show
     # Imported here so the server, which only checks what's pending, never loads them.
     import onnxruntime as ort
     from huggingface_hub import snapshot_download
@@ -102,6 +107,11 @@ def model_downloaded() -> bool:
     return (MODEL_DIR / "onnx" / "model_quantized.onnx_data").exists()
 
 
+def download_progress() -> float:
+    """0 to 1. The files that are still coming in are in there too."""
+    return min(1.0, sum(f.stat().st_size for f in MODEL_DIR.rglob("*") if f.is_file()) / MODEL_BYTES)
+
+
 def document(article: Article) -> str:
     if not article.summary:
         return f"title: none | text: {article.title}"
@@ -111,7 +121,7 @@ def document(article: Article) -> str:
 def pending(store: Store) -> list[Article]:
     """What's in the feed, plus everything with an event (the recommender's training signal), not yet embedded."""
     done = store.embedded_keys(MODEL)
-    feed = store.articles({i: BY_ID[i] for i in settings.enabled_sources() if i in BY_ID})
+    feed = store.articles({i: BY_ID[i] for i in settings.following() if i in BY_ID})
     todo = {a.key: a for a in feed if a.key not in done}
     for key in {e.key for e in store.events()} - done - todo.keys():
         if article := store.article(article_id(key), BY_ID):
@@ -119,7 +129,7 @@ def pending(store: Store) -> list[Article]:
     return list(todo.values())
 
 
-# Texts that aren't stories: the topics you wrote in the welcome popup, and the catalog it's matched against (sources, topics).
+# Texts that aren't stories: what you say your topics are about, and the catalog that's matched against (sources, fields).
 # Stored with the story vectors, keyed by the text itself, so a changed text gets a vector of its own.
 def text_key(text: str) -> str:
     return "okaeri:" + hashlib.sha1(text.encode()).hexdigest()[:16]
@@ -127,6 +137,12 @@ def text_key(text: str) -> str:
 
 def about_document(about: str) -> str:
     return f"task: search result | query: {about}"  # EmbeddingGemma's prompt for a query, matched against documents
+
+
+def phrases(topic: dict) -> list[str]:
+    """What a topic is about, or its name when it doesn't say."""
+    about = [" ".join(phrase.split())[:300] for phrase in topic["about"]]
+    return list(dict.fromkeys(filter(None, about))) or [topic["name"]]
 
 
 def source_document(source: Source) -> str:
@@ -140,14 +156,20 @@ def topic_document(topic: str) -> str:
     return f"title: {topic} | text: {TAG_DESCRIPTIONS[topic]}"
 
 
+def icon_document(icon: str) -> str:
+    return f"title: none | text: {ICONS[icon]}"
+
+
 def catalog_texts() -> list[str]:
     # Not your own sources: these vectors ship with the repo, and yours are private.
-    return [source_document(s) for s in SOURCES if not s.custom] + [topic_document(t) for t in TAG_DESCRIPTIONS]
+    sources = [source_document(s) for s in SOURCES if not s.custom]
+    return sources + [topic_document(t) for t in TAG_DESCRIPTIONS] + [icon_document(i) for i in ICONS]
 
 
 def pending_texts(store: Store) -> list[str]:
     yours = [source_document(s) for s in SOURCES if s.custom]
-    texts = [about_document(a) for a in settings.about()] + catalog_texts() + yours
+    topics = [t for t in settings.load()["topics"] if not t["builtin"]]
+    texts = [about_document(p) for t in topics for p in phrases(t)] + catalog_texts() + yours
     done = store.embedded_keys(MODEL)
     return [t for t in texts if text_key(t) not in done]
 
@@ -158,8 +180,27 @@ def write_catalog_vectors(embed: Embedder) -> None:
     np.savez_compressed(CATALOG_VECTORS, model=MODEL, keys=[text_key(t) for t in texts], vectors=vectors)
 
 
+def write_web_vectors() -> None:
+    from app.topics import field_ring  # here: app.topics imports this module
+
+    # A byte per number, by the vector's own largest: a quarter of the size, and as good for finding what's close.
+    vectors = np.load(CATALOG_VECTORS)["vectors"]
+    scaled = np.round(vectors / np.abs(vectors).max(axis=1, keepdims=True) * 127).astype(np.int8)
+    packed = [base64.b64encode(row.tobytes()).decode() for row in scaled]
+    ids, topics = [s.id for s in SOURCES if not s.custom], list(TAG_DESCRIPTIONS)
+    icons = len(ids) + len(topics)  # where they start
+    ring = field_ring(vectors[len(ids) : icons]).round(4).tolist()  # where each topic sits on the welcome popup's map
+    web = {
+        "model": MODEL,
+        "sources": dict(zip(ids, packed)),
+        "topics": {t: {"vector": v, "at": at} for t, v, at in zip(topics, packed[len(ids) : icons], ring, strict=True)},
+        "icons": dict(zip(ICONS, packed[icons:], strict=True)),
+    }
+    WEB_VECTORS.write_text(json.dumps(web, indent=1) + "\n", encoding="utf-8")
+
+
 def load_catalog_vectors(store: Store) -> None:
-    """Shipped with the repo, so the welcome popup's map is there without embedding ~100 texts first (~40 s, and longer at
+    """Shipped with the repo, so topics find their sources without embedding ~100 texts first (~40 s, and longer at
     low priority). A text changed since has no vector here; the refresh loop embeds it as usual."""
     shipped = np.load(CATALOG_VECTORS)
     if shipped["model"] != MODEL:
@@ -171,7 +212,7 @@ def load_catalog_vectors(store: Store) -> None:
 
 def embed_new(store: Store, embed: Embedder) -> None:
     started = time.monotonic()
-    texts = pending_texts(store)  # first: they're few, and the welcome popup is waiting for them
+    texts = pending_texts(store)  # first: they're few, and the topics start from them
     for start in range(0, len(texts), BATCH):
         batch = texts[start : start + BATCH]
         store.save_embeddings(MODEL, [(text_key(t), v.tobytes()) for t, v in zip(batch, embed(batch))])
@@ -246,7 +287,11 @@ class LiveEmbedder:
 if __name__ == "__main__":
     if sys.argv[1:] == ["serve"]:
         serve()
+    elif sys.argv[1:] == ["download"]:
+        logging.basicConfig(level=logging.INFO)
+        load_embedder()
     elif sys.argv[1:] == ["catalog"]:
         write_catalog_vectors(load_embedder())
+        write_web_vectors()
     else:
         main()

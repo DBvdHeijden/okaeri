@@ -47,6 +47,17 @@ def article(key: str, source_id: str = "jvns", hours_ago: float = 1, **kw) -> Ar
     )
 
 
+def topic(name: str, sources: list[str] | None = None, about: list[str] | None = None, **kw) -> dict:
+    """As in settings.json; its id is its name."""
+    shown = {"builtin": None, "hidden": False, "sort": "recommended"}
+    return {"id": name, "name": name, "about": about or [], "sources": sources or [], **shown, **kw}
+
+
+def set_topics(*topics: dict) -> None:
+    first, *_, last = settings.load()["topics"]
+    settings.change(topics=[first, *topics, last])
+
+
 def embed(store: Store, vectors: dict[str, list[float]]) -> None:
     """Store made-up vectors, as the embedding model would its own."""
     import numpy as np

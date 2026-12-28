@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="A calm homepage for science and tech news, on the topics you choose." />
+    <!-- An installed okaeri that updates itself comes here from its old pages, which would otherwise swap in only parts. -->
+    <meta name="turbo-visit-control" content="reload" />
+    <title>okaeri</title>
+    <link rel="preload" href="../app/static/fonts/plex-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      // Before anything is drawn, so a dark page doesn't blink white.
+      const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+      const older = document.cookie.match(/\btheme=(dark|light)/)?.[1]; // picked in v0.3.0 or before
+      document.documentElement.dataset.theme = localStorage.getItem("okaeri.theme") ?? older ?? (dark ? "dark" : "light");
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

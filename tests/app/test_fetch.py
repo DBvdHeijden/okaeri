@@ -262,6 +262,7 @@ def test_refresh_carries_on_past_a_failing_feed(store, monkeypatch):
     arxiv = [s for s in BY_ID.values() if "export.arxiv.org" in s.url][:2]  # one host: one after the other
     asyncio.run(fetch.refresh(store, [BY_ID["jvns"], BY_ID["simonw"], *arxiv]))
     assert sorted(fetched) == sorted(["jvns", "simonw", *(s.id for s in arxiv)])
+    assert store.feed_errors(fetched) == {"jvns": "Couldn't read its feed."} and store.feed_errors([]) == {}
     assert store.last_fetch()[1] == 1 and not store.pending(fetched)
 
 
@@ -278,35 +279,61 @@ class Child:
         self.killed = True
 
 
-def run_embed(store, monkeypatch, child: Child, pending: bool = True) -> tuple[fetch.Refresher, list]:
-    started = []
+def run_embed(store, monkeypatch, child: Child, pending: bool = True, model: bool = True):
+    started, changes = [], []
 
     async def start(*args, **kwargs):
-        started.append(args)
+        started.append(args[2:])
         return child
 
+    async def find_sources():
+        return False
+
     monkeypatch.setattr(asyncio, "create_subprocess_exec", start)
-    monkeypatch.setattr(fetch, "model_downloaded", lambda: True)
+    monkeypatch.setattr(fetch, "find_sources", find_sources)
+    monkeypatch.setattr(fetch, "model_downloaded", lambda: model)
     monkeypatch.setattr(fetch, "pending", lambda store: ["a story"] if pending else [])
     monkeypatch.setattr(fetch, "pending_texts", lambda store: [])
     monkeypatch.setattr(fetch, "EMBED_TIMEOUT_SECONDS", 0.01)
-    refresher = fetch.Refresher(store, BY_ID)
+    refresher = fetch.Refresher(store, BY_ID, lambda *what: changes.extend(what))
     asyncio.run(refresher.embed())
-    return refresher, started
+    return refresher, started, changes
 
 
 def test_embedding_runs_in_a_child_when_something_is_pending(store, monkeypatch):
-    _, started = run_embed(store, monkeypatch, Child(0), pending=False)
-    assert not started and store.last_embed_run() is None
-    refresher, started = run_embed(store, monkeypatch, Child(0))
-    assert started[0][1:] == ("-m", "app.embed") and store.last_embed_run()[1] == "ok" and not refresher.embedding
+    _, started, changes = run_embed(store, monkeypatch, Child(0), pending=False)
+    assert not started and not changes and store.last_embed_run() is None
+    refresher, started, changes = run_embed(store, monkeypatch, Child(0))
+    assert started == [("app.embed",)] and changes == ["stories"]
+    assert store.last_embed_run()[1] == "ok" and not refresher.child
 
 
-def test_a_failed_embedding_waits_before_the_next_try(store, monkeypatch):
-    refresher, started = run_embed(store, monkeypatch, Child(3))
+def test_the_model_comes_first(store, monkeypatch):
+    _, started, _ = run_embed(store, monkeypatch, Child(0), model=False)
+    assert started == [("app.embed", "download"), ("app.embed",)]
+    refresher, started, _ = run_embed(store, monkeypatch, Child(1), model=False)
+    assert started == [("app.embed", "download")] and refresher.failed()  # nothing to embed with
+
+
+def test_topics_that_get_their_sources_have_them_fetched_at_once(store, monkeypatch):
+    refresher, _, changes = run_embed(store, monkeypatch, Child(0), pending=False)
+
+    async def find_sources():
+        return True
+
+    monkeypatch.setattr(fetch, "find_sources", find_sources)
+    asyncio.run(refresher.embed())
+    assert changes == ["settings", "stories"] and refresher.wake.is_set()
+
+
+def test_a_failed_embedding_waits_before_the_next_try_unless_you_ask(store, monkeypatch):
+    refresher, started, _ = run_embed(store, monkeypatch, Child(3))
     assert store.last_embed_run()[1] == "failed (exit code 3)"
     asyncio.run(refresher.embed())
     assert len(started) == 1
+    refresher.try_again()
+    asyncio.run(refresher.embed())
+    assert len(started) == 2 and refresher.fetched.is_set()
 
 
 def test_an_embedding_that_hangs_is_stopped(store, monkeypatch):
@@ -315,9 +342,9 @@ def test_an_embedding_that_hangs_is_stopped(store, monkeypatch):
     assert child.killed and store.last_embed_run()[1].startswith("timed out")
 
 
-def test_the_refresh_loop_fetches_what_is_due_and_survives_a_bad_cycle(store, monkeypatch):
-    settings.set_enabled_sources(["jvns", "no-longer-in-the-catalog"])
-    cycles = []
+def test_the_refresher_fetches_what_is_due_and_survives_a_bad_cycle(store, monkeypatch):
+    settings.change(following=["jvns", "no-longer-in-the-catalog"])
+    cycles, embeds, changes = [], [], []
 
     async def refresh(store, due):
         cycles.append([s.id for s in due])
@@ -326,24 +353,31 @@ def test_the_refresh_loop_fetches_what_is_due_and_survives_a_bad_cycle(store, mo
         store.save_fetch("jvns", [], None, None)
 
     async def embed(self):
-        if len(cycles) == 3:
-            raise asyncio.CancelledError  # as when the server stops
+        embeds.append(self.fetching)
+        await asyncio.sleep(60)  # a long one doesn't hold up the fetching
 
     monkeypatch.setattr(fetch, "refresh", refresh)
     monkeypatch.setattr(fetch.Refresher, "embed", embed)
     monkeypatch.setattr(fetch, "TICK_SECONDS", 0.01)
 
     async def run():
-        refresher = fetch.Refresher(store, BY_ID)
+        refresher = fetch.Refresher(store, BY_ID, lambda *what: changes.extend(what))
         loop = asyncio.create_task(refresher.run())
-        await asyncio.sleep(0.05)  # the failed cycle, then one that fetches
-        monkeypatch.setattr(store, "due", lambda selected: selected)  # due again
+        await asyncio.sleep(0.1)  # the failed cycle, then one that fetches
+        monkeypatch.setattr(store, "due", lambda selected: selected if len(cycles) < 3 else [])  # due again
         refresher.wake.set()
-        with pytest.raises(asyncio.CancelledError):
-            await loop
+        await asyncio.sleep(0.1)
+        loop.cancel()
 
     asyncio.run(run())
-    assert cycles == [["jvns"], ["jvns"], ["jvns"]]
+    assert cycles == [["jvns"]] * 3 and embeds == [False] and changes == ["stories", "stories"]
+
+
+def test_what_went_wrong_is_short():
+    answer = httpx.HTTPStatusError("a long story", request=None, response=httpx.Response(403))
+    assert fetch.what_went_wrong(answer) == "The site answered with an error (403)."
+    assert fetch.what_went_wrong(httpx.ConnectTimeout("")) == "The site didn't answer."
+    assert fetch.what_went_wrong(ValueError("unparseable feed")) == "Couldn't read its feed."
 
 
 def test_entries_without_a_title_are_skipped():

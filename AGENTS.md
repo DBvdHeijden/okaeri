@@ -3,7 +3,7 @@
 How to work on okaeri, for AI coding agents and the people steering them.
 
 Okaeri: a minimal localhost homepage for science & tech feeds.
-Python + FastAPI + Jinja2, SQLite, vanilla JS. One repo, one process, `uv run main.py`.
+Python + FastAPI + SQLite, and a React interface that comes already built. One process, `uv run main.py`.
 How it works: `docs/README.md` lists the pages. Start with `docs/architecture.md`.
 Run `uv run pytest` before you call a change done.
 
@@ -30,23 +30,28 @@ Run `uv run pytest` before you call a change done.
 
 ## Frontend
 
-- Server-rendered templates. No framework, no build step.
-- One main script (`app/static/app.js`), one `init…` function per feature; the welcome map is in `map.js`. Pages must work without them.
-- Animate size and position with `move()` (one spring); fades stay plain CSS. No other animation code.
-- CSS variables for colors; one stylesheet.
-- No new vendored library without asking. Turbo and Motion are the two we have.
-- How it's organised: `docs/frontend.md`.
+`web/` is the one interface: React, TypeScript, Vite, Tailwind and shadcn/ui. The app you install and the hosted version are
+built from it. `docs/frontend.md` explains how it's organised.
+
+- Components from shadcn/ui live in `web/src/components/ui` and are ours to change. Use one before writing your own.
+- Everything goes through the interface in `web/src/data/types.ts`. Components never fetch, rank or store.
+- Colours are the CSS variables in `web/src/index.css`, under shadcn's names.
+- Movement is Motion with the spring set in `main.tsx`; fades and hovers are CSS.
+- `data/engine/rank.ts` and `topics.ts` are ports of `app/rank.py` and `app/topics.py`. Change them together, then run `npm test`; `docs/web.md` has the steps.
+- Run `npm run build` in `web/` before you call a change done: it checks the types too. Then run `npm run build:local` and
+  commit `app/web` along with the change.
+- Try it on real stories: `uv run main.py`, and `npm run dev:local` in `web/`.
 
 ## Structure
 
-- Ranking always goes through `rank()` in `app/rank.py`; never rank in routes or templates. Keep `docs/ranking.md` in step.
+- Ranking always goes through `rank()` in `app/rank.py`; never rank in routes. Keep `docs/ranking.md` in step.
 - SQL lives in plain strings near where it's used. No ORM.
 
 ## Docs
 
 - `docs/` describes how okaeri works now. When a change makes a page wrong, fix the page in the same change:
-  a route (`routes.md`), a settings key (`settings.md`), the catalog or fetching (`sources.md`), the popup, topics
-  or guide (`topics.md`), templates, script or styles (`frontend.md`).
+  a route (`routes.md`), a settings key (`settings.md`), the catalog or fetching (`sources.md`), the popup
+  or topics (`topics.md`), the interface (`frontend.md`).
 - Write them plainly: short sentences, tables and lists, for a developer who hasn't seen the code.
 - Don't add a new page unless asked.
 

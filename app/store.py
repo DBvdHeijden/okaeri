@@ -27,7 +27,7 @@ SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS items (
     source_id      TEXT NOT NULL,
     key            TEXT NOT NULL,
-    id             TEXT NOT NULL,  -- article_id(key), for /r/{{id}} and /hide/{{id}}
+    id             TEXT NOT NULL,  -- article_id(key), for the page's addresses
     url            TEXT NOT NULL,
     title          TEXT NOT NULL,
     summary        TEXT NOT NULL DEFAULT '',
@@ -55,7 +55,7 @@ DROP TABLE IF EXISTS selected_sources;
 {EVENTS};
 CREATE INDEX IF NOT EXISTS events_key ON events (key);
 
--- One float32 vector per story key and model; model names the dims too, e.g. embeddinggemma-2-text@256.
+-- One float32 vector per story key and model; model names the dims too, e.g. embeddinggemma-2-text@768.
 CREATE TABLE IF NOT EXISTS embeddings (
     key    TEXT NOT NULL,
     model  TEXT NOT NULL,
@@ -213,6 +213,13 @@ class Store:
         """When any feed was last fetched, and how many feeds failed on their last try."""
         with self._conn() as db:
             return db.execute("SELECT max(fetched_at), count(error) FROM feeds").fetchone()
+
+    def feed_errors(self, source_ids: Iterable[str]) -> dict[str, str]:
+        """What went wrong on the last try, for the ones of these sources that failed."""
+        ids = set(source_ids)
+        with self._conn() as db:
+            rows = db.execute("SELECT source_id, error FROM feeds WHERE error IS NOT NULL").fetchall()
+        return {id: error for id, error in rows if id in ids}
 
     def save_error(self, source_id: str, error: str) -> None:
         now = _iso(datetime.now(UTC))

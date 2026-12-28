@@ -1,54 +1,65 @@
 # Routes
 
-All routes are in `app/server.py`. Topic matching is in `app/topics.py`, feed import parsing in `app/imports.py`. Pages return HTML. Forms post and redirect (303). A POST from another site is
-refused (403).
+All routes are in `app/server.py`. The pages use them through `web/src/data/local.ts`. Under `/api` everything is JSON.
+A change (anything but GET) from another site is refused (403).
 
 ## Pages
 
 | Route | Shows |
 |---|---|
-| `GET /` | The homepage: one tab's stories. `tab` picks the tab, `show` the History view (`opened`, `liked`, `hidden`), `welcome=1` opens the welcome popup |
-| `GET /settings` | Settings, as a panel over the homepage. `tab` is the tab drawn behind it; `add=1` opens the popup that adds topics |
-| `GET /r/{id}` | Records an open, then redirects to the story. `to=thread` goes to its discussion |
+| `GET /` | The page. What it shows is in its own part of the address: see [frontend.md](frontend.md) |
+| `GET /assets/...` | Its script, styles and fonts. Their names change with their contents, so browsers keep them |
+| `GET /settings` | Redirects to `/?settings=general`. Settings was here up to v0.3.0 |
+| `GET /favicon.svg`, `GET /favicon.ico` | The icon |
+
+## What's new
+
+| Route | Does |
+|---|---|
+| `GET /api/status` | What goes on in the background, and a number for the settings, stories, sources and updates. The page loads what has another number than before |
 
 ## Stories
 
 | Route | Does |
 |---|---|
-| `POST /rate/{id}` | `rating=up` likes a story, `none` takes the like back |
-| `POST /hide/{id}` | Hides a story |
-| `POST /unhide/{id}` | Shows it again |
-| `POST /sort/{tab}` | Sets a tab's sort: `latest` or `recommended` |
-| `POST /history/clear` | Deletes every event |
+| `GET /api/stories/{topic}` | A topic's stories, in its sort. For `history`, `view` picks `opened`, `liked` or `hidden`. A topic that isn't there has none |
+| `POST /api/stories/{id}/opened` | Records an open |
+| `POST /api/stories/{id}/like` | `on`: likes a story, or takes the like back |
+| `POST /api/stories/{id}/hide` | `on`: hides a story, or shows it again |
+| `DELETE /api/history` | Deletes every event |
 
 ## Settings
 
 | Route | Does |
 |---|---|
-| `POST /settings` | Saves the whole Settings form. The script posts it after every change |
-| `POST /topics` | Adds topics from Settings: `about` (topics), `drop` (sources clicked away), `media` (kinds of source to look among) |
-| `POST /sources/find` | Finds the feed behind an address (`url`): the feed itself, or the one its page links to. Returns its URL and title as JSON |
-| `POST /sources/add-url` | Adds a feed (`url`, `name`, `medium`) and follows it. Returns JSON |
-| `POST /sources/remove/{id}` | Removes a feed you added, also from your topics |
-| `POST /sources/import-file` | Imports an OPML or glance.yml file. Returns JSON |
-| `POST /start-over` | Resets `settings.json` and takes back likes and hides |
-| `POST /update/check` | Asks GitHub for the latest release and remembers the answer for Settings. `quiet`: Settings asking by itself, which says nothing when GitHub can't be reached |
-| `POST /update` | Starts the update to the release the last check found |
-| `GET /version` | The installed version, as text. The page polls it while okaeri restarts |
+| `GET /api/settings` | `settings.json` |
+| `PATCH /api/settings` | Changes the keys you send, and leaves the others. Dropping a language unfollows its sources |
+| `POST /api/start-over` | Resets `settings.json` and takes back likes and hides |
 
-## Welcome popup and guide
+## Topics
 
 | Route | Does |
 |---|---|
-| `GET /welcome/map` | The sources for the popup's map, as JSON. 503 while the model or vectors are not ready |
-| `POST /welcome/place` | Embeds one topic (`text`). Returns where it goes on the map and the sources near it, of the kinds in `media` if given |
-| `POST /welcome` | Saves the popup's answer: `about` (topics), `drop` (sources clicked away), `media` (kinds of source), or `skip` |
-| `POST /guide/done` | Hides the setup guide |
+| `POST /api/place` | Embeds one phrase (`text`). Returns where it goes on the map and the sources about it, of the kinds in `media` |
+| `POST /api/icon` | The icon that fits a topic (`name`, `about`), or null when none is close |
+| `POST /api/topics` | Adds topics (`name`, `about`, `sources`) and follows their sources. Waits up to 4 seconds for the first stories |
+| `POST /api/model` | Tries again to get the model, after that failed |
 
-## Other
+## Sources
 
 | Route | Does |
 |---|---|
-| `GET /progress` | One line of text on background work (fetching, embedding), for Settings |
-| `GET /favicon.ico` | Redirects to the SVG favicon |
-| `GET /static/...` | Static files, cached by the browser. Templates add a version to the URL |
+| `GET /api/sources` | The sources in your languages, and your own feeds |
+| `POST /api/feeds/find` | Finds the feed behind an `address`: the feed itself, or the one its page links to |
+| `POST /api/feeds` | Adds a feed (`url`, `name`, `medium`) and follows it |
+| `POST /api/feeds/import` | Adds the feeds in an OPML or glance.yml file. Returns how many |
+| `DELETE /api/feeds/{id}` | Removes a feed you added, also from your topics |
+
+## Updates
+
+| Route | Does |
+|---|---|
+| `GET /api/updates` | The installed version, and what the last look for a newer one found |
+| `POST /api/updates/check` | Asks GitHub for the latest release. `quiet`: Settings asking by itself, which says nothing when GitHub can't be reached |
+| `POST /api/updates/install` | Starts the update to the release the last check found |
+| `GET /version` | The installed version, as text. A page of v0.3.0 or before asks this while it updates |
