@@ -28,11 +28,11 @@ export function Welcome({ byList }: { byList: boolean }) {
             <DialogTitle className="text-2xl tracking-[-0.02em]">Welcome to okaeri</DialogTitle>
             <DialogDescription asChild className="space-y-3 text-base">
               <div>
-                <p>okaeri is a homepage for science and tech news. Tell it what you like to read about, and it finds sources and collects their new stories.</p>
-                <p>A small AI model matches stories to your topics, and okaeri learns from what you open and like. All of that runs locally, on your own computer.</p>
+                <p>Hi! Thanks for trying out okaeri, an AI-powered news aggregator mostly for tech and science (for now). You can start by writing out some topics that interest you, and it sets up your personal homepage. Over time it learns what interests you and puts those stories first.</p>
+                <p>It's built with ownership in mind. Ranking happens locally, and you can control your own algorithm.</p>
                 <p>
-                  okaeri is open source. Ideas and code are welcome
-                  on <a href="https://github.com/DBvdHeijden/okaeri" target="_blank" rel="noreferrer" className="text-foreground underline underline-offset-4">GitHub</a>.
+                  okaeri is open source. You can check us out, or contribute,
+                  over at <a href="https://github.com/DBvdHeijden/okaeri" target="_blank" rel="noreferrer" className="text-foreground underline underline-offset-4">GitHub</a>.
                 </p>
               </div>
             </DialogDescription>
