@@ -352,7 +352,7 @@ async def add_topics(new: list[NewTopic]) -> None:
     follows = settings.following()
     if picked and settings.load()["guide"] == "welcome":
         follows = [i for i in follows if i in BY_ID and BY_ID[i].custom]
-        if model_downloaded():
+        if len(added) > 1 and model_downloaded():
             follows += topics.best_per_field(
                 await topics.vectors_for([p for t in added if t["sources"] for p in phrases(t)])
             )

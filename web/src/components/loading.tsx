@@ -6,19 +6,19 @@ const LONG_MS = 30_000; // then you may go on while it downloads
 
 interface LoadingProps {
   model: Status["model"];
+  percent: number;
   onAhead: () => void; // on to the popups, the model comes later
   onList: () => void; // on without the model
 }
 
 // The very first screen: the model downloads, and the figure behind this draws itself along with it.
-export function Loading({ model, onAhead, onList }: LoadingProps) {
+export function Loading({ model, percent, onAhead, onList }: LoadingProps) {
   const [long, setLong] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setLong(true), LONG_MS);
     return () => clearTimeout(timer);
   }, []);
   const failed = model.state === "failed";
-  const percent = Math.round(model.progress * 100);
   return (
     // In a wide window the figure reaches down to here: it fades out behind the words.
     <main className="fixed bottom-0 left-1/2 flex w-[min(100%,680px)] -translate-x-1/2 flex-col items-center bg-[radial-gradient(closest-side,var(--background)_45%,transparent)] px-6 pt-10 pb-[max(24px,5dvh)] text-center duration-1000 animate-in fade-in-0">
@@ -40,7 +40,7 @@ export function Loading({ model, onAhead, onList }: LoadingProps) {
         ) : (
           <>
             <span role="progressbar" aria-label="Downloading the model" aria-valuenow={percent} className="font-mono text-[13px] text-warm tabular-nums">
-              {percent < 100 && model.state !== "unsupported" ? `${percent}%` : "Almost there"}
+              {model.state === "unsupported" ? "Almost there" : `${percent}%`}
             </span>
             {long && percent < 100 && <Button variant="ghost" size="sm" className="ml-2 text-muted-foreground duration-500 animate-in fade-in-0" onClick={onAhead}>Go on while it downloads</Button>}
           </>

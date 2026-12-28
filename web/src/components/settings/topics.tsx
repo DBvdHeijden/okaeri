@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MAX_TOPICS, okaeri, type Settings, type Topic, useLive } from "@/data";
 import { go } from "@/lib/address";
+import { topicsOf } from "@/lib/topics";
 import { cn } from "@/lib/utils";
 import { count } from "@/lib/words";
 
@@ -20,7 +21,8 @@ const unnamed: Draft = { id: NEW, name: "", about: [], sources: [], typing: fals
 // Your topics, the open one beside them, and a new one in the same place.
 export function Topics({ settings, status }: SectionProps) {
   const sources = useLive(["sources"], okaeri.sources);
-  const { topics, following } = settings;
+  const { following } = settings;
+  const topics = topicsOf(settings);
   const own = topics.filter((t) => !t.builtin);
   const [picked, setPicked] = useState(own[0]?.id ?? NEW);
   const [opened, setOpened] = useState<string[]>([]); // they stay around: one may still be looking for sources, and its map stays as it was
@@ -29,7 +31,7 @@ export function Topics({ settings, status }: SectionProps) {
   const [adding, setAdding] = useState(false); // the first stories may take a few seconds
   const { state } = status.model;
   const shown = picked === NEW && draft ? NEW : (topics.find((t) => t.id === picked) ?? own[0] ?? topics[0]).id;
-  const taken = (id: string, name: string) => topics.some((t) => t.id !== id && same(t.name, name));
+  const taken = (id: string, name: string) => settings.topics.some((t) => t.id !== id && same(t.name, name));
 
   // One change after the other, each on what the last one left.
   const queue = useRef(Promise.resolve());
@@ -46,7 +48,8 @@ export function Topics({ settings, status }: SectionProps) {
     await save((now) => ({ topics: now.topics.filter((t) => t.id !== topic.id) }));
     toast(`${topic.name} deleted`, { action: { label: "Undo", onClick: () => save((now) => ({ topics: now.topics.toSpliced(-1, 0, topic) })) } });
   };
-  // What you change in a topic is saved at once. A source in a topic is one you follow.
+  // What you change in a topic is saved at once. A source in a topic is one you follow. One you leave out stays in All, if
+  // that shows.
   const edit = useCallback((next: Draft) => save((now) => {
     const old = now.topics.find((t) => t.id === next.id);
     if (!old || !next.name || next.typing) return {};
@@ -55,7 +58,8 @@ export function Topics({ settings, status }: SectionProps) {
     const kept = !next.busy && next.sources.toSorted().join() !== old.sources.toSorted().join() ? next.sources : old.sources;
     const topic = { ...old, name: free ? next.name : old.name, about: reworded ? next.about : old.about, sources: kept };
     if (JSON.stringify(topic) === JSON.stringify(old)) return {};
-    return { following: [...new Set([...now.following, ...topic.sources])], topics: now.topics.map((t) => (t === old ? topic : t)) };
+    const all = topicsOf(now).some((t) => t.builtin === "all");
+    return { following: [...new Set([...(all ? now.following : []), ...topic.sources])], topics: now.topics.map((t) => (t === old ? topic : t)) };
   }), [save]);
 
   const follow = (ids: string[], on: boolean) => save((now) => {
@@ -95,7 +99,7 @@ export function Topics({ settings, status }: SectionProps) {
               <div inert={shown !== NEW} className={cn("absolute inset-0 flex flex-col p-4 sm:p-5", shown !== NEW && AWAY)}>
                 {byList || state === "unsupported" ? (
                   <FieldPicker
-                    max={MAX_TOPICS - own.length} taken={topics.map((t) => t.name)} sources={sources} cancel="Cancel" onCancel={stop} onDone={added}
+                    max={MAX_TOPICS - own.length} taken={settings.topics.map((t) => t.name)} sources={sources} cancel="Cancel" onCancel={stop} onDone={added}
                     done={(n) => (n ? `Add ${count(n, "topic")}` : "Add")}
                   />
                 ) : (

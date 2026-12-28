@@ -1,3 +1,4 @@
+import { ChevronDownIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Actions, Screen } from "@/components/screen";
@@ -7,6 +8,7 @@ import { TopicIcon } from "@/components/topic-icon";
 import { Button } from "@/components/ui/button";
 import { type HistoryView, okaeri, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
 import { openTab } from "@/lib/address";
+import { topicsOf } from "@/lib/topics";
 import { cn } from "@/lib/utils";
 
 const BATCH = 60; // stories drawn at once; more come as you scroll
@@ -34,7 +36,17 @@ export function TopicScreen({ settings, status, topic }: ListProps) {
         </Actions>
       )}
     >
-      <ListCard topic={topic} name={topic.name} action={<SortMenu topic={topic} topics={settings.topics} />} className="mb-5 flex-1">
+      <ListCard
+        topic={topic} name={topic.name} className="mb-5 flex-1"
+        action={(
+          <SortMenu topic={topic}>
+            <Button variant="ghost" size="sm" aria-label={`Sorted by ${topic.sort}`} className="group -mr-2.5 gap-1 font-mono text-[13px] font-normal text-muted-foreground">
+              {topic.sort}
+              <ChevronDownIcon className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+            </Button>
+          </SortMenu>
+        )}
+      >
         {fresh && !lead && <p className="py-3 text-muted-foreground">{emptyWords(topic, status)}</p>}
         <ol className="grid grid-cols-1 gap-x-10 gap-y-6 pt-3 pb-4 md:grid-cols-2 xl:grid-cols-3">
           <AnimatePresence mode="popLayout" initial={false}>
@@ -110,7 +122,7 @@ function ListCard({ topic, name, action, className, children }: { topic?: Topic;
 
 // The way back. With only All there's no front page: its list comes first.
 function Home({ settings, here }: { settings: Settings; here: Topic }) {
-  const topics = settings.topics.filter((t) => !t.hidden && t.builtin !== "history");
+  const topics = topicsOf(settings).filter((t) => !t.hidden && t.builtin !== "history");
   if (!topics.length || topics[0] === here && topics.length === 1) return null;
   return <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => openTab(null)}>{topics.length > 1 ? "Front page" : topics[0].name}</Button>;
 }

@@ -30,8 +30,11 @@ The phrase and every source description are embedded. `related()` in `app/topics
 With kinds unticked, only sources of the ticked kinds are candidates. The same rules then apply among those, so "papers
 only" finds the closest paper sources, not the papers among the closest sources.
 
-The first topics replace the starter sources with their own, plus the best source per field that no topic covers
-(`best_per_field()`), plus feeds you added yourself. Later topics come on top of what you follow.
+The first topics replace the starter sources with their own, plus, with two or more topics, the best source per field
+that no topic covers (`best_per_field()`), plus feeds you added yourself. Later topics come on top of what you follow.
+
+With one topic you follow only its sources, so All would be the same list. It then doesn't show (`topicsOf()` in
+`web/src/lib/topics.ts`), until you add a second topic or follow a source outside the topic.
 
 ## Topics added before the model is here
 
@@ -56,7 +59,7 @@ Settings › Topics lists All, your topics and History, with the open one beside
   Add a source here to follow it without a topic; click one that's in no topic to stop following it.
 - **Hide, move, delete**: in the open topic's menu.
 
-The sort (Latest or Recommended) is set on the topic's own list.
+The sort (Latest or Recommended) is set on the topic's card or its own list.
 
 At most 6 topics. All and History can be hidden, not removed.
 

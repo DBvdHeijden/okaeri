@@ -75,7 +75,7 @@ def sources_about(vector: np.ndarray, media: Collection[str] = ()) -> dict[str, 
 
 def best_per_field(wanted: list[np.ndarray]) -> list[str]:
     """The closest source of each field that phrases (by their vectors) are in, so All has more than the topics' own
-    sources."""
+    sources. Not for a single topic: All only shows when it has more than that."""
     vectors = stored_vectors(store())
     near = {max(TOPICS, key=lambda t: vectors[text_key(topic_document(t))] @ v) for v in wanted}
     keys = {s.id: text_key(source_document(s)) for s in spoken_sources()}
@@ -123,7 +123,8 @@ async def find_sources() -> bool:
     picked = [s for sources in found.values() for s in sources]
     follows = now["following"]
     if picked and follows == settings.starters():  # the first topics replace the starter sources
-        follows = best_per_field([vectors[p] for id, ps in about.items() if found[id] for p in ps])
+        about = {id: ps for id, ps in about.items() if found[id]}
+        follows = best_per_field([vectors[p] for ps in about.values() for p in ps]) if len(about) > 1 else []
     settings.change(
         following=list(dict.fromkeys([*follows, *picked])),
         topics=[t | {"sources": t["sources"] or found.get(t["id"], [])} for t in now["topics"]],

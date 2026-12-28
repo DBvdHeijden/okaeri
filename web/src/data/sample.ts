@@ -201,7 +201,7 @@ export const okaeri: Okaeri = {
     return Object.entries(icons).find(([, what]) => words.some((w) => what.toLowerCase().includes(w)))?.[0] ?? null;
   },
   async addTopics(topics) {
-    const next = { ...settings, guide: "done" as const };
+    const next = { ...settings, following: settings.guide === "welcome" ? [] : settings.following, guide: "done" as const };
     addTopicsTo(next, topics);
     settings = next;
     changed("settings", "stories");

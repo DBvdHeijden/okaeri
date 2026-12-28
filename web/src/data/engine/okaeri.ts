@@ -338,19 +338,21 @@ const loadCatalogVectors = () => (catalogVectors ??= fetch(catalogUrl).then((r) 
 
 const spoken = () => [...ours, ...own].filter((s) => s.custom || settings.languages.includes(s.language));
 
-// The closest source of each field the topics are in, so All has more than the topics' own sources.
+// The closest source of each field the topics are in, so All has more than the topics' own sources. Not for a single
+// topic: All only shows when it has more than that.
 async function bestPerField(topics: NewTopic[]): Promise<string[]> {
   const { sources, fields } = await loadCatalogVectors();
-  const wanted = await Promise.all(topics.filter((t) => t.sources.length).flatMap(phrases).map(phraseVector));
-  if (!wanted.length) return [];
+  const found = topics.filter((t) => t.sources.length);
+  if (found.length < 2) return [];
+  const wanted = await Promise.all(found.flatMap(phrases).map(phraseVector));
   const near = new Set(wanted.map((v) => best(fields, (f) => dot(f.vector, v)).id));
   const closeness = (s: Known) => Math.max(...wanted.map((v) => dot(sources.get(s.id)!, v)));
-  const found = new Map<string, string>(); // "" is for sources in no field, like Hacker News
+  const picked = new Map<string, string>(); // "" is for sources in no field, like Hacker News
   for (const s of spoken().filter((s) => sources.has(s.id)).sort((a, b) => closeness(b) - closeness(a))) {
     const field = s.tags.length ? s.tags.find((t) => near.has(t)) : "";
-    if (field !== undefined && !found.has(field)) found.set(field, s.id);
+    if (field !== undefined && !picked.has(field)) picked.set(field, s.id);
   }
-  return [...found.values()];
+  return [...picked.values()];
 }
 
 async function sourcesAbout(phrase: string, media: Medium[] = []) {

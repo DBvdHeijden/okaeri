@@ -47,6 +47,7 @@ Embedder = Callable[[list[str]], np.ndarray]
 
 def load_embedder() -> Embedder:
     """Download the model on first use; returns texts -> unit float32 vectors of DIMS."""
+    os.environ["HF_HUB_DISABLE_XET"] = "1"  # as fast, and Xet's file hardly grows until the end: no progress to show
     # Imported here so the server, which only checks what's pending, never loads them.
     import onnxruntime as ort
     from huggingface_hub import snapshot_download

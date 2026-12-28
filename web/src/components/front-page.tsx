@@ -1,7 +1,8 @@
-import { ChevronRightIcon, GripVerticalIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { ArrowDownWideNarrowIcon, ChevronRightIcon, GripVerticalIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Actions, Screen } from "@/components/screen";
+import { SortMenu } from "@/components/sort-menu";
 import { CardStory, LeadStory } from "@/components/story-row";
 import { TopicIcon } from "@/components/topic-icon";
 import { Button } from "@/components/ui/button";
@@ -201,9 +202,12 @@ function TopicCard({ card, columns, arranging, topicWith, topicOf, links, onPrev
         {arranging
           ? <Button variant="ghost" size="icon" className="ml-auto text-muted-foreground" aria-label={`Hide ${name}`} onClick={() => onHide(id)}><XIcon /></Button>
           : (
-            <Button variant="ghost" size="icon" title="Other stories" aria-label={`Other stories in ${name}`} onClick={() => onTurn(card)} className="ml-auto text-muted-foreground opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:hidden">
-              <ChevronRightIcon />
-            </Button>
+            <div className="ml-auto flex text-muted-foreground opacity-0 transition-opacity group-hover/card:opacity-100 has-focus-visible:opacity-100 has-data-[state=open]:opacity-100 [@media(hover:none)]:hidden">
+              <SortMenu topic={topicWith(id)}>
+                <Button variant="ghost" size="icon" title="Latest or recommended" aria-label={`${name}, sorted by ${topicWith(id).sort}`}><ArrowDownWideNarrowIcon /></Button>
+              </SortMenu>
+              <Button variant="ghost" size="icon" title="Other stories" aria-label={`Other stories in ${name}`} onClick={() => onTurn(card)}><ChevronRightIcon /></Button>
+            </div>
           )}
       </div>
       <div inert={arranging} className={cn("flex min-h-0 flex-1 pt-1 pr-2 transition-opacity", fit.tall ? "flex-col" : "gap-10", arranging && "opacity-45")}>
