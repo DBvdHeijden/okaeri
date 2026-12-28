@@ -40,15 +40,15 @@ export function CardStory({ story, place, summary, topic, list, links, onPreview
     <motion.li ref={ref} layout="position" exit={{ opacity: 0, transition: { duration: 0.12 } }} className="group/row row-in min-h-[84px]" style={{ "--i": place } as React.CSSProperties}>
       <HoverCard openDelay={350} closeDelay={80} onOpenChange={(isOpen) => onPreview(isOpen && !!story.summary)}>
         <HoverCardTrigger asChild>
-          <div>
-            <a {...link} className={cn(LINK, "line-clamp-2 text-[15px] leading-[1.4]", summary && "font-medium")}>{story.title}</a>
-            {summary && story.summary && <p className="mt-0.5 line-clamp-2 text-sm leading-[1.4] text-muted-foreground">{story.summary}</p>}
-            <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <a {...link} className={cn(LINK, "line-clamp-2 text-[15px] leading-[1.4]", summary && "font-medium")}>{story.title}</a>
+              {summary && story.summary && <p className="mt-0.5 line-clamp-2 text-sm leading-[1.4] text-muted-foreground">{story.summary}</p>}
               {list ? <Meta story={story} view={view ?? null} target={target} onOpen={open} /> : <CardMeta story={story} topic={topic} />}
-              {!view && <Rate story={story} onHide={hide} />}
-              {view === "liked" && <Undo onClick={() => okaeri.like(story.id, false)}>Remove</Undo>}
-              {view === "hidden" && <Undo onClick={() => okaeri.hide(story.id, false)}>Unhide</Undo>}
             </div>
+            {!view && <Rate story={story} onHide={hide} />}
+            {view === "liked" && <Undo onClick={() => okaeri.like(story.id, false)}>Remove</Undo>}
+            {view === "hidden" && <Undo onClick={() => okaeri.hide(story.id, false)}>Unhide</Undo>}
           </div>
         </HoverCardTrigger>
         <Preview story={story} />
@@ -66,12 +66,14 @@ export function LeadStory({ story, tall, topic, full, links }: { story: Story; t
       // Always as high as the longest title and summary, so nothing moves when another story takes its place.
       className={cn("group/row min-w-0", tall && "min-h-[calc(3.24*clamp(28px,3vw,48px)+80px)]")}
     >
-      <a {...link} className={cn(LINK, "line-clamp-3 pb-1 font-semibold text-balance", tall ? "text-[clamp(28px,3vw,48px)] leading-[1.08] tracking-[-0.025em]" : "text-[clamp(19px,1.6vw,24px)] leading-[1.2] tracking-[-0.01em]")}>
-        {story.title}
-      </a>
-      {story.summary && <p className={cn("mt-1 max-w-[60ch] text-[15px] leading-normal text-muted-foreground", tall ? "line-clamp-2" : "line-clamp-1")}>{story.summary}</p>}
-      <div className="mt-1 flex items-center gap-1.5">
-        {full ? <Meta story={story} view={null} target={target} onOpen={open} /> : <CardMeta story={story} topic={topic} />}
+      <div className="flex items-center gap-1.5">
+        <div className="min-w-0 flex-1">
+          <a {...link} className={cn(LINK, "line-clamp-3 pb-1 font-semibold text-balance", tall ? "text-[clamp(28px,3vw,48px)] leading-[1.08] tracking-[-0.025em]" : "text-[clamp(19px,1.6vw,24px)] leading-[1.2] tracking-[-0.01em]")}>
+            {story.title}
+          </a>
+          {story.summary && <p className={cn("my-1 max-w-[60ch] text-[15px] leading-normal text-muted-foreground", tall ? "line-clamp-2" : "line-clamp-1")}>{story.summary}</p>}
+          {full ? <Meta story={story} view={null} target={target} onOpen={open} /> : <CardMeta story={story} topic={topic} />}
+        </div>
         <Rate story={story} onHide={hide} />
       </div>
     </motion.article>
@@ -79,7 +81,7 @@ export function LeadStory({ story, tall, topic, full, links }: { story: Story; t
 }
 
 function Undo({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
-  return <Button variant="ghost" size="xs" className={cn("-my-1 -mr-1.5 ml-auto", QUIET, SHOWN_ON_HOVER)} onClick={onClick}>{children}</Button>;
+  return <Button variant="ghost" size="xs" className={cn("-mr-1.5", QUIET, SHOWN_ON_HOVER)} onClick={onClick}>{children}</Button>;
 }
 
 function CardMeta({ story, topic }: { story: Story; topic?: string }) {
@@ -92,10 +94,11 @@ function CardMeta({ story, topic }: { story: Story; topic?: string }) {
   );
 }
 
-// At the end of the line under a story, as quiet as the button for other stories on top of its card.
+// Right of a story, halfway its text, as quiet as the buttons on top of its card. Always as wide as both buttons, so the
+// title doesn't wrap differently once you like it.
 function Rate({ story, onHide }: { story: Story; onHide: () => void }) {
   return (
-    <div className="-my-1 -mr-1.5 ml-auto flex shrink-0">
+    <div className="-mr-1.5 flex w-12 shrink-0 justify-end">
       {/* Like is last: once it's on it stays, alone, and then it lines up with the edge. */}
       {!story.liked && (
         <Button variant="ghost" size="icon-xs" aria-label={`Hide “${story.title}”`} className={cn(QUIET, SHOWN_ON_HOVER)} onClick={onHide}>

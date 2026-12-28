@@ -1,6 +1,6 @@
-import { ArrowLeftIcon, ChevronDownIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Actions, Screen } from "@/components/screen";
 import { SortMenu } from "@/components/sort-menu";
 import { CardStory, LeadStory } from "@/components/story-row";
@@ -12,7 +12,9 @@ import { useKeys } from "@/lib/keys";
 import { topicsOf } from "@/lib/topics";
 import { cn } from "@/lib/utils";
 
-const BATCH = 60; // stories drawn at once; more come as you scroll
+const BATCH = 60; // stories drawn at once in History; more come as you scroll
+const ROW_PX = 106, ROW_GAP = 24; // a story with two lines of title and two of summary
+const FOOT_PX = 100; // the page buttons, and the margin under the card
 
 interface ListProps {
   settings: Settings;
@@ -20,19 +22,28 @@ interface ListProps {
   topic: Topic;
 }
 
-// Everything in one topic, on one card.
+// Everything in one topic, on one card, a page at a time.
 export function TopicScreen({ settings, status, topic }: ListProps) {
   const fresh = useLive(["stories"], () => okaeri.stories(topic.id));
   const { shown, refresh } = useSteadyOrder(fresh);
   const [previewing, setPreviewing] = useState(false);
-  const [drawn, end] = useBatches();
-  const [lead, ...rest] = shown;
+  const list = useRef<HTMLOListElement>(null);
+  const { columns, rows } = usePageSize(list);
+  // The first story is a big one, as wide and as high as two.
+  const full = columns * rows, first = columns > 1 ? full - 3 : full;
+  const pages = 1 + Math.ceil(Math.max(0, shown.length - first) / full);
+  const [asked, setPage] = useState(0);
+  const page = Math.min(asked, pages - 1);
+  const stories = page ? shown.slice(first + (page - 1) * full, first + page * full) : shown.slice(0, first);
+  const lead = page ? null : stories[0];
+  const turn = (to: number) => { if (to >= 0 && to < pages) { setPage(to); scrollTo(0, 0); } };
+  useKeys({ ArrowLeft: () => turn(page - 1), ArrowRight: () => turn(page + 1) });
   return (
     <Screen
       settings={settings} dimmed={previewing}
       actions={(
         <Actions settings={settings} status={status}>
-          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { refresh(); scrollTo({ top: 0, behavior: "smooth" }); }}>Refresh</Button>
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { refresh(); turn(0); }}>Refresh</Button>
         </Actions>
       )}
     >
@@ -47,14 +58,25 @@ export function TopicScreen({ settings, status, topic }: ListProps) {
           </SortMenu>
         )}
       >
-        {fresh && !lead && <p className="py-3 text-muted-foreground">{emptyWords(topic, status)}</p>}
-        <ol className="grid grid-cols-1 gap-x-10 gap-y-6 pt-3 pb-4 md:grid-cols-2 xl:grid-cols-3">
+        {fresh && !shown.length && <p className="py-3 text-muted-foreground">{emptyWords(topic, status)}</p>}
+        <ol
+          key={page} ref={list} className="grid flex-1 gap-x-10 pt-3"
+          style={{ rowGap: ROW_GAP, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: columns > 1 ? `repeat(${rows}, minmax(${ROW_PX}px, 1fr))` : undefined }}
+        >
           <AnimatePresence mode="popLayout" initial={false}>
-            {lead && <li key={lead.id} className="md:col-span-2 md:row-span-2"><LeadStory story={lead} tall links={settings.links} full /></li>}
-            {rest.slice(0, drawn).map((story, n) => <CardStory key={story.id} story={story} place={n % BATCH} summary list="topic" links={settings.links} onPreview={setPreviewing} />)}
+            {lead && <li key={lead.id} style={columns > 1 ? { gridArea: "span 2 / span 2" } : undefined}><LeadStory story={lead} tall links={settings.links} full /></li>}
+            {stories.slice(lead ? 1 : 0).map((story, n) => <CardStory key={story.id} story={story} place={n} summary list="topic" links={settings.links} onPreview={setPreviewing} />)}
           </AnimatePresence>
         </ol>
-        {rest.length > drawn && <div ref={end} className="h-10" />}
+        <div className="flex h-14 shrink-0 items-center justify-center gap-1 text-muted-foreground">
+          {pages > 1 && (
+            <>
+              <Button variant="ghost" size="icon" aria-label="Previous page" disabled={!page} onClick={() => turn(page - 1)}><ChevronLeftIcon /></Button>
+              <span className="min-w-14 text-center font-mono text-xs" role="status">{page + 1} of {pages}</span>
+              <Button variant="ghost" size="icon" aria-label="Next page" disabled={page === pages - 1} onClick={() => turn(page + 1)}><ChevronRightIcon /></Button>
+            </>
+          )}
+        </div>
       </ListCard>
     </Screen>
   );
@@ -132,6 +154,22 @@ function Back({ settings, here, named, className }: { settings: Settings; here: 
       <ArrowLeftIcon />{named && "Back"}
     </Button>
   );
+}
+
+// What fits in the window. In a small one, or on a phone, a page scrolls a little.
+function usePageSize(list: React.RefObject<HTMLOListElement | null>) {
+  const [size, setSize] = useState({ columns: 3, rows: 5 });
+  useLayoutEffect(() => {
+    const measure = () => {
+      const columns = innerWidth >= 1280 ? 3 : innerWidth >= 768 ? 2 : 1;
+      const room = innerHeight - list.current!.getBoundingClientRect().top - scrollY - FOOT_PX;
+      setSize({ columns, rows: columns === 1 ? 10 : Math.max(3, Math.floor((room + ROW_GAP) / (ROW_PX + ROW_GAP))) });
+    };
+    measure();
+    addEventListener("resize", measure);
+    return () => removeEventListener("resize", measure);
+  }, [list]);
+  return size;
 }
 
 // How many stories to draw, and a ref for what follows the last one: when that comes into view, there are more.

@@ -38,7 +38,7 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
   topic is saved at once, and a new one when you add it. All has an overview: every source you follow, on the same map.
 - Without the model (the download failed, or no WebGPU) topics come from a list, `field-picker.tsx`: the catalog's fields.
 - The front page shows when there are two topics or more, All included. It has a card per topic; a card's name opens that
-  topic's own list (`?tab=`). History shows what you opened, liked and hid side by side.
+  topic's own list (`?tab=`), in pages of what fits the window; the arrow keys turn them. History shows what you opened, liked and hid side by side.
 - The arrow on a list, Escape or the browser's back closes it. The front page is only hidden meanwhile, so it's as you
   left it.
 - Every screen is a `Screen`: the greeting, buttons beside it, and glass cards over the figure.
