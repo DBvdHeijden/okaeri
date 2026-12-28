@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { HERE, okaeri, type Status } from "@/data";
+import { okaeri, type Status } from "@/data";
 
 const LONG_MS = 30_000; // then you may go on while it downloads
 
@@ -24,13 +24,13 @@ export function Loading({ model, onAhead, onList }: LoadingProps) {
     <main className="fixed bottom-0 left-1/2 flex w-[min(100%,680px)] -translate-x-1/2 flex-col items-center bg-[radial-gradient(closest-side,var(--background)_45%,transparent)] px-6 pt-10 pb-[max(24px,5dvh)] text-center duration-1000 animate-in fade-in-0">
       <p className="mb-2 font-mono text-[13px] leading-none font-medium tracking-[0.04em] text-muted-foreground" lang="ja">おかえり</p>
       <h1 className="text-2xl font-semibold tracking-[-0.02em]">{failed ? "The download stopped" : "Getting okaeri ready"}</h1>
-      <p className="mt-1 max-w-[420px] text-balance text-muted-foreground">
-        {failed
-          ? "okaeri couldn't get the model that finds your sources. Is your connection still there?"
-          : model.state === "unsupported"
-          ? "This browser can't run the model that finds your sources, so you'll pick your topics from a list."
-          : "The model that finds your sources is downloading. This happens once, and it stays " + HERE}
-      </p>
+      {(failed || model.state === "unsupported") && (
+        <p className="mt-1 max-w-[420px] text-balance text-muted-foreground">
+          {failed
+            ? "okaeri couldn't get the model that finds your sources. Is your connection still there?"
+            : "This browser can't run the model that finds your sources, so you'll pick your topics from a list."}
+        </p>
+      )}
       <div className="mt-4 flex h-9 items-center gap-2">
         {failed ? (
           <>
