@@ -19,7 +19,7 @@ function sourcesOn(field: string, sources: Source[]): string[] {
 interface FieldPickerProps {
   max: number;
   taken: string[]; // names that are topics already
-  done: string; // the button that goes on
+  done: (topics: number) => string; // the button that goes on
   cancel: string;
   onDone: () => void;
   onCancel: () => void;
@@ -34,7 +34,7 @@ export function FieldPicker({ max, taken, done, cancel, onDone, onCancel, source
   return (
     <>
       <DialogDescription className="-mt-2 text-base">Pick a few topics. Each one becomes a card, with its own sources.</DialogDescription>
-      <div className="grid gap-4 py-2">
+      <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto py-2">
         {Object.entries(FIELDS).map(([group, fields]) => (
           <section key={group}>
             <h3 className="mb-2 text-sm text-muted-foreground">{group}</h3>
@@ -58,7 +58,7 @@ export function FieldPicker({ max, taken, done, cancel, onDone, onCancel, source
       <div className="flex items-center gap-2">
         <span className="mr-auto font-mono text-[13px] text-muted-foreground" role="status">{saving ? "Getting the first stories…" : picked.length ? `${count(found, "source")} to follow` : `Up to ${max}`}</span>
         <Button variant="ghost" onClick={onCancel}>{cancel}</Button>
-        <Button disabled={saving || !picked.length} onClick={() => { setSaving(true); okaeri.addTopics(topics).then(onDone); }}>{done}</Button>
+        <Button disabled={saving || !picked.length} onClick={() => { setSaving(true); okaeri.addTopics(topics).then(onDone); }}>{done(picked.length)}</Button>
       </div>
     </>
   );

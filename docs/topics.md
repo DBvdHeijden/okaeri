@@ -10,10 +10,11 @@ A new install follows six starter sources and shows no cards yet.
 1. **The model.** okaeri downloads the embedding model while the figure draws itself. After 30 seconds you can go on
    while it downloads. If the download fails you can try again, or go on without it.
 2. **Hello.** A small card: what okaeri is, and one button.
-3. **A topic.** You give it a title, then words or sentences that find its sources. Each phrase appears as a point on a
-   map, with the sources close to it around it. Click a source to leave it out. Untick Papers, Blogs, News or Forums to
-   look among the other kinds only.
-4. **Start.** Each topic becomes a card. Its sources are followed. The starter sources are replaced.
+3. **Topics.** You give one a title, then a line of words or a sentence for each thing it's about. While you type, each
+   line appears as a point on a map, with the sources close to it around it. With only a title, the title finds them.
+   Click a source to leave it out. Untick Papers, Blogs, News or Forums to look among the other kinds only. The topics
+   you have are in a list beside it, to go back to, take away or add to.
+4. **Start with 2 topics.** Each topic becomes a card. Its sources are followed. The starter sources are replaced.
 
 Skip keeps the starter sources. The screens are described in [frontend.md](frontend.md).
 
@@ -41,7 +42,7 @@ Until then the page says it's finding sources.
 Settings › Topics lists All, your topics and History.
 
 - **Add a topic**: the same steps as in the welcome popup. Your other topics and sources stay.
-- **Edit**: change the title, the phrases and the sources. A source you add is followed too.
+- **Edit**: change the title, the lines and the sources. A changed line looks for its sources again. A source you add is followed too.
 - **Hide, move, delete**: per topic.
 
 The sort (Latest or Recommended) is set on the topic's own list.

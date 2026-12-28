@@ -1,17 +1,16 @@
 import { EllipsisIcon, LayoutDashboardIcon, PlusIcon, XIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 import type { SectionProps } from "@/components/settings/settings-dialog";
-import { Phrases } from "@/components/phrases";
-import { TopicPicker } from "@/components/topic-picker";
+import { PICKER, TopicPicker } from "@/components/topic-picker";
+import { phrasesIn, same, TopicText, usePaused } from "@/components/topic-text";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MAX_TOPICS, MEDIA, okaeri, type Settings, type Source, type Topic, useLive } from "@/data";
 import { go, useAddress } from "@/lib/address";
@@ -91,9 +90,9 @@ export function Topics({ settings }: SectionProps) {
         )}
       </div>
       <Dialog open={adding && room > 0} onOpenChange={closeAdd}>
-        <DialogContent className="max-h-dvh overflow-y-auto rounded-xl sm:max-w-[760px] sm:p-8">
+        <DialogContent className={cn("rounded-xl", PICKER)}>
           <DialogTitle className="text-2xl tracking-[-0.02em]">What else do you like to read about?</DialogTitle>
-          <TopicPicker max={room} taken={topics.map((t) => t.name)} done="Add" cancel="Cancel" onDone={closeAdd} onCancel={closeAdd} />
+          <TopicPicker max={room} taken={topics.map((t) => t.name)} done={(topics) => (topics ? `Add ${count(topics, "topic")}` : "Add")} cancel="Cancel" onDone={closeAdd} onCancel={closeAdd} />
         </DialogContent>
       </Dialog>
     </>
@@ -113,50 +112,48 @@ interface TopicEditorProps {
 }
 
 function TopicEditor({ topic, settings, sources, onChange }: TopicEditorProps) {
-  const [name, setName] = useState(topic.name);
+  const [title, setTitle] = useState(topic.name);
+  const [lines, setLines] = useState(topic.about.length ? topic.about : [""]);
   const [finding, setFinding] = useState(false);
+  const taken = settings.topics.some((t) => t.id !== topic.id && same(t.name, title));
   const byId = new Map(sources.map((s) => [s.id, s]));
   // A source in a topic is one you follow.
   const add = (id: string) => okaeri.save({
     following: [...new Set([...settings.following, id])],
     topics: settings.topics.map((t) => (t.id === topic.id ? { ...t, sources: [...t.sources, id] } : t)),
   });
-  // What a phrase finds comes with it, and goes with it unless another phrase finds it too.
+  // What a line finds comes with it, and goes with it unless another line finds it too.
   const foundBy = async (phrases: string[]) => (await Promise.all(phrases.map((p) => okaeri.place(p, MEDIA.map((m) => m.id))))).flatMap((placed) => placed.sources.map((s) => s.id));
-  const reword = async (about: string[], find: () => Promise<string[]>) => {
-    onChange({ about });
+  const lookAgain = async (before: string[], about: string[]) => {
     setFinding(true);
     try {
-      const sources = await find();
+      const [gone, kept, come] = await Promise.all([
+        foundBy(before.filter((p) => !about.includes(p))), foundBy(about.filter((p) => before.includes(p))), foundBy(about.filter((p) => !before.includes(p))),
+      ]);
       const now = await okaeri.settings(); // it may have changed while the model was looking
       await okaeri.save({
-        following: [...new Set([...now.following, ...sources])],
-        topics: now.topics.map((t) => (t.id === topic.id ? { ...t, sources } : t)),
+        following: [...new Set([...now.following, ...come])],
+        topics: now.topics.map((t) => (t.id === topic.id ? { ...t, sources: [...new Set([...t.sources.filter((id) => !gone.includes(id) || kept.includes(id)), ...come])] } : t)),
       });
     } catch {
       toast("Couldn't look for sources. You can add them yourself.");
     }
     setFinding(false);
   };
-  const addPhrase = (phrase: string) => reword([...topic.about, phrase], async () => [...new Set([...topic.sources, ...(await foundBy([phrase]))])]);
-  const removePhrase = (phrase: string) => {
-    const rest = topic.about.filter((p) => p !== phrase);
-    return reword(rest, async () => {
-      const [gone, kept] = await Promise.all([foundBy([phrase]), foundBy(rest)]);
-      return topic.sources.filter((id) => !gone.includes(id) || kept.includes(id));
-    });
-  };
+  // Saved once you stop typing for a moment.
+  const name = usePaused(title.trim());
+  const phrases = usePaused(phrasesIn(lines, title.trim()).join("\n"));
+  const saveText = useEffectEvent(() => {
+    const before = phrasesIn(topic.about, topic.name);
+    const reworded = phrases !== "" && phrases !== before.join("\n");
+    const renamed = name !== "" && name !== topic.name && !taken;
+    if (reworded || renamed) onChange({ ...(renamed && { name }), ...(reworded && { about: phrases.split("\n") }) });
+    if (reworded) lookAgain(before, phrases.split("\n"));
+  });
+  useEffect(() => saveText(), [name, phrases]);
   return (
     <div className="grid gap-4 px-1 pt-1 pb-4">
-      <div>
-        <label className="mb-2 block text-sm font-medium" htmlFor={`title-${topic.id}`}>Title</label>
-        <Input
-          id={`title-${topic.id}`} value={name} maxLength={100} className="h-12 text-base" onChange={(e) => setName(e.target.value)}
-          onBlur={() => (name.trim() ? onChange({ name: name.trim() }) : setName(topic.name))}
-          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-        />
-      </div>
-      <Phrases topic={topic.name} phrases={topic.about} onAdd={addPhrase} onRemove={removePhrase} />
+      <TopicText title={title} lines={lines} taken={taken} onTitle={setTitle} onLines={setLines} />
       <p className="-mb-2 text-sm font-medium" role="status">{finding ? "Finding sources…" : "Sources"}</p>
       <div className="flex flex-wrap gap-1.5">
         {topic.sources.flatMap((id) => byId.get(id) ?? []).map((source) => (

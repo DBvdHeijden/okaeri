@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { TopicPicker } from "@/components/topic-picker";
+import { PICKER, TopicPicker } from "@/components/topic-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { HERE, MAX_TOPICS, okaeri } from "@/data";
 import { cn } from "@/lib/utils";
+import { count } from "@/lib/words";
 
 // A new reader's popups: a hello, then the one question. They stay until you answer or skip it.
 export function Welcome({ byList }: { byList: boolean }) {
@@ -14,12 +15,12 @@ export function Welcome({ byList }: { byList: boolean }) {
     <Dialog open>
       <DialogContent
         key={String(asking)} showCloseButton={false} onEscapeKeyDown={stay} onInteractOutside={stay}
-        className={cn("max-h-dvh overflow-y-auto rounded-xl duration-500", asking ? "sm:max-w-[760px] sm:p-8" : "px-8 pt-10 pb-8 text-center sm:max-w-[400px]")}
+        className={cn("rounded-xl duration-500", asking ? PICKER : "max-h-dvh overflow-y-auto px-8 pt-10 pb-8 text-center sm:max-w-[400px]")}
       >
         {asking ? (
           <>
             <DialogTitle className="text-2xl tracking-[-0.02em]">What do you like to read about?</DialogTitle>
-            <TopicPicker max={MAX_TOPICS} taken={[]} done="Start" cancel="Skip" onDone={() => {}} onCancel={skip} byList={byList} />
+            <TopicPicker max={MAX_TOPICS} taken={[]} done={(topics) => (topics ? `Start with ${count(topics, "topic")}` : "Start")} cancel="Skip" onDone={() => {}} onCancel={skip} byList={byList} />
           </>
         ) : (
           <>

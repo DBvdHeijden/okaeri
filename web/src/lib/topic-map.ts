@@ -276,35 +276,52 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
   const resized = new ResizeObserver(stir);
   resized.observe(map);
 
+  // It comes up out of the bottom, and waits there until it's placed.
+  function add(text: string) {
+    const start = { x: map.clientWidth / 2 + (Math.random() - 0.5) * 60, y: map.clientHeight };
+    const topic: TopicNode = {
+      ...node("map-topic waiting", start), kind: "topic", text, at: { x: (Math.random() - 0.5) * 0.4, y: 0.7 },
+      asked: {}, found: null, best: 0, matches: new Map(), lines: new Map(), vy: -6,
+    };
+    nodeOf.set(topic.el, topic);
+    topics.push(topic);
+    place(topic);
+  }
+
+  function remove(topic: TopicNode) {
+    topics.splice(topics.indexOf(topic), 1);
+    light(null);
+    forget(topic);
+    fadeOut(topic.el, { opacity: 0, scale: 0 });
+  }
+
+  // Look for its sources again.
+  function again(topic: TopicNode) {
+    forget(topic);
+    topic.found = null;
+    place(topic);
+  }
+
   return {
-    // It comes up out of the input below, and waits there until it's placed.
-    add(text: string) {
-      const start = { x: map.clientWidth / 2 + (Math.random() - 0.5) * 60, y: map.clientHeight };
-      const topic: TopicNode = {
-        ...node("map-topic waiting", start), kind: "topic", text, at: { x: (Math.random() - 0.5) * 0.4, y: 0.7 },
-        asked: {}, found: null, best: 0, matches: new Map(), lines: new Map(), vy: -6,
-      };
-      nodeOf.set(topic.el, topic);
-      topics.push(topic);
-      options.onChange();
-      stir();
-      place(topic);
-    },
-    remove(text: string) {
-      const topic = topics.find((t) => t.text === text)!;
-      topics.splice(topics.indexOf(topic), 1);
-      light(null);
-      forget(topic);
-      fadeOut(topic.el, { opacity: 0, scale: 0 });
+    // These phrases, each a point. A reworded one moves from where it was.
+    show(texts: string[]) {
+      const old = topics.filter((t) => !texts.includes(t.text));
+      for (const text of texts.filter((text) => !topics.some((t) => t.text === text))) {
+        const topic = old.shift();
+        if (!topic) {
+          add(text);
+          continue;
+        }
+        topic.text = text;
+        again(topic);
+      }
+      old.forEach(remove);
       options.onChange();
       stir();
     },
     // Other kinds of source to look among: every topic looks again.
     replace() {
-      for (const topic of topics) {
-        forget(topic);
-        place(topic);
-      }
+      topics.forEach(again);
       options.onChange();
       stir();
     },
