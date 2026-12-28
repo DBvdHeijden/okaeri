@@ -69,8 +69,14 @@ def test_vote_counts_only_the_nearest_few():
 def test_about_is_each_storys_place_by_closeness_to_the_topic():
     vectors = {"close": vec(1, 0), "far": vec(0, 1), "between": vec(0.7, 0.7)}
     stories = [article("far"), article("close"), article("no-vector"), article("between")]
-    assert about(stories, vectors, vec(1, 0)).tolist() == [0, 1, 0.5, 0.5]
-    assert about([article("no-vector")], {}, vec(1, 0)).tolist() == [0.5]
+    assert about(stories, vectors, [vec(1, 0)]).tolist() == [0, 1, 0.5, 0.5]
+    assert about([article("no-vector")], {}, [vec(1, 0)]).tolist() == [0.5]
+
+
+def test_about_goes_by_the_phrase_a_story_fits_best():
+    vectors = {"one": vec(1, 0, 0), "other": vec(0, 1, 0), "neither": vec(0, 0, 1), "nor": vec(0.1, 0.1, 0.9)}
+    one, other, *rest = about([article(k) for k in vectors], vectors, [vec(1, 0, 0), vec(0, 1, 0)])
+    assert min(one, other) > max(rest)
 
 
 def test_affinity_leans_on_the_medium_until_the_source_has_ratings():
@@ -140,9 +146,9 @@ def test_a_topic_starts_from_what_its_about_and_hands_over_to_your_ratings():
     topic = vec(1, 0)
     vectors = {"on-topic": vec(1, 0), "off-topic": vec(0, 1)}
     stories = [article("off-topic", hours_ago=1), article("on-topic", hours_ago=2)]
-    assert [a.key for a in rank(stories, [], EVEN, vectors, "recommended", {}, topic)] == ["on-topic", "off-topic"]
+    assert [a.key for a in rank(stories, [], EVEN, vectors, "recommended", {}, [topic])] == ["on-topic", "off-topic"]
     # Enough ratings the other way round: the vote outweighs the topic's name.
     likes, hides = {f"l{i}": vec(0, 1) for i in range(15)}, {f"h{i}": vec(1, 0) for i in range(15)}
     events = [event("click", k) for k in likes] + [event("hide", k) for k in hides]
-    ranked = rank(stories, events, EVEN, vectors | likes | hides, "recommended", {}, topic)
+    ranked = rank(stories, events, EVEN, vectors | likes | hides, "recommended", {}, [topic])
     assert [a.key for a in ranked] == ["off-topic", "on-topic"]

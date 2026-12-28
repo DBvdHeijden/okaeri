@@ -110,7 +110,6 @@ export function vote(articles: Article[], liked: string[], hidden: string[], vec
 
 // How close each story is to what its topic is about, as its place among the topic's stories. It goes by the phrase
 // a story fits best. Places are taken per phrase first, because some phrases are close to everything.
-// The Python version has one phrase per topic; with one, the two give the same.
 export function about(articles: Article[], vectors: Vectors, topic: Float32Array[]): number[] {
   const embedded = articles.filter((a) => vectors.has(a.key));
   const perPhrase = topic.map((phrase) => percentile(embedded.map((a) => dot(vectors.get(a.key)!, phrase))));

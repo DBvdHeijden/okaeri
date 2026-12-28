@@ -144,6 +144,7 @@ def serve() -> None:
         port=PORT,
         reload=os.environ.get("OKAERI_RELOAD") == "1",
         workers=1,
+        access_log=False,  # an open page asks for the status all day
     )
 
 
@@ -385,7 +386,7 @@ def logs() -> None:
 
 def status() -> None:
     store = open_store(default_path())
-    enabled = {i: BY_ID[i] for i in settings.enabled_sources() if i in BY_ID}
+    enabled = {i: BY_ID[i] for i in settings.following() if i in BY_ID}
     feed = store.articles(enabled)
     embedded = store.embedded_keys(MODEL)
     fetched_at, failing = store.last_fetch()

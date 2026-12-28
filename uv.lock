@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 
 [[package]]
@@ -788,7 +788,6 @@ dependencies = [
     { name = "feedparser" },
     { name = "httpx" },
     { name = "huggingface-hub" },
-    { name = "jinja2" },
     { name = "numpy" },
     { name = "onnxruntime" },
     { name = "python-multipart" },
@@ -812,7 +811,6 @@ requires-dist = [
     { name = "feedparser", specifier = ">=6.0.14" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "huggingface-hub", specifier = ">=0.30" },
-    { name = "jinja2", specifier = ">=3.1" },
     { name = "numpy", specifier = ">=2" },
     { name = "onnxruntime", specifier = ">=1.20" },
     { name = "python-multipart", specifier = ">=0.0.9" },

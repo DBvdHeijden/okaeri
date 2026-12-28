@@ -63,6 +63,7 @@ events = [
     for i, kind in enumerate(kinds[i % 8] for i in range(30))
 ]
 topic = rounded(unit(rng.normal(size=16)))
+other = rounded(unit(np.random.default_rng(8).normal(size=16)))  # a second phrase
 weights = {"like": 0.7, "hidden": 0.4, "fresh": 0.5, "popular": 0.3, "random": 0.5}
 shown, left = stories[:70], {a.key: a for a in stories[70:]}
 rated = {e.key: a for e in events for a in stories if a.key == e.key} | left
@@ -73,7 +74,7 @@ with (
 ):
     rank = {
         name: [a.key for a in ranking.rank(shown, events, {"ranking": weights}, vectors, "recommended", rated, t)]
-        for name, t in (("all", None), ("topic", topic))
+        for name, t in (("all", []), ("topic", [topic]), ("phrases", [topic, other]))
     }
 
 closeness = [round(float(c), 4) for c in rng.uniform(0.55, 0.85, len(SOURCES))]
@@ -104,6 +105,7 @@ def as_json(a: Article) -> dict:
             "vectors": {k: v.tolist() for k, v in vectors.items()},
             "rolls": rolls,
             "topic": topic.tolist(),
+            "other": other.tolist(),
             "rank": rank,
             "tags": [list(s.tags) for s in SOURCES],
             "closeness": closeness,

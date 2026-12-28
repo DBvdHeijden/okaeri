@@ -1,5 +1,5 @@
 // The map where you pick topics: topics as points, their sources gathered around them. React draws what's around it;
-// the points themselves move every frame, so they're plain elements here. Ported from app/static/map.js.
+// the points themselves move every frame, so they're plain elements here.
 import type { Placed, Source } from "@/data";
 
 type Point = { x: number; y: number };

@@ -424,6 +424,7 @@ const whenOpen = <A extends unknown[], R>(call: (...args: A) => Promise<R>) => a
 };
 
 export const okaeri: Okaeri = {
+  home: "browser",
   subscribe(listener) {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -513,18 +514,20 @@ export const okaeri: Okaeri = {
     });
   }),
 
-  exportData: whenOpen(async () => new Blob([JSON.stringify({ okaeri: 1, settings, sources: own, events, stories: await store.itemsRated() }, null, 2)], { type: "application/json" })),
-  importData: whenOpen(async (file) => {
-    const backup = JSON.parse(await file.text());
-    if (backup.okaeri !== 1) throw new Error("That isn't an okaeri backup.");
-    await store.restore([["settings", current(backup.settings)], ["sources", backup.sources]], backup.events, backup.stories);
-    settings = current(backup.settings);
-    await setOwn(backup.sources);
-    events = await store.events();
-    report({ rated: ratedKeys().size });
-    await owe(settings.topics);
-    await setSettings(settings, "sources");
-  }),
+  backup: {
+    export: whenOpen(async () => new Blob([JSON.stringify({ okaeri: 1, settings, sources: own, events, stories: await store.itemsRated() }, null, 2)], { type: "application/json" })),
+    import: whenOpen(async (file) => {
+      const backup = JSON.parse(await file.text());
+      if (backup.okaeri !== 1) throw new Error("That isn't an okaeri backup.");
+      await store.restore([["settings", current(backup.settings)], ["sources", backup.sources]], backup.events, backup.stories);
+      settings = current(backup.settings);
+      await setOwn(backup.sources);
+      events = await store.events();
+      report({ rated: ratedKeys().size });
+      await owe(settings.topics);
+      await setSettings(settings, "sources");
+    }),
+  },
 };
 
 void navigator.storage?.persist?.(); // asks the browser not to clear it all when space runs short

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { TopicPicker } from "@/components/topic-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { MAX_TOPICS, okaeri } from "@/data";
+import { HERE, MAX_TOPICS, okaeri } from "@/data";
 import { cn } from "@/lib/utils";
 
 // A new reader's popups: a hello, then the one question. They stay until you answer or skip it.
@@ -28,7 +28,7 @@ export function Welcome({ byList }: { byList: boolean }) {
             <DialogDescription className="text-base text-balance">
               okaeri is a homepage for science and tech news. You tell it what you like to read about, and it collects new
               stories from sources on those topics. It learns from what you open and like, and shows more of that first.
-              What it learns stays in your browser.
+              What it learns stays {HERE}
             </DialogDescription>
             <Button size="lg" className="mt-3 w-full" onClick={() => setAsking(true)}>Let's get started</Button>
           </>

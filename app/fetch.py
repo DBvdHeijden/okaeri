@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 from collections import defaultdict
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from time import struct_time
@@ -25,6 +26,7 @@ from app.embed import model_downloaded, pending, pending_texts
 from app.models import FetchedItem, Source
 from app.sources import MEDIA
 from app.store import Store
+from app.topics import find_sources
 
 log = logging.getLogger("okaeri.fetch")
 
@@ -34,7 +36,7 @@ MAX_AGE = timedelta(days=max(m["max_age_days"] for m in MEDIA.values()))  # per-
 CONCURRENCY = 8
 HOST_INTERVAL = {"export.arxiv.org": 3.0}  # arXiv API asks for >= 3s between requests
 TICK_SECONDS = 60
-EMBED_TIMEOUT_SECONDS = 600
+EMBED_TIMEOUT_SECONDS = 3600  # a slow connection, or a new model that reads every story again
 EMBED_RETRY_SECONDS = 1800  # after a failure; each try loads a ~1.3 GB child, so not every minute
 IDLE_PRIORITY = (
     subprocess.IDLE_PRIORITY_CLASS if sys.platform == "win32" else 0
@@ -265,6 +267,15 @@ def save_response(
     log.info("fetched %s: %d items", source.id, len(items))
 
 
+def what_went_wrong(exc: Exception) -> str:
+    """For beside the source in Settings; the log has the whole story."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"The site answered with an error ({exc.response.status_code})."
+    if isinstance(exc, httpx.HTTPError):
+        return "The site didn't answer."
+    return "Couldn't read its feed."
+
+
 async def refresh(store: Store, sources: list[Source]) -> None:
     """Fetch sources concurrently; one host at a time per host, politely spaced."""
     by_host: dict[str, list[Source]] = defaultdict(list)
@@ -282,7 +293,7 @@ async def refresh(store: Store, sources: list[Source]) -> None:
                     await fetch_source(client, source, store)
                 except Exception as exc:  # noqa: BLE001 — a bad feed must not stop the rest
                     log.warning("failed to fetch %s: %s", source.id, exc)
-                    await asyncio.to_thread(store.save_error, source.id, f"{type(exc).__name__}: {exc}")
+                    await asyncio.to_thread(store.save_error, source.id, what_went_wrong(exc))
 
     async with httpx.AsyncClient(
         headers={"User-Agent": USER_AGENT},
@@ -294,52 +305,81 @@ async def refresh(store: Store, sources: list[Source]) -> None:
 
 
 class Refresher:
-    """Background loop: every minute, fetch whichever selected sources are due."""
+    """In the background: every minute, fetch whichever sources you follow are due, and embed what's new. Two loops,
+    so new sources needn't wait for a long embedding run."""
 
-    def __init__(self, store: Store, catalogue: dict[str, Source]):
+    def __init__(self, store: Store, catalogue: dict[str, Source], changed: Callable[..., None] = lambda *what: None):
         self.store = store
         self.catalogue = catalogue
-        self.wake = asyncio.Event()
-        self.embed_failed_at = -EMBED_RETRY_SECONDS  # time.monotonic() of the last failed embed
-        self.embedding = False  # a child is running; the homepage says so
+        self.changed = changed  # called with what the page should ask for again: "stories", "settings"
+        self.wake = asyncio.Event()  # there may be something to fetch
+        self.fetched = asyncio.Event()  # there may be something to embed
+        self.embed_failed_at = -EMBED_RETRY_SECONDS  # time.monotonic() of the last failed child
+        self.fetching = False
+        self.child = ""  # what the child process that has the model is doing: "download", "embed" or nothing
 
     async def run(self) -> None:
+        await asyncio.gather(self.keep_on(self.fetch, self.wake), self.keep_on(self.embed, self.fetched))
+
+    async def keep_on(self, work: Callable[[], Awaitable[None]], wake: asyncio.Event) -> None:
         while True:
+            wake.clear()
             try:
-                selected = [self.catalogue[i] for i in settings.enabled_sources() if i in self.catalogue]
-                if due := await asyncio.to_thread(self.store.due, selected):
-                    await refresh(self.store, due)
-                # Every cycle, not just after a fetch, so the backlog is embedded at startup.
-                await self.embed()
+                await work()
             except Exception:
                 log.exception("refresh cycle failed")
             try:
-                await asyncio.wait_for(self.wake.wait(), TICK_SECONDS)
+                await asyncio.wait_for(wake.wait(), TICK_SECONDS)
             except TimeoutError:
                 pass
-            self.wake.clear()
+
+    async def fetch(self) -> None:
+        selected = [self.catalogue[i] for i in settings.following() if i in self.catalogue]
+        if due := await asyncio.to_thread(self.store.due, selected):
+            self.fetching = True
+            try:
+                await refresh(self.store, due)
+            finally:
+                self.fetching = False
+            self.changed("stories")
+        self.fetched.set()
+
+    def failed(self) -> bool:
+        return time.monotonic() - self.embed_failed_at < EMBED_RETRY_SECONDS
+
+    def try_again(self) -> None:
+        self.embed_failed_at = -EMBED_RETRY_SECONDS
+        self.fetched.set()
 
     async def embed(self) -> None:
-        """Embed pending items in a child process; it logs to our stderr and takes the model's memory with it."""
-        if time.monotonic() - self.embed_failed_at < EMBED_RETRY_SECONDS:
+        """Get the model if it isn't here, find the sources of topics that waited for it, and embed what's pending."""
+        if self.failed() or not model_downloaded() and not await self.run_child("download"):
             return
-        # Also when there's nothing to embed yet but the model isn't here: it downloads while the welcome popup is open.
-        if model_downloaded() and not await asyncio.to_thread(lambda: pending(self.store) or pending_texts(self.store)):
-            return
+        if await find_sources():
+            self.changed("settings", "stories")
+            self.wake.set()
+        if await asyncio.to_thread(lambda: pending(self.store) or pending_texts(self.store)):
+            await self.run_child("embed")
+            self.changed("stories")
+
+    async def run_child(self, job: str) -> bool:
+        """app.embed in a child process: it logs to our stderr and takes the model's memory with it."""
+        args = [job] if job == "download" else []
         child = await asyncio.create_subprocess_exec(
-            sys.executable, "-m", "app.embed", cwd=ROOT, creationflags=IDLE_PRIORITY
+            sys.executable, "-m", "app.embed", *args, cwd=ROOT, creationflags=IDLE_PRIORITY
         )
-        self.embedding = True
+        self.child = job
         try:
             await asyncio.wait_for(child.wait(), EMBED_TIMEOUT_SECONDS)
             result = "ok" if child.returncode == 0 else f"failed (exit code {child.returncode})"
         except TimeoutError:
             result = f"timed out after {EMBED_TIMEOUT_SECONDS // 60} minutes"
         finally:
-            self.embedding = False
+            self.child = ""
             if child.returncode is None:  # timed out, or the server is stopping
                 child.kill()
         await asyncio.to_thread(self.store.save_embed_run, result)
         if result != "ok":
             log.warning("embedding %s; next try in %d minutes", result, EMBED_RETRY_SECONDS // 60)
             self.embed_failed_at = time.monotonic()
+        return result == "ok"

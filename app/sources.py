@@ -36,13 +36,6 @@ def known_tags(tags: Iterable[str], where: str) -> tuple[str, ...]:
     return tuple(t for t in tags if t in TOPICS)
 
 
-def known_media(media: Iterable[str], where: str) -> tuple[str, ...]:
-    for medium in media:
-        if medium not in MEDIA:
-            log.warning("%s: ignoring unknown medium %r", where, medium)
-    return tuple(m for m in media if m in MEDIA)
-
-
 def _source(raw: dict) -> Source:
     tags = known_tags(raw["tags"], raw["id"])
     if raw["medium"] not in MEDIA:
@@ -52,12 +45,11 @@ def _source(raw: dict) -> Source:
     return Source(**{**raw, "tags": tags, "sample": tuple(raw.get("sample", ()))})
 
 
-CUSTOM_SOURCES_PATH = ROOT / "catalog" / "custom_sources.json"
-
-
-# Your file can break (a hand edit, an older version): the sources pages say so rather than the app not starting.
-# A broken catalog entry is ours, so that one still fails loudly.
-CUSTOM_PROBLEMS: list[str] = []
+# In data/, which an update leaves alone. They used to be in catalog/, which it replaces.
+CUSTOM_SOURCES_PATH = ROOT / "data" / "custom_sources.json"
+if (old := ROOT / "catalog" / "custom_sources.json").exists():
+    CUSTOM_SOURCES_PATH.parent.mkdir(exist_ok=True)
+    old.replace(CUSTOM_SOURCES_PATH)
 
 
 def load_custom_sources_raw() -> list[dict]:
@@ -67,18 +59,20 @@ def load_custom_sources_raw() -> list[dict]:
 
 
 def _custom_sources() -> list[Source]:
+    # Your file can break (a hand edit, an older version): the log says so rather than the app not starting.
+    # A broken catalog entry is ours, so that one still fails loudly.
     try:
         raws = load_custom_sources_raw()
     except json.JSONDecodeError as e:
         # Adding a source reads the file again and fails the same way, so it never overwrites the ones in there.
-        CUSTOM_PROBLEMS.append(f"{CUSTOM_SOURCES_PATH} failed to load ({e}), so your own sources are missing.")
+        log.warning("%s failed to load (%s), so your own sources are missing", CUSTOM_SOURCES_PATH, e)
         return []
     sources = []
     for raw in raws:
         try:
             sources.append(_source({**raw, "custom": True}))
         except (KeyError, TypeError, ValueError) as e:
-            CUSTOM_PROBLEMS.append(f"Your source {raw.get('name') or raw.get('id')!r} failed to load ({e}).")
+            log.warning("your source %r failed to load (%s)", raw.get("name") or raw.get("id"), e)
     return sources
 
 
@@ -96,7 +90,7 @@ def add_custom_source(source_data: dict) -> Source:
     source_obj = _source({**source_data, "custom": True})
     custom_raw = load_custom_sources_raw()
 
-    # Apend if ID does not already exist
+    # Append if ID does not already exist
     if not any(s.get("id") == source_obj.id for s in custom_raw):
         custom_raw.append(source_data)
         CUSTOM_SOURCES_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -117,32 +111,9 @@ def remove_custom_source(id: str) -> None:
     CUSTOM_SOURCES_PATH.write_text(json.dumps(kept, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def known_sources(ids: Iterable[str], where: str) -> tuple[str, ...]:
-    for id in ids:
-        if id not in BY_ID:
-            log.warning("%s: ignoring unknown source %r", where, id)
-    return tuple(id for id in ids if id in BY_ID)
-
-
 def medium_of(article: Article) -> str:
     return BY_ID[article.source_id].medium
 
 
 def speaks(source: Source, languages: Iterable[str]) -> bool:
     return source.language in languages
-
-
-def tab_covers(source: Source, tab: dict) -> bool:
-    """Each part of a tab narrows the one before: its media, then its topics within those, then just its picked
-    sources. A part with nothing picked doesn't narrow."""
-    media, topics, picked = tab.get("media", ()), set(tab.get("topics", ())), tab.get("sources", ())
-    return (
-        (not media or source.medium in media)
-        and (not topics or bool(topics & set(source.tags)))
-        and (not picked or source.id in picked)
-    )
-
-
-def in_tab(article: Article, tab: dict) -> bool:
-    """In the tab if any source the story came from is one the tab covers."""
-    return any(tab_covers(BY_ID[s], tab) for s in article.source_ids)

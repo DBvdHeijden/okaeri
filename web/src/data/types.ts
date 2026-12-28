@@ -1,5 +1,6 @@
-// What the interface needs from the app behind it. Two things implement it: sample.ts (made-up data, for building the
-// interface) and the real one (model, ranking, database, feeds). Every call is async: the work happens in workers.
+// What the interface needs from the app behind it. Three things implement it: engine/ (the hosted version: model,
+// ranking, database and feeds in the browser), local.ts (the installed okaeri: Python on your own computer does all that)
+// and sample.ts (made-up data, for building the interface). Every call is async.
 
 export type Medium = "paper" | "blog" | "news" | "forum";
 export type Sort = "latest" | "recommended";
@@ -86,9 +87,21 @@ export interface FoundFeed {
   known: boolean; // already one of our sources
 }
 
-export type Change = "status" | "stories" | "settings" | "sources";
+// The installed okaeri's version.
+export interface Updates {
+  version: string;
+  managed: boolean; // came from the installer; a git checkout updates with git
+  newer: string | null; // the release to update to
+  checked: boolean; // looked for one
+  failed: boolean; // you asked, and GitHub didn't answer
+  updating: boolean;
+  due: boolean; // time to look again
+}
+
+export type Change = "status" | "stories" | "settings" | "sources" | "updates";
 
 export interface Okaeri {
+  home: "browser" | "computer"; // where everything is kept
   // Calls back after anything changed, also by itself (new stories, a download moving on). Returns its undo.
   subscribe(listener: (change: Change) => void): () => void;
 
@@ -115,6 +128,15 @@ export interface Okaeri {
   place(text: string, media: Medium[]): Promise<Placed>; // waits for the model
   addTopics(topics: NewTopic[]): Promise<void>; // each becomes a card; follows its sources, closes the welcome popup
 
-  exportData(): Promise<Blob>;
-  importData(file: File): Promise<void>;
+  // Only when it's all in the browser. An installed okaeri's data are files you can copy.
+  backup?: {
+    export(): Promise<Blob>;
+    import(file: File): Promise<void>;
+  };
+  // Only when it's installed.
+  updates?: {
+    state(): Promise<Updates>;
+    check(quiet: boolean): Promise<void>; // quiet: not a word when it fails
+    install(): Promise<void>; // the page loads itself again once it's done
+  };
 }

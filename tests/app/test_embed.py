@@ -7,7 +7,7 @@ import pytest
 from app import embed, settings
 from app.embed import CATALOG_VECTORS, MODEL, catalog_texts, text_key
 from app.sources import BY_ID
-from tests.conftest import article, item
+from tests.conftest import article, item, set_topics, topic
 from tests.conftest import embed as save
 
 
@@ -50,8 +50,18 @@ def test_model_downloaded_goes_by_the_finished_file(tmp_path, monkeypatch):
     assert embed.model_downloaded()
 
 
+def test_download_progress_counts_what_is_in(tmp_path, monkeypatch):
+    monkeypatch.setattr(embed, "MODEL_DIR", tmp_path)
+    monkeypatch.setattr(embed, "MODEL_BYTES", 100)
+    assert embed.download_progress() == 0
+    (tmp_path / "part.incomplete").write_bytes(b"x" * 40)
+    assert embed.download_progress() == 0.4
+    (tmp_path / "rest").write_bytes(b"x" * 80)  # and a few small files of the downloader's own
+    assert embed.download_progress() == 1
+
+
 def test_pending_is_the_feed_and_what_you_rated_less_what_is_embedded(store):
-    settings.set_enabled_sources(["jvns"])
+    settings.change(following=["jvns"])
     store.save_fetch("jvns", [item("https://jvns.ca/new"), item("https://jvns.ca/done")], None, None)
     store.save_fetch("hn", [item("https://example.com/opened")], None, None)  # not followed, but you opened it
     store.add_event("click", "example.com/opened")
@@ -60,10 +70,11 @@ def test_pending_is_the_feed_and_what_you_rated_less_what_is_embedded(store):
     assert {a.key for a in embed.pending(store)} == {"jvns.ca/new", "example.com/opened"}
 
 
-def test_pending_texts_are_your_interests_and_the_catalog(store):
-    settings.set_about(["black holes"], [])
+def test_pending_texts_are_your_topics_and_the_catalog(store):
+    set_topics(topic("Space", about=["black  holes", "", "stars"]), topic("Compilers"))
     texts = embed.pending_texts(store)
-    assert texts[0] == embed.about_document("black holes") and len(texts) == 1 + len(embed.catalog_texts())
+    assert texts[:3] == [embed.about_document(p) for p in ("black holes", "stars", "Compilers")]
+    assert len(texts) == 3 + len(embed.catalog_texts())
     save(store, {text_key(t): [1, 0] for t in texts[:-1]})
     assert embed.pending_texts(store) == texts[-1:]
 
@@ -71,7 +82,7 @@ def test_pending_texts_are_your_interests_and_the_catalog(store):
 def test_embed_new_embeds_texts_and_stories_in_batches(store, monkeypatch):
     monkeypatch.setattr(embed, "BATCH", 2)
     monkeypatch.setattr(embed, "catalog_texts", lambda: ["one", "two", "three"])
-    settings.set_enabled_sources(["jvns"])
+    settings.change(following=["jvns"])
     store.save_fetch("jvns", [item(f"https://jvns.ca/{n}", summary="s" * n) for n in range(3)], None, None)
     batches = []
 

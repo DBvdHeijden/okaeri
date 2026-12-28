@@ -1,10 +1,12 @@
+import { useEffect } from "react";
 import { General } from "@/components/settings/general";
 import { Ranking } from "@/components/settings/ranking";
 import { Sources } from "@/components/settings/sources";
 import { Topics } from "@/components/settings/topics";
 import { Pill } from "@/components/pill";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { type Settings, type Status } from "@/data";
+import { okaeri, type Settings, type Status, useLive } from "@/data";
 import { go, useAddress } from "@/lib/address";
 
 export interface SectionProps {
@@ -24,6 +26,10 @@ export function SettingsDialog({ settings, status }: SectionProps) {
   const open = asked !== null;
   const current = asked && asked in SECTIONS ? (asked as keyof typeof SECTIONS) : "topics";
   const { name, what, Section } = SECTIONS[current];
+  // An installed okaeri looks for a newer version when Settings opens, once a day at most.
+  const updates = useLive(["updates"], async () => okaeri.updates?.state());
+  const due = open && updates?.due;
+  useEffect(() => { if (due) okaeri.updates!.check(true); }, [due]);
   return (
     <Dialog open={open} onOpenChange={() => go({ settings: null, add: null })}>
       <DialogContent
@@ -35,6 +41,9 @@ export function SettingsDialog({ settings, status }: SectionProps) {
           {Object.entries(SECTIONS).map(([id, section]) => (
             <Pill key={id} group="settings" on={id === current} onClick={() => go({ settings: id })} className="h-9 px-3 text-left">{section.name}</Pill>
           ))}
+          {updates?.newer && !updates.updating && (
+            <Button variant="link" size="sm" className="px-3 text-warm sm:mt-auto sm:justify-start" onClick={() => go({ settings: "general" })}>{updates.newer} is available</Button>
+          )}
         </nav>
         {/* The section you pick fades in where the last one was. */}
         <div key={current} className="overflow-y-auto px-4 pt-6 pb-10 duration-200 animate-in fade-in-0 slide-in-from-bottom-1 sm:px-10 sm:pt-8">

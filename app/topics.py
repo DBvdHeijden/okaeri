@@ -1,15 +1,25 @@
-"""Topics: the sources a few words are about, the tabs made from them, and the welcome popup's map.
+"""Topics: the sources a few words are about, and where they go on the map you make a topic with.
 docs/topics.md describes the flow."""
 
 import asyncio
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
+from uuid import uuid4
 
 import numpy as np
 
 from app import settings
-from app.embed import MODEL, LiveEmbedder, about_document, source_document, stored_vectors, text_key, topic_document
+from app.embed import (
+    MODEL,
+    LiveEmbedder,
+    about_document,
+    phrases,
+    source_document,
+    stored_vectors,
+    text_key,
+    topic_document,
+)
 from app.models import Source
-from app.sources import SOURCES, TOPICS, speaks
+from app.sources import BY_ID, SOURCES, TOPICS, speaks
 from app.store import store
 
 # A source is about a topic when it is at least MIN_MATCH close (unrelated ones mostly score below that), at most
@@ -22,25 +32,28 @@ FIELDS_FROM = 2
 RING_PULL = 0.78
 TEMPERATURE = 0.015
 
-live = LiveEmbedder()  # embeds what you type in the popup at once, without waiting for the refresh loop
+live = LiveEmbedder()  # embeds what you type at once, without waiting for the refresh loop
 
 
 def spoken_sources(media: Collection[str] = ()) -> list[Source]:
-    """The sources in your languages; of these media only, if any are given."""
-    return [s for s in SOURCES if speaks(s, settings.languages()) and (not media or s.medium in media)]
+    """The sources in your languages and the ones you added; of these media only, if any are given."""
+    languages = settings.load()["languages"]
+    return [s for s in SOURCES if (s.custom or speaks(s, languages)) and (not media or s.medium in media)]
 
 
-async def vector_for(text: str) -> np.ndarray:
-    """Its vector, embedding (and saving) it if it's not stored yet."""
-    if (vector := (await asyncio.to_thread(stored_vectors, store())).get(text_key(text))) is not None:
-        return vector
-    vector = (await live.embed([text]))[0]
-    await asyncio.to_thread(store().save_embeddings, MODEL, [(text_key(text), vector.tobytes())])
-    return vector
+async def vectors_for(about: Sequence[str]) -> list[np.ndarray]:
+    """The vectors of what topics are about, embedding (and saving) the ones not stored yet."""
+    keys = {text_key(about_document(phrase)): about_document(phrase) for phrase in about}
+    stored = await asyncio.to_thread(stored_vectors, store())
+    if missing := [key for key in keys if key not in stored]:
+        found = await live.embed([keys[key] for key in missing])
+        await asyncio.to_thread(store().save_embeddings, MODEL, [(k, v.tobytes()) for k, v in zip(missing, found)])
+        stored |= dict(zip(missing, found))
+    return [stored[text_key(about_document(phrase))] for phrase in about]
 
 
 def related(closeness: np.ndarray, sources: list[Source]) -> list[int]:
-    """Indexes into `sources` (closeness has a score for each) of the ones about the interest, closest first."""
+    """Indexes into `sources` (closeness has a score for each) of the ones about the topic, closest first."""
     if not len(closeness):
         return []
     floor = max(MIN_MATCH, closeness.max() - NEAR_BEST)
@@ -49,63 +62,70 @@ def related(closeness: np.ndarray, sources: list[Source]) -> list[int]:
     return [i for i in close if not fields or not sources[i].tags or fields & set(sources[i].tags)]
 
 
-def sources_about(vector: np.ndarray, media: Collection[str] = ()) -> list[str]:
-    """The sources in your languages (and of these media) that are about an interest, closest first."""
+def sources_about(vector: np.ndarray, media: Collection[str] = ()) -> dict[str, float]:
+    """The sources in your languages (and of these media) that are about a phrase, closest first, with how close."""
     vectors = stored_vectors(store())
+    # One you just added may have no vector yet.
     scored = [s for s in spoken_sources(media) if text_key(source_document(s)) in vectors]
-    if not scored:
-        return []
-    return [
-        scored[i].id
-        for i in related(np.array([vectors[text_key(source_document(s))] @ vector for s in scored]), scored)
-    ]
+    closeness = np.array([vectors[text_key(source_document(s))] @ vector for s in scored])
+    return {scored[i].id: float(closeness[i]) for i in related(closeness, scored)}
 
 
-def about_scores(documents: dict[str, str]) -> dict[str, np.ndarray]:
-    """For each of `documents` (id -> text): how close it is to each interest you wrote, in order. Empty if you
-    wrote none, or none is embedded yet."""
+def best_per_field(wanted: list[np.ndarray]) -> list[str]:
+    """The closest source of each field that phrases (by their vectors) are in, so All has more than the topics' own
+    sources."""
     vectors = stored_vectors(store())
-    interests = [vectors[key] for a in settings.about() if (key := text_key(about_document(a))) in vectors]
-    if not interests:
-        return {}
+    near = {max(TOPICS, key=lambda t: vectors[text_key(topic_document(t))] @ v) for v in wanted}
+    keys = {s.id: text_key(source_document(s)) for s in spoken_sources()}
+    closeness = {id: max(vectors[key] @ v for v in wanted) for id, key in keys.items() if key in vectors}
+    found: dict[str, str] = {}  # "" holds the sources without a field, like Hacker News
+    for id in sorted(closeness, key=closeness.get, reverse=True):
+        tags = BY_ID[id].tags
+        if not tags or near & set(tags):
+            found.setdefault(next((t for t in tags if t in near), ""), id)
+    return list(found.values())
+
+
+def new_topic(name: str, about: list[str], sources: list[str]) -> dict:
+    name = name.strip()[:100]
     return {
-        i: np.array([v @ vectors[text_key(d)] for v in interests])
-        for i, d in documents.items()
-        if text_key(d) in vectors
+        "id": str(uuid4()),  # stays the same when the topic is renamed
+        "name": name,
+        "about": about,
+        "builtin": None,
+        "sources": sources,
+        "hidden": False,
+        "sort": "recommended",
     }
 
 
-def follow_interests() -> bool:
-    """Your tabs and sources, from what you wrote in the welcome popup. Each interest becomes a tab of the sources
-    about it (the ones around it on the map, less any you left out there); one that no source covers closely still
-    gets its tab, which says so. On top of those you follow the best source of each field your interests are
-    in, so All has more than your tabs. They replace the starter sources.
-    False while an interest still waits for its vector: on a new install the model is still downloading."""
-    interests = settings.about()
-    vectors = stored_vectors(store())
-    if any(text_key(about_document(a)) not in vectors for a in interests):
+def waiting() -> list[dict]:
+    """The topics added before the model was here: they have no sources, and nobody has looked for them yet."""
+    looked = store().embedded_keys(MODEL)
+    return [
+        t
+        for t in settings.load()["topics"]
+        if not (t["builtin"] or t["sources"]) and any(text_key(about_document(p)) not in looked for p in phrases(t))
+    ]
+
+
+async def find_sources() -> bool:
+    """Gives the topics that wait for them their sources, now that the model is here. False when none did."""
+    about = {t["id"]: phrases(t) for t in waiting()}
+    if not about:
         return False
-    # Among every source in your languages, of the kinds you left ticked, as on the map.
-    candidates = spoken_sources(settings.about_media())
-    scores = about_scores({s.id: source_document(s) for s in candidates})
-    # A source added to the catalog since may have no vector yet: it's left for Settings.
-    scored = sorted((s for s in candidates if s.id in scores), key=lambda s: scores[s.id].max(), reverse=True)
-    dropped = settings.about_dropped()
-    by_interest = np.array([scores[s.id] for s in scored]).T if scored else [[]] * len(interests)
-    about = [[scored[i].id for i in related(closeness, scored)] if scored else [] for closeness in by_interest]
-    about = [[i for i in ids if i not in dropped] for ids in about]
-    # The field nearest to each interest that found sources: one that found none shouldn't bring its field's.
-    fields = about_scores({t: topic_document(t) for t in TOPICS})
-    topics = {max(fields, key=lambda t: fields[t][n]) for n, ids in enumerate(about) if ids and fields}
-    best_per_field: dict[str, str] = {}  # "" holds the sources without a field, like Hacker News
-    for s in scored:
-        if s.id not in dropped and (not s.tags or topics & set(s.tags)):
-            best_per_field.setdefault(next((t for t in s.tags if t in topics), ""), s.id)
-    picked = [i for ids in about for i in ids] + [*best_per_field.values(), *settings.added_sources()]
-    if picked:
-        settings.set_enabled_sources(list(dict.fromkeys(picked)))
-    tabs = [{"name": a, "sources": ids, "unmatched": not ids} for a, ids in zip(interests, about, strict=True)]
-    settings.set_tabs([{"builtin": "all"}, *tabs, {"builtin": "history"}])
+    # All at once: a topic whose phrases have vectors no longer waits.
+    vectors = dict(zip(texts := list(dict.fromkeys(p for ps in about.values() for p in ps)), await vectors_for(texts)))
+    found = {id: list(dict.fromkeys(s for p in ps for s in sources_about(vectors[p]))) for id, ps in about.items()}
+    now = settings.load()
+    picked = [s for sources in found.values() for s in sources]
+    follows = now["following"]
+    if picked and follows == settings.starters():  # the first topics replace the starter sources
+        follows = best_per_field([vectors[p] for id, ps in about.items() if found[id] for p in ps])
+    settings.change(
+        following=list(dict.fromkeys([*follows, *picked])),
+        topics=[t | {"sources": t["sources"] or found.get(t["id"], [])} for t in now["topics"]],
+    )
     return True
 
 
@@ -127,32 +147,8 @@ def place(vectors: np.ndarray, topic_vectors: np.ndarray, ring: np.ndarray) -> n
     return RING_PULL * (weights / weights.sum(axis=1, keepdims=True)) @ ring
 
 
-about_map: dict = {}  # made once: the catalog doesn't change while the server runs
-
-
-async def make_about_map() -> dict | None:
-    """None until every topic and source has a stored vector: they ship with the repo, and the refresh loop embeds
-    any changed since. Never embedded here, so reloading the page doesn't queue them up again."""
-    if about_map:
-        return about_map
-    topics = sorted(TOPICS)
-    texts = [topic_document(t) for t in topics] + [source_document(s) for s in SOURCES]
-    stored = await asyncio.to_thread(stored_vectors, store())
-    if any(text_key(t) not in stored for t in texts):
-        return None
-    vectors = np.vstack([stored[text_key(t)] for t in texts])
-    topic_vectors, source_vectors = vectors[: len(topics)], vectors[len(topics) :]
-    about_map.update(
-        topics=topics,
-        topic_vectors=topic_vectors,
-        ring=field_ring(topic_vectors),
-        source_vectors=source_vectors,
-        sources=[{"id": s.id, "name": s.name, "description": s.description} for s in SOURCES],
-    )
-    return about_map
-
-
-def readable(media: Collection[str] = ()) -> list[int]:
-    """The sources (as indexes into SOURCES) in the languages you read, of these media if any are given: the
-    only ones the map brings up."""
-    return [i for i, s in enumerate(SOURCES) if speaks(s, settings.languages()) and (not media or s.medium in media)]
+def on_the_map(vector: np.ndarray) -> tuple[float, float]:
+    stored = stored_vectors(store())
+    fields = np.array([stored[text_key(topic_document(t))] for t in sorted(TOPICS)])
+    ((x, y),) = place(vector[None], fields, field_ring(fields)).tolist()
+    return x, y

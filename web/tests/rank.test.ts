@@ -13,15 +13,16 @@ const taste = {
   now: expected.now,
   roll: (key: string) => (expected.rolls as Record<string, number>)[key],
 };
-const keys = (topic?: Float32Array) =>
-  recommended(expected.stories as Article[], expected.events as Event[], { ...taste, topic: topic && [topic] }).map((a) => a.key);
+const keys = (...topic: Float32Array[]) =>
+  recommended(expected.stories as Article[], expected.events as Event[], { ...taste, topic }).map((a) => a.key);
 
 test("Recommended orders All as the Python version does", () => assert.deepEqual(keys(), expected.rank.all));
 test("Recommended orders a topic as the Python version does", () =>
   assert.deepEqual(keys(floats(expected.topic)), expected.rank.topic));
+test("and one with two phrases", () => assert.deepEqual(keys(floats(expected.topic), floats(expected.other)), expected.rank.phrases));
 
 test("a topic finds the sources the Python version finds", () => {
-  const found = related(expected.closeness, expected.tags.map((tags) => ({ tags })), { minMatch: 0.67, nearBest: 0.07 });
+  const found = related(expected.closeness, expected.tags.map((tags) => ({ tags })), { minMatch: 0.65, nearBest: 0.09 });
   assert.ok(found.length > 3);
   assert.deepEqual(found, expected.related);
 });

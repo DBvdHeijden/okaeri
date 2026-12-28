@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:local": "vite --mode installed",
     "build": "tsc --noEmit && vite build",
+    "build:local": "tsc --noEmit && vite build --mode installed",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.ts"
   },

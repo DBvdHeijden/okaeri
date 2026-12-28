@@ -44,12 +44,12 @@ def rank(
     vectors: dict[str, np.ndarray] | None = None,
     sort: str = "latest",
     rated: dict[str, Article] | None = None,
-    topic: np.ndarray | None = None,
+    phrases: Sequence[np.ndarray] = (),
 ) -> list[Article]:
     """`rated`: the stories you opened, liked or hid, which may have left `articles` (store.stories() has them).
-    `topic`: the vector of what a tab is about, which Recommended goes by until you've rated stories in it."""
+    `phrases`: the vectors of what a topic is about, which Recommended goes by until you've rated stories in it."""
     if sort == "recommended":
-        return [b.article for b in explain(articles, events, settings, vectors or {}, rated or {}, topic)]
+        return [b.article for b in explain(articles, events, settings, vectors or {}, rated or {}, phrases)]
     hidden = switched_on(events, "hide", "unhide")
     return sorted((a for a in articles if a.key not in hidden), key=lambda a: a.published_at, reverse=True)
 
@@ -60,7 +60,7 @@ def explain(
     settings: dict,
     vectors: dict[str, np.ndarray],
     rated: dict[str, Article],
-    topic: np.ndarray | None = None,
+    phrases: Sequence[np.ndarray] = (),
 ) -> list[Breakdown]:
     """Recommended, best first, with every score taken apart."""
     newest = rank(articles, events, settings)
@@ -68,10 +68,10 @@ def explain(
     hidden = switched_on(events, "hide", "unhide").keys()
     w = settings["ranking"]
     sig, nearest = signals(newest, list(liked), list(hidden), vectors, rated | {a.key: a for a in articles}, w)
-    if topic is not None:
-        # A tab starts from what it's about; each story you rate hands some of that over to the vote.
+    if len(phrases):
+        # A topic starts from what it's about; each story you rate hands some of that over to the vote.
         trust = (n := len(liked | hidden)) / (n + HALF_TRUST_AT)
-        sig["like"] = (1 - trust) * about(newest, vectors, topic) + trust * sig["like"]
+        sig["like"] = (1 - trust) * about(newest, vectors, phrases) + trust * sig["like"]
     like = (1 - SOURCE) * sig["like"] + SOURCE * sig["source"]
     wanted = w["like"] * like + w["popular"] * sig["popular"] + CHANCE * w["random"] * sig["random"]
     # Fresh 0.5 fades a story by half every half-life of its medium; 1 twice as fast, 0 not at all.
@@ -152,13 +152,15 @@ def vote(
     return out, nearest
 
 
-def about(articles: list[Article], vectors: dict[str, np.ndarray], topic: np.ndarray) -> np.ndarray:
-    """How close each story is to what its tab is about, as its place among the tab's stories: 0 the furthest, 1
-    the closest. A story with no vector yet is a neutral 0.5."""
+def about(articles: list[Article], vectors: dict[str, np.ndarray], phrases: Sequence[np.ndarray]) -> np.ndarray:
+    """How close each story is to what its topic is about, as its place among the topic's stories: 0 the furthest, 1
+    the closest. It goes by the phrase a story fits best. Places are taken per phrase first, because some phrases are
+    close to everything. A story with no vector yet is a neutral 0.5."""
     out = np.full(len(articles), 0.5)
     embedded = [i for i, a in enumerate(articles) if a.key in vectors]
     if embedded:
-        out[embedded] = percentile(np.array([vectors[articles[i].key] for i in embedded]) @ topic)
+        stories = np.array([vectors[articles[i].key] for i in embedded])
+        out[embedded] = percentile(np.max([percentile(stories @ phrase) for phrase in phrases], axis=0))
     return out
 
 

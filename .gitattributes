@@ -1,0 +1,2 @@
+# Built from web/ (npm run build:local): not worth reading in a diff.
+app/web/** linguist-generated -diff

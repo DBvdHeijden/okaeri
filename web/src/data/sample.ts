@@ -103,6 +103,7 @@ function history(view: HistoryView): Story[] {
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 export const okaeri: Okaeri = {
+  home: "browser",
   subscribe(listener) {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -198,9 +199,11 @@ export const okaeri: Okaeri = {
     settings = next;
     changed("settings", "stories");
   },
-  exportData: async () => new Blob([JSON.stringify({ settings }, null, 2)], { type: "application/json" }),
-  async importData() {
-    throw new Error("The sample data can't import a backup.");
+  backup: {
+    export: async () => new Blob([JSON.stringify({ settings }, null, 2)], { type: "application/json" }),
+    async import() {
+      throw new Error("The sample data can't import a backup.");
+    },
   },
 };
 

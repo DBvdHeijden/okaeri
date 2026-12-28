@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { okaeri, type Status } from "@/data";
+import { HERE, okaeri, type Status } from "@/data";
 
 const LONG_MS = 30_000; // then you may go on while it downloads
 
@@ -29,7 +29,7 @@ export function Loading({ model, onAhead, onList }: LoadingProps) {
           ? "okaeri couldn't get the model that finds your sources. Is your connection still there?"
           : model.state === "unsupported"
           ? "This browser can't run the model that finds your sources, so you'll pick your topics from a list."
-          : "The model that finds your sources is downloading. This happens once, and it stays in your browser."}
+          : "The model that finds your sources is downloading. This happens once, and it stays " + HERE}
       </p>
       <div className="mt-4 flex h-9 items-center gap-2">
         {failed ? (

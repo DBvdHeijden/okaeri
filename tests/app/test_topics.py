@@ -5,8 +5,8 @@ import pytest
 
 from app import settings, topics
 from app.embed import about_document, source_document, stored_vectors, text_key, topic_document
-from app.sources import BY_ID, SOURCES, TOPICS
-from tests.conftest import embed
+from app.sources import BY_ID, TOPICS
+from tests.conftest import embed, set_topics, topic
 
 SPACE, CODE, OTHER = [1, 0, 0], [0, 1, 0], [0, 0, 1]
 
@@ -27,7 +27,7 @@ def mix(a: list[float], b: list[float], share: float) -> list[float]:
 @pytest.fixture
 def catalog(store):
     """A few sources with made-up vectors: two about space, two about code, one about neither."""
-    settings.set_languages(["en"])
+    settings.change(languages=["en"])
     embed(
         store,
         {
@@ -57,68 +57,66 @@ def test_related_keeps_the_close_ones_in_the_fields_of_the_closest():
 
 
 def test_sources_about_looks_among_the_sources_you_can_read(catalog):
-    assert topics.sources_about(np.array(SPACE, np.float32)) == ["universetoday", "arxiv-astro-ph"]
-    assert topics.sources_about(np.array(CODE, np.float32)) == ["jvns", "rust-blog"]
-    settings.set_languages(["nl"])
-    assert topics.sources_about(np.array(SPACE, np.float32)) == ["nos"]
+    assert list(topics.sources_about(np.array(SPACE, np.float32))) == ["universetoday", "arxiv-astro-ph"]
+    assert topics.sources_about(np.array(CODE, np.float32)) == pytest.approx({"jvns": 1, "rust-blog": 0.97})
+    settings.change(languages=["nl"])
+    assert list(topics.sources_about(np.array(SPACE, np.float32))) == ["nos"]
 
 
 def test_sources_about_without_vectors_finds_nothing(store):
-    assert topics.sources_about(np.array(SPACE, np.float32)) == []
+    assert topics.sources_about(np.array(SPACE, np.float32)) == {}
 
 
-def test_spoken_sources_and_readable_go_by_your_languages(store):
-    settings.set_languages(["nl"])
-    assert {s.language for s in topics.spoken_sources()} == {"nl"}
-    assert [SOURCES[i] for i in topics.readable()] == topics.spoken_sources()
-
-
-def test_vector_for_embeds_a_text_once(store, monkeypatch):
+def test_vectors_for_embeds_a_phrase_once(store, monkeypatch):
     calls = []
 
     async def fake_embed(texts):
         calls.append(texts)
-        return np.array([OTHER], np.float32)
+        return np.array([OTHER] * len(texts), np.float32)
 
     monkeypatch.setattr(topics.live, "embed", fake_embed)
-    first = asyncio.run(topics.vector_for("a new text"))
-    again = asyncio.run(topics.vector_for("a new text"))
-    assert first.tolist() == again.tolist() == OTHER and calls == [["a new text"]]
-    assert key("a new text") in stored_vectors(store)
+    (first,) = asyncio.run(topics.vectors_for(["new words"]))
+    again = asyncio.run(topics.vectors_for(["new words", "more", "new words"]))
+    assert first.tolist() == again[0].tolist() == OTHER and len(again) == 3
+    assert calls == [[about_document("new words")], [about_document("more")]]
+    assert key(about_document("more")) in stored_vectors(store)
 
 
-def test_follow_interests_waits_for_every_vector(catalog):
-    settings.set_about(["black holes", "not embedded yet"], [])
-    before = settings.enabled_sources()
-    assert not topics.follow_interests() and settings.enabled_sources() == before
+def model(monkeypatch, meaning: dict[str, list[float]]) -> None:
+    async def fake_embed(texts):
+        return np.array([meaning[t.removeprefix("task: search result | query: ")] for t in texts], np.float32)
+
+    monkeypatch.setattr(topics.live, "embed", fake_embed)
 
 
-def test_follow_interests_makes_a_tab_per_interest_and_follows_their_sources(catalog):
-    settings.set_about(["black holes", "compilers", "knitting"], ["rust-blog"])  # one clicked away on the map
-    settings.add_sources(["quanta"])  # a feed you added yourself stays
-    assert topics.follow_interests()
-    _, space, code, knitting, _ = settings.all_tabs()
-    assert space["sources"] == ("universetoday", "arxiv-astro-ph") and not space["unmatched"]
-    assert code["sources"] == ("jvns",)
-    assert knitting["sources"] == () and knitting["unmatched"]  # nothing covers it: it still gets its tab
-    # Their sources, the best source in no field (hn), and your own. Not the starter sources.
-    assert settings.enabled_sources() == ["universetoday", "arxiv-astro-ph", "jvns", "hn", "quanta"]
+@pytest.fixture
+def fields(catalog):
+    """Every field a vector, as the catalog ships them."""
+    known = stored_vectors(catalog)
+    embed(catalog, {k: [0, 0, -1] for t in TOPICS if (k := key(topic_document(t))) not in known})
+    return catalog
 
 
-def test_follow_interests_with_nothing_embedded_keeps_your_sources(store):
-    embed(store, {key(about_document("black holes")): SPACE})
-    settings.set_about(["black holes"], [])
-    before = settings.enabled_sources()
-    assert topics.follow_interests() and settings.enabled_sources() == before
-    assert settings.all_tabs()[1]["unmatched"]
+def test_topics_that_waited_for_the_model_get_their_sources(fields, monkeypatch):
+    model(monkeypatch, {"stars": SPACE, "wool": OTHER, "Go": CODE})
+    set_topics(topic("Space", about=["stars", " stars "]), topic("Go"), topic("Wool", about=["wool"]))
+    assert [t["name"] for t in topics.waiting()] == ["Space", "Go", "Wool"]
+    assert asyncio.run(topics.find_sources())
+    _, space, go, wool, _ = settings.load()["topics"]
+    assert space["sources"] == ["universetoday", "arxiv-astro-ph"] and go["sources"] == ["jvns", "rust-blog"]
+    assert wool["sources"] == []  # nothing covers it
+    # The starter sources make way for the topics' own, and the best source in no field.
+    assert set(settings.following()) == {"universetoday", "arxiv-astro-ph", "jvns", "rust-blog", "hn"}
+    assert topics.waiting() == [] and not asyncio.run(topics.find_sources())
 
 
-def test_about_scores_has_a_score_per_interest(catalog):
-    settings.set_about(["black holes", "compilers", "not embedded yet"], [])
-    scores = topics.about_scores({"a": source_document(BY_ID["jvns"]), "b": "no vector for this"})
-    assert scores.keys() == {"a"} and scores["a"].tolist() == [0, 1]
-    settings.set_about([], [])
-    assert topics.about_scores({"a": source_document(BY_ID["jvns"])}) == {}
+def test_a_later_topic_comes_on_top_of_what_you_follow(fields, monkeypatch):
+    model(monkeypatch, {"stars": SPACE})
+    settings.change(following=["quanta"])
+    set_topics(topic("Space", about=["stars"]), topic("Mine", ["quanta"]))
+    asyncio.run(topics.find_sources())
+    assert settings.following() == ["quanta", "universetoday", "arxiv-astro-ph"]
+    assert settings.load()["topics"][2]["sources"] == ["quanta"]
 
 
 def test_field_ring_spreads_the_fields_evenly_round_a_circle():
@@ -137,31 +135,16 @@ def test_place_goes_toward_the_nearest_field_or_between_two():
     assert between == pytest.approx([0, 0], abs=1e-6)  # as near to one as to the opposite other
 
 
-def test_the_map_is_ready_once_the_whole_catalog_has_vectors(store, monkeypatch):
-    monkeypatch.setattr(topics, "about_map", {})
-    assert asyncio.run(topics.make_about_map()) is None
-    texts = [topic_document(t) for t in sorted(TOPICS)] + [source_document(s) for s in SOURCES]
-    rows = np.random.default_rng(1).normal(size=(len(texts), 4))
-    embed(store, {key(t): row for t, row in zip(texts, rows.tolist())})
-    made = asyncio.run(topics.make_about_map())
-    assert made["topics"] == sorted(TOPICS) and made["ring"].shape == (len(TOPICS), 2)
-    assert made["source_vectors"].shape == (len(SOURCES), 4) and made["sources"][0]["id"] == SOURCES[0].id
-    assert asyncio.run(topics.make_about_map()) is made  # made once
+def test_a_phrase_lands_near_the_field_its_about(fields):
+    x, y = topics.on_the_map(np.array(SPACE, np.float32))
+    assert np.hypot(x, y) == pytest.approx(topics.RING_PULL, abs=1e-3)
 
 
 def test_a_topic_can_look_among_some_kinds_of_source_only(catalog):
     space = np.array(SPACE, np.float32)
-    assert topics.sources_about(space, ["paper"]) == ["arxiv-astro-ph"]  # the closest paper, not the closest source
-    assert topics.sources_about(space, ["blog"]) == []  # no blog is about space
+    assert list(topics.sources_about(space, ["paper"])) == [
+        "arxiv-astro-ph"
+    ]  # the closest paper, not the closest source
+    assert topics.sources_about(space, ["blog"]) == {}  # no blog is about space
     assert {s.medium for s in topics.spoken_sources(["news", "forum"])} == {"news", "forum"}
-    assert {SOURCES[i].medium for i in topics.readable(["paper"])} == {"paper"}
     assert topics.related(np.array([]), []) == []
-
-
-def test_follow_interests_keeps_to_the_kinds_you_left_ticked(catalog):
-    settings.set_about(["black holes", "compilers"], [], ["paper", "blog", "zine"])
-    assert settings.about_media() == ["paper", "blog"]
-    assert topics.follow_interests()
-    _, space, code, _ = settings.all_tabs()
-    assert space["sources"] == ("arxiv-astro-ph",) and code["sources"] == ("jvns", "rust-blog")
-    assert "hn" not in settings.enabled_sources()  # a forum

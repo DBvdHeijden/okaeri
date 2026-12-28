@@ -78,7 +78,7 @@ function SourceRow({ source, on, problem, onFollow }: { source: Source; on: bool
         <span className="truncate">{source.name}</span>
         <span className="truncate font-mono text-xs text-muted-foreground">{source.medium} · {source.site}</span>
       </label>
-      {problem && on && <span className="flex shrink-0 items-center gap-1 text-xs text-destructive"><TriangleAlertIcon className="size-3.5" /> {problem}</span>}
+      {problem && on && <span title={problem} className="flex max-w-1/2 items-center gap-1 text-xs text-destructive"><TriangleAlertIcon className="size-3.5 shrink-0" /> <span className="truncate">{problem}</span></span>}
       {source.custom && <Button variant="ghost" size="sm" className="text-muted-foreground" aria-label={`Remove ${source.name}`} onClick={() => okaeri.removeFeed(source.id)}>Remove</Button>}
       <Switch id={`follow-${source.id}`} checked={on} onCheckedChange={onFollow} />
     </li>
