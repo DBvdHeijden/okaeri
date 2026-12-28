@@ -44,7 +44,8 @@ Settings › Topics lists All, your topics and History, with the open one beside
 - **Another topic**: the same steps, in the same place. Your other topics and sources stay.
 - **Change**: the title, the lines and the sources, on the same map. A changed line looks for its sources again. Rings are
   sources it finds that you left out. Sources you add yourself are points without a thread, and are followed too.
-- **All**: every source you follow on one map, around your topics. Click a topic to open it.
+- **All**: every source you follow on one map, around your topics. Click a topic, or a source in it, to open it.
+  Add a source here to follow it without a topic; click one that's in no topic to stop following it.
 - **Hide, move, delete**: in the open topic's menu.
 
 The sort (Latest or Recommended) is set on the topic's own list.

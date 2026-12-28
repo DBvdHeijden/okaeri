@@ -58,6 +58,11 @@ export function Topics({ settings, status }: SectionProps) {
     return { following: [...new Set([...now.following, ...topic.sources])], topics: now.topics.map((t) => (t === old ? topic : t)) };
   }), [save]);
 
+  const follow = (ids: string[], on: boolean) => save((now) => {
+    const others = now.following.filter((id) => !ids.includes(id));
+    return { following: on ? [...others, ...ids] : others };
+  });
+
   const open = (id: string) => { setOpened([...new Set([...opened, shown, id])]); setPicked(id); };
   const start = () => { setDraft(draft ?? unnamed); open(NEW); };
   const stop = () => { setDraft(null); setByList(false); setPicked(own[0]?.id ?? "all"); };
@@ -118,8 +123,8 @@ export function Topics({ settings, status }: SectionProps) {
                     <p className="mt-2 mb-4 text-muted-foreground">
                       {topic.builtin === "all" ? `The big card, with stories from all ${following.length} sources you follow.` : "What you opened, liked and hid."}
                     </p>
-                    {topic.builtin === "all" && <Overview key={[following, ...own.map((t) => t.sources)].join("\n")} topics={own} sources={sources} following={following} onOpen={open} />}
-                    <Button variant="outline" className="mt-3 self-start" onClick={() => change(topic, { hidden: !topic.hidden })}>{topic.hidden ? "Show" : "Hide"}</Button>
+                    {topic.builtin === "all" && <Overview key={own.map((t) => t.sources).join("\n")} topics={own} sources={sources} following={following} onOpen={open} onFollow={follow} />}
+                    <Button variant="outline" size="sm" className="absolute top-4 right-4" onClick={() => change(topic, { hidden: !topic.hidden })}>{topic.hidden ? "Show" : "Hide"}</Button>
                   </div>
                 ) : (
                   <>

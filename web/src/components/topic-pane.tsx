@@ -173,15 +173,26 @@ function MapBox({ box, threads, hint, children }: MapBoxProps) {
   );
 }
 
-// Every source you follow, around the topics they're in.
-export function Overview({ topics, sources, following, onOpen }: { topics: Topic[]; sources: Source[]; following: string[]; onOpen: (id: string) => void }) {
+interface OverviewProps {
+  topics: Topic[];
+  sources: Source[];
+  following: string[];
+  onOpen: (id: string) => void;
+  onFollow: (ids: string[], on: boolean) => void;
+}
+
+// Every source you follow, around the topics they're in. One in no topic you can add or stop following here.
+export function Overview({ topics, sources, following, onOpen, onFollow }: OverviewProps) {
   const box = useRef<HTMLDivElement>(null);
   const threads = useRef<SVGSVGElement>(null);
+  const map = useRef<ReturnType<typeof createTopicMap>>(null);
+  const [out] = useState(() => new Set<string>()); // stopped following just now: a click takes it back
+  const [own, setOwn] = useState(() => following.filter((id) => !topics.some((t) => t.sources.includes(id))));
   const [hint, setHint] = useState<Hint | null>(null);
   useEffect(() => {
-    const map = createTopicMap(box.current!, threads.current!, {
+    const made = createTopicMap(box.current!, threads.current!, {
       sources: new Map(sources.map((s) => [s.id, s])),
-      out: new Set(),
+      out,
       place: async (name) => {
         const nth = topics.findIndex((t) => t.name === name), angle = (nth / topics.length) * 2 * Math.PI - 2.4, reach = topics.length > 1 ? 0.6 : 0;
         return { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach, sources: topics[nth].sources.map((id, n) => ({ id, closeness: -n })) };
@@ -189,12 +200,25 @@ export function Overview({ topics, sources, following, onOpen }: { topics: Topic
       onChange: () => {},
       onHint: setHint,
       onOpen: (name) => onOpen(topics.find((t) => t.name === name)!.id),
+      onLeave: (ids, left) => onFollow(ids, !left),
     });
-    map.show(topics.map((t) => t.name));
-    map.showOwn(following.filter((id) => !topics.some((t) => t.sources.includes(id))));
-    return map.destroy;
+    map.current = made;
+    made.show(topics.map((t) => t.name));
+    return made.destroy;
   }, []);
-  return <MapBox box={box} threads={threads} hint={hint} />;
+  useEffect(() => map.current!.showOwn(own), [own]);
+
+  const add = (id: string) => {
+    if (out.has(id)) return map.current!.leave([id], false);
+    setOwn([...own, id]);
+    onFollow([id], true);
+  };
+  return (
+    <>
+      <MapBox box={box} threads={threads} hint={hint} />
+      <div className="mt-3"><SourceSearch sources={sources.filter((s) => !following.includes(s.id))} following={following} onPick={add} /></div>
+    </>
+  );
 }
 
 function MediaChoice({ onChange }: { onChange: (media: string[]) => void }) {

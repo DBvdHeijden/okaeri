@@ -44,7 +44,8 @@ export interface MapOptions {
   place: (text: string) => Promise<Placed>;
   onChange: () => void; // topics() may say something else now
   onHint: (hint: Hint | null) => void;
-  onOpen?: (text: string) => void; // an overview: a topic opens with a click, and nothing is left out here
+  onOpen?: (text: string) => void; // an overview: a topic opens with a click, and so does a source in it
+  onLeave?: (ids: string[], out: boolean) => void;
 }
 
 const SETTLE_MS = 2000;
@@ -195,6 +196,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
       else options.out.delete(id);
     }
     showOut();
+    options.onLeave?.(ids, out);
     options.onChange();
   }
   function showOut() {
@@ -204,7 +206,12 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
 
   function hintFor(n: TopicNode | SourceNode): Hint {
     const where = { x: n.x, y: n.y };
-    if (options.onOpen) return n.kind === "source" ? { ...where, title: n.info.name, text: n.info.description, hint: "" } : { ...where, title: n.text, text: "", hint: "Click to open it." };
+    if (options.onOpen) {
+      if (n.kind === "topic") return { ...where, title: n.text, text: "", hint: "Click to open it." };
+      const names = [...n.from].map((t) => t.text);
+      const hint = names.length ? `In ${names.join(", ")}. Click to open ${names[0]}.` : options.out.has(n.id) ? "Not followed. Click to follow it again." : "In no topic. Click to stop following it.";
+      return { ...where, title: n.info.name, text: n.info.description, hint };
+    }
     if (n.kind === "source") {
       return { ...where, title: n.info.name, text: n.info.description, hint: options.out.has(n.id) ? "Left out. Click to follow it." : "Click to leave it out." };
     }
@@ -226,7 +233,8 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
   function onClick(e: MouseEvent) {
     const n = nodeAt(e.target);
     if (!n) return;
-    if (options.onOpen) return n.kind === "topic" ? options.onOpen(n.text) : undefined;
+    const topic = n.kind === "topic" ? n : [...n.from][0];
+    if (options.onOpen && topic) return options.onOpen(topic.text);
     if (n.kind === "source") leave([n.id], !options.out.has(n.id));
     else if (allOut(n)) leave(n.had.some((id) => n.matches.has(id)) ? n.had : [...n.matches.keys()], false);
     else {

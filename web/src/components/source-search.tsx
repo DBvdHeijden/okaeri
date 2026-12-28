@@ -22,7 +22,7 @@ export function SourceSearch({ sources, following, onPick }: { sources: Source[]
           <CommandList>
             <CommandEmpty>No sources match that.</CommandEmpty>
             {yours.length > 0 && <CommandGroup heading="You follow">{yours.map(row)}</CommandGroup>}
-            <CommandGroup heading="Everything else">{sources.filter((s) => !following.includes(s.id)).map(row)}</CommandGroup>
+            <CommandGroup heading={yours.length ? "Everything else" : undefined}>{sources.filter((s) => !following.includes(s.id)).map(row)}</CommandGroup>
           </CommandList>
         </Command>
       </PopoverContent>
