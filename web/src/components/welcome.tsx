@@ -24,8 +24,8 @@ export function Welcome({ byList }: { byList: boolean }) {
           </>
         ) : (
           <>
-            <img src="/favicon.svg" alt="" width="44" height="44" className="mb-1 rounded-[10px]" />
-            <DialogTitle className="text-2xl tracking-[-0.02em]">Welcome to okaeri</DialogTitle>
+            <img src="/favicon.svg" alt="" width="44" height="44" className="mx-auto mb-1 rounded-[10px]" />
+            <DialogTitle className="text-center text-2xl tracking-[-0.02em]">Welcome to okaeri</DialogTitle>
             <DialogDescription asChild className="space-y-3 text-base">
               <div>
                 <p>Hi! Thanks for trying out okaeri, an AI-powered news aggregator mostly for tech and science (for now). You can start by writing out some topics that interest you, and it sets up your personal homepage. Over time it learns what interests you and puts those stories first.</p>
