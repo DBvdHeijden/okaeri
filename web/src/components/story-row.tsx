@@ -96,10 +96,12 @@ function CardMeta({ story, topic }: { story: Story; topic?: string }) {
 function Rate({ story, onHide }: { story: Story; onHide: () => void }) {
   return (
     <div className="-my-1 -mr-1.5 ml-auto flex shrink-0">
-      {/* Like is last: once it's on it stays, and then it lines up with the edge. */}
-      <Button variant="ghost" size="icon-xs" aria-label={`Hide “${story.title}”`} className={cn(QUIET, SHOWN_ON_HOVER)} onClick={onHide}>
-        <XIcon className="size-3.5" />
-      </Button>
+      {/* Like is last: once it's on it stays, alone, and then it lines up with the edge. */}
+      {!story.liked && (
+        <Button variant="ghost" size="icon-xs" aria-label={`Hide “${story.title}”`} className={cn(QUIET, SHOWN_ON_HOVER)} onClick={onHide}>
+          <XIcon className="size-3.5" />
+        </Button>
+      )}
       <Button
         variant="ghost" size="icon-xs" aria-label={`Like “${story.title}”`} aria-pressed={story.liked}
         className={cn(QUIET, story.liked ? "text-warm hover:text-warm" : SHOWN_ON_HOVER)} onClick={() => okaeri.like(story.id, !story.liked)}
@@ -125,7 +127,7 @@ function Preview({ story }: { story: Story }) {
 
 const LINK = "rounded-sm wrap-anywhere text-pretty transition-colors outline-none visited:text-muted-foreground hover:text-warm focus-visible:ring-[3px] focus-visible:ring-ring/50";
 const QUIET = "text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"; // a box would be a dark spot on the glass
-const SHOWN_ON_HOVER = "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-100";
+const SHOWN_ON_HOVER = "opacity-0 group-has-[:focus-visible]/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-100";
 
 function Meta({ story, view, target, onOpen }: { story: Story; view: HistoryView | null; target: object; onOpen: () => void }) {
   const age = ago(story.at);
