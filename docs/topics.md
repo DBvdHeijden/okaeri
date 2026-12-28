@@ -9,7 +9,7 @@ A new install follows six starter sources and shows no cards yet.
 
 1. **The model.** okaeri downloads the embedding model while the figure draws itself. After 30 seconds you can go on
    while it downloads. If the download fails you can try again, or go on without it.
-2. **Hello.** A small card: what okaeri is, and one button.
+2. **Hello.** A small card: what okaeri is, where to contribute, and one button.
 3. **Topics.** You give one a title, then a line of words or a sentence for each thing it's about. While you type, each
    line appears as a point on a map, with the sources close to it around it. With only a title, the title finds them.
    Click a source to leave it out. Untick Papers, Blogs, News or Forums to look among the other kinds only. The topics

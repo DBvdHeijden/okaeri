@@ -2,7 +2,7 @@ import { useState } from "react";
 import { PICKER, TopicPicker } from "@/components/topic-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { HERE, MAX_TOPICS, okaeri } from "@/data";
+import { MAX_TOPICS, okaeri } from "@/data";
 import { cn } from "@/lib/utils";
 import { count } from "@/lib/words";
 
@@ -15,7 +15,7 @@ export function Welcome({ byList }: { byList: boolean }) {
     <Dialog open>
       <DialogContent
         key={String(asking)} showCloseButton={false} onEscapeKeyDown={stay} onInteractOutside={stay}
-        className={cn("rounded-xl duration-500", asking ? PICKER : "max-h-dvh overflow-y-auto px-8 pt-10 pb-8 text-center sm:max-w-[400px]")}
+        className={cn("rounded-xl duration-500", asking ? PICKER : "max-h-dvh overflow-y-auto p-8 sm:max-w-[460px]")}
       >
         {asking ? (
           <>
@@ -24,14 +24,19 @@ export function Welcome({ byList }: { byList: boolean }) {
           </>
         ) : (
           <>
-            <img src="/favicon.svg" alt="" width="44" height="44" className="mx-auto mb-1 rounded-[10px]" />
+            <img src="/favicon.svg" alt="" width="44" height="44" className="mb-1 rounded-[10px]" />
             <DialogTitle className="text-2xl tracking-[-0.02em]">Welcome to okaeri</DialogTitle>
-            <DialogDescription className="text-base text-balance">
-              okaeri is a homepage for science and tech news. You tell it what you like to read about, and it collects new
-              stories from sources on those topics. It learns from what you open and like, and shows more of that first.
-              What it learns stays {HERE}
+            <DialogDescription asChild className="space-y-3 text-base">
+              <div>
+                <p>okaeri is a homepage for science and tech news. Tell it what you like to read about, and it finds sources and collects their new stories.</p>
+                <p>A small AI model matches stories to your topics, and okaeri learns from what you open and like. All of that runs locally, on your own computer.</p>
+                <p>
+                  okaeri is open source. Ideas and code are welcome
+                  on <a href="https://github.com/DBvdHeijden/okaeri" target="_blank" rel="noreferrer" className="text-foreground underline underline-offset-4">GitHub</a>.
+                </p>
+              </div>
             </DialogDescription>
-            <Button size="lg" className="mt-3 w-full" onClick={() => setAsking(true)}>Let's get started</Button>
+            <Button autoFocus size="lg" className="mt-3 w-full" onClick={() => setAsking(true)}>Let's get started</Button>
           </>
         )}
       </DialogContent>
