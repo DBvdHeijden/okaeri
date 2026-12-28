@@ -39,6 +39,7 @@ The local app moves to it later; until then the rules under "Local app" hold for
 - Everything goes through the interface in `web/src/data/types.ts`. Components never fetch, rank or store.
 - Colours are the CSS variables in `web/src/index.css`, under shadcn's names.
 - Movement is Motion with the spring set in `main.tsx`; fades and hovers are CSS.
+- `data/engine/rank.ts` and `topics.ts` are ports of `app/rank.py` and `app/topics.py`. Change them together, then run `npm test`; `docs/web.md` has the steps.
 - Run `npm run build` in `web/` before you call a change done: it checks the types too.
 
 ### Local app

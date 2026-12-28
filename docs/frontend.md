@@ -87,14 +87,15 @@ The theme switch uses its own transition (`data-theme-transition`).
 
 ## The hosted version's interface
 
-`web/` is a separate app: React, TypeScript, Vite, Tailwind and shadcn/ui, built to static files. It runs on sample
-data until the model, the database and the feeds run in the browser. The local app will move to it later.
+`web/` is a separate app: React, TypeScript, Vite, Tailwind and shadcn/ui, built to static files. The model, the
+database and the ranking behind it run in the browser too: see [web.md](web.md). The local app will move to it later.
 
 | Path in `web/src` | Is |
 |---|---|
 | `data/types.ts` | The interface between the screens and everything behind them |
-| `data/sample.ts` | Made-up data that implements it. `?sample=new`, `slow`, `failed`, `unsupported`, `downloading` or `elsewhere` shows other states |
-| `data/index.ts` | Picks which implementation the app uses |
+| `data/sample.ts` | Made-up data that implements it, with `npm run dev` only. `?sample` shows it; `?sample=new`, `slow`, `failed`, `unsupported`, `downloading` or `elsewhere` shows other states |
+| `data/engine/` | The real thing |
+| `data/okaeri.ts` | Picks which of the two the app uses |
 | `components/` | The screens: front page, topic lists and History, Settings, the welcome popup |
 | `lib/front-page.ts` | Where the front page's cards go, and which stories each one gets |
 | `components/ui/` | shadcn/ui components, copied in and ours to change |

@@ -3,8 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
-// The example titles are most of the catalog, and only the made-up stories of data/sample.ts use them.
-// Leave this plugin out to build with those.
+// The example titles are most of the catalog, and only the made-up stories of data/sample.ts use them, which a build leaves out.
 const smallerCatalog: Plugin = {
   name: "smaller-catalog",
   apply: "build",

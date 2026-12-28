@@ -14,7 +14,7 @@ feeds ──publish_stories.py──▶ stories/*.json ──▶ feeds.ts ──
 | File | Does |
 |---|---|
 | `types.ts` | What the interface asks for |
-| `sample.ts` | Made-up data with the same calls, for working on the interface |
+| `sample.ts` | Made-up data with the same calls, for working on the interface: `?sample` while developing |
 | `engine/okaeri.ts` | Answers those calls: settings, fetching, embedding, topics |
 | `engine/rank.ts`, `engine/topics.ts` | The same as `app/rank.py` and `app/topics.py` |
 | `engine/store.ts`, `engine/db-worker.ts` | All SQL, and the worker that runs it |

@@ -15,10 +15,11 @@ uv run pytest
 uv run pre-commit install         # once: lint and format on every commit
 ```
 
-The hosted version's interface, on sample data for now (needs Node 22 or newer):
+The hosted version (needs Node 22 or newer). [docs/web.md](docs/web.md) explains it:
 
 ```sh
-cd web && npm install && npm run dev
+uv run scripts/publish_stories.py web/public/stories   # today's stories; skip it to work on made-up ones
+cd web && npm install && npm run dev                   # add ?sample to the address for those
 ```
 
 On Windows, set variables in PowerShell first, like `$env:OKAERI_DB = "$env:TEMP\x.db"`. The background service there

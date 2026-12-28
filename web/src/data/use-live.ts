@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { okaeri } from "./engine/okaeri";
+import { okaeri } from "./okaeri";
 import type { Change } from "./types";
 
 // Loads something, and again each time one of `changes` happens. Another `key` starts over.
