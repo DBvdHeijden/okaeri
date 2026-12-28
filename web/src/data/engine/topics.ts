@@ -5,6 +5,7 @@ export interface Limits { minMatch: number; nearBest: number } // how close coun
 const FIELDS_FROM = 2;
 const RING_PULL = 0.78;
 const TEMPERATURE = 0.015;
+const MIN_ICON = 0.23;
 
 // Indexes into `sources` of the ones about the topic, closest first. `closeness` has a score for each.
 export function related(closeness: number[], sources: { tags: string[] }[], { minMatch, nearBest }: Limits): number[] {
@@ -22,4 +23,16 @@ export function place(vector: Float32Array, fields: Float32Array[], ring: [numbe
   const total = weights.reduce((a, b) => a + b, 0);
   const along = (axis: 0 | 1) => (RING_PULL * weights.reduce((sum, w, i) => sum + w * ring[i][axis], 0)) / total;
   return { x: along(0), y: along(1) };
+}
+
+// The icon closest to a topic, seen from the middle of them all, or null when none is close.
+export function iconFor(vector: Float32Array, icons: [string, Float32Array][]): string | null {
+  const middle = vector.map((_, i) => icons.reduce((sum, [, v]) => sum + v[i], 0) / icons.length);
+  const seen = (v: Float32Array) => {
+    const from = v.map((x, i) => x - middle[i]), length = Math.hypot(...from);
+    return from.map((x) => x / length);
+  };
+  const topic = seen(vector);
+  const [name, closeness] = icons.map(([name, v]) => [name, dot(seen(v), topic)] as const).reduce((a, b) => (b[1] > a[1] ? b : a));
+  return closeness >= MIN_ICON ? name : null;
 }

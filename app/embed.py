@@ -24,7 +24,7 @@ import numpy as np
 
 from app import ROOT, settings
 from app.models import Article, Source
-from app.sources import BY_ID, SOURCES, TAG_DESCRIPTIONS
+from app.sources import BY_ID, ICONS, SOURCES, TAG_DESCRIPTIONS
 from app.store import Store, article_id, default_path, open_store
 
 log = logging.getLogger("okaeri.embed")
@@ -155,9 +155,14 @@ def topic_document(topic: str) -> str:
     return f"title: {topic} | text: {TAG_DESCRIPTIONS[topic]}"
 
 
+def icon_document(icon: str) -> str:
+    return f"title: none | text: {ICONS[icon]}"
+
+
 def catalog_texts() -> list[str]:
     # Not your own sources: these vectors ship with the repo, and yours are private.
-    return [source_document(s) for s in SOURCES if not s.custom] + [topic_document(t) for t in TAG_DESCRIPTIONS]
+    sources = [source_document(s) for s in SOURCES if not s.custom]
+    return sources + [topic_document(t) for t in TAG_DESCRIPTIONS] + [icon_document(i) for i in ICONS]
 
 
 def pending_texts(store: Store) -> list[str]:
@@ -182,11 +187,13 @@ def write_web_vectors() -> None:
     scaled = np.round(vectors / np.abs(vectors).max(axis=1, keepdims=True) * 127).astype(np.int8)
     packed = [base64.b64encode(row.tobytes()).decode() for row in scaled]
     ids, topics = [s.id for s in SOURCES if not s.custom], list(TAG_DESCRIPTIONS)
-    ring = field_ring(vectors[len(ids) :]).round(4).tolist()  # where each topic sits on the welcome popup's map
+    icons = len(ids) + len(topics)  # where they start
+    ring = field_ring(vectors[len(ids) : icons]).round(4).tolist()  # where each topic sits on the welcome popup's map
     web = {
         "model": MODEL,
         "sources": dict(zip(ids, packed)),
-        "topics": {t: {"vector": v, "at": at} for t, v, at in zip(topics, packed[len(ids) :], ring, strict=True)},
+        "topics": {t: {"vector": v, "at": at} for t, v, at in zip(topics, packed[len(ids) : icons], ring, strict=True)},
+        "icons": dict(zip(ICONS, packed[icons:], strict=True)),
     }
     WEB_VECTORS.write_text(json.dumps(web, indent=1) + "\n", encoding="utf-8")
 

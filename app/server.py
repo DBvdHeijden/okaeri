@@ -331,6 +331,12 @@ async def place(text: Annotated[str, Body()], media: Annotated[list[Medium], Bod
     return {"x": x, "y": y, "sources": [{"id": id, "closeness": closeness} for id, closeness in found.items()]}
 
 
+@app.post("/api/icon")
+async def icon(name: Annotated[str, Body()], about: Annotated[list[str], Body()]) -> str | None:
+    """The icon that fits a topic, by its name at lucide.dev."""
+    return await topics.icon_for(name, about)
+
+
 class NewTopic(BaseModel):
     name: str
     about: list[str]

@@ -12,6 +12,7 @@ from app.embed import (
     MODEL,
     LiveEmbedder,
     about_document,
+    icon_document,
     phrases,
     source_document,
     stored_vectors,
@@ -19,7 +20,7 @@ from app.embed import (
     topic_document,
 )
 from app.models import Source
-from app.sources import BY_ID, SOURCES, TOPICS, speaks
+from app.sources import BY_ID, ICONS, SOURCES, TOPICS, speaks
 from app.store import store
 
 # A source is about a topic when it is at least MIN_MATCH close (unrelated ones mostly score below that), at most
@@ -31,6 +32,7 @@ FIELDS_FROM = 2
 # it goes to its nearest field rather than between several.
 RING_PULL = 0.78
 TEMPERATURE = 0.015
+MIN_ICON = 0.23  # further off, an icon says something else than the topic: measured on 145 made-up topics
 
 live = LiveEmbedder()  # embeds what you type at once, without waiting for the refresh loop
 
@@ -152,3 +154,15 @@ def on_the_map(vector: np.ndarray) -> tuple[float, float]:
     fields = np.array([stored[text_key(topic_document(t))] for t in sorted(TOPICS)])
     ((x, y),) = place(vector[None], fields, field_ring(fields)).tolist()
     return x, y
+
+
+async def icon_for(name: str, about: Sequence[str]) -> str | None:
+    """The icon closest to a topic, or None when none is close."""
+    (vector,) = await vectors_for([f"{name}: {', '.join(about)}".strip()[:300]])
+    stored = await asyncio.to_thread(stored_vectors, store())
+    icons = np.array([stored[text_key(icon_document(i))] for i in ICONS])
+    # Seen from the middle of the icons. Without that a few are fairly close to everything ("Rust" was a bicycle).
+    middle = icons.mean(axis=0)
+    unit = [v / np.linalg.norm(v) for v in (*(icons - middle), vector - middle)]
+    closeness = np.array(unit[:-1]) @ unit[-1]
+    return list(ICONS)[closeness.argmax()] if closeness.max() >= MIN_ICON else None

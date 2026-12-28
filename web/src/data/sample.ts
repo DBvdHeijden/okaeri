@@ -2,6 +2,7 @@
 // points, comments and times are invented. To look at the other states, add to the address:
 // ?sample=new (a new install), slow (the same, on a slow connection), failed (the same, with a download that stops),
 // unsupported (the same, in a browser that can't run the model), downloading, or elsewhere (open in another browser tab).
+import icons from "../../../catalog/icons.json";
 import catalog from "../../../catalog/sources.json";
 import type { Change, HistoryView, Medium, NewTopic, Okaeri, Settings, Source, Status, Story } from "./types";
 
@@ -193,6 +194,11 @@ export const okaeri: Okaeri = {
     });
     const angle = chance(text) * 2 * Math.PI, reach = 0.25 + chance(`${text}reach`) * 0.45;
     return { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach, sources: found.filter((s) => s.closeness > 0).sort((a, b) => b.closeness - a.closeness).slice(0, 8) };
+  },
+  async icon(name, about) {
+    while (status.model.state !== "ready") await wait(500);
+    const words = `${name} ${about.join(" ")}`.toLowerCase().split(/\W+/).filter((w) => w.length > 2);
+    return Object.entries(icons).find(([, what]) => words.some((w) => what.toLowerCase().includes(w)))?.[0] ?? null;
   },
   async addTopics(topics) {
     const next = { ...settings, guide: "done" as const };

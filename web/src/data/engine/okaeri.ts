@@ -7,7 +7,7 @@ import { embedder } from "./embedder";
 import { feedsIn, fetchItems, findFeed } from "./feeds";
 import { dot, latest, recommended, switchedOn, type Article, type Event, type EventType, type Vectors } from "./rank";
 import { openStore, TOPIC, type Row, type Store } from "./store";
-import { place, related } from "./topics";
+import { iconFor, place, related } from "./topics";
 
 const MODEL = "embeddinggemma-2-text@768";
 const LIMITS = { minMatch: 0.65, nearBest: 0.09 }; // the same as app/topics.py
@@ -320,8 +320,8 @@ async function embedPending() {
 
 // --- topics ---
 
-type Packed = { sources: Record<string, string>; topics: Record<string, { vector: string; at: [number, number] }> };
-interface CatalogVectors { sources: Map<string, Float32Array>; fields: { id: string; vector: Float32Array; at: [number, number] }[] }
+type Packed = { sources: Record<string, string>; topics: Record<string, { vector: string; at: [number, number] }>; icons: Record<string, string> };
+interface CatalogVectors { sources: Map<string, Float32Array>; fields: { id: string; vector: Float32Array; at: [number, number] }[]; icons: [string, Float32Array][] }
 
 function unpacked(bytes: string): Float32Array {
   const vector = Float32Array.from(atob(bytes), (c) => (c.charCodeAt(0) << 24) >> 24);
@@ -333,6 +333,7 @@ let catalogVectors: Promise<CatalogVectors> | undefined;
 const loadCatalogVectors = () => (catalogVectors ??= fetch(catalogUrl).then((r) => r.json()).then((packed: Packed) => ({
   sources: new Map(Object.entries(packed.sources).map(([id, v]) => [id, unpacked(v)])),
   fields: Object.entries(packed.topics).map(([id, t]) => ({ id, vector: unpacked(t.vector), at: t.at })),
+  icons: Object.entries(packed.icons).map(([name, v]) => [name, unpacked(v)]),
 })));
 
 const spoken = () => [...ours, ...own].filter((s) => s.custom || settings.languages.includes(s.language));
@@ -500,6 +501,10 @@ export const okaeri: Okaeri = {
     const { fields } = await loadCatalogVectors();
     const at = place(await phraseVector(phrase), fields.map((f) => f.vector), fields.map((f) => f.at));
     return { ...at, sources: await sourcesAbout(phrase, media) };
+  }),
+  icon: whenOpen(async (name, about) => {
+    const { icons } = await loadCatalogVectors();
+    return iconFor(await phraseVector(tidy(`${name}: ${about.join(", ")}`)), icons);
   }),
   addTopics: whenOpen(async (topics) => {
     const added = topics.map(({ name, about, sources }) => ({ id: crypto.randomUUID(), name: name.trim().slice(0, 100), about, builtin: null, sources, hidden: false, sort: "recommended" as const }));

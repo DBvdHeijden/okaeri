@@ -37,6 +37,13 @@ The first topics replace the starter sources with their own, plus the best sourc
 They have no sources yet. Once the model is in, the refresher finds them (`find_sources()`) and fetches them at once.
 Until then the page says it's finding sources.
 
+## Icons
+
+A topic's icon is the closest of the ones in `catalog/icons.json`, which says what each is about. `icon_for()` compares
+its title and lines with those descriptions, seen from the middle of them all. Below `MIN_ICON`, or without the model, it
+gets a plain one. After adding an icon: add it to `web/src/components/topic-icon.tsx` too, and run
+`uv run python -m app.embed catalog`.
+
 ## Topics in Settings
 
 Settings › Topics lists All, your topics and History, with the open one beside the list.

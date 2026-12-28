@@ -72,7 +72,7 @@ function Maker({ max, taken, done, cancel, onDone, onCancel, sources, model, onL
       <DialogDescription className="-mt-2 text-base">Name a topic, then say what it's about. Each one becomes a card.</DialogDescription>
       <div className="@container flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col gap-3 @lg:flex-row">
-          <TopicList items={drafts.map((d) => ({ id: d.id, name: d.name, note: noteOf(d) }))} open={open} onOpen={show} onRemove={(id) => remove(drafts.find((d) => d.id === id)!)}>
+          <TopicList items={drafts.map((d) => ({ topic: d, note: noteOf(d) }))} open={open} onOpen={show} onRemove={(id) => remove(drafts.find((d) => d.id === id)!)}>
             {drafts.every((d) => d.name) && <AddTopic room={drafts.length < max} onClick={() => another(drafts)} />}
           </TopicList>
           <div className="relative min-h-0 flex-1 rounded-xl border">

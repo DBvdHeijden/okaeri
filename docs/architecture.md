@@ -53,8 +53,8 @@ Everything is stored locally.
 **`settings.json`**: your name, sources, topics and dials. Missing keys fall back to
 `app/defaults.json`.
 
-**`catalog/`**: `sources.json` (the sources), `tags.json` (media, topics, languages), `vectors.npz` (their vectors,
-loaded at startup). Feeds you added yourself are in `data/custom_sources.json`: an update replaces `catalog/`.
+**`catalog/`**: `sources.json` (the sources), `tags.json` (media, topics, languages), `icons.json` (for topics),
+`vectors.npz` (their vectors, loaded at startup). Feeds you added yourself are in `data/custom_sources.json`: an update replaces `catalog/`.
 
 ## How a story gets to the page
 

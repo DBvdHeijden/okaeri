@@ -26,6 +26,8 @@ MEDIA: dict[str, dict] = _VOCAB["media"]
 TOPIC_FAMILIES: dict[str, dict[str, str]] = _VOCAB["topics"]
 TAG_DESCRIPTIONS: dict[str, str] = {t: d for family in TOPIC_FAMILIES.values() for t, d in family.items()}
 TOPICS: frozenset[str] = frozenset(TAG_DESCRIPTIONS)
+# A topic gets the icon (its name at lucide.dev) whose description is closest.
+ICONS: dict[str, str] = json.loads((ROOT / "catalog" / "icons.json").read_text(encoding="utf-8"))
 LANGUAGES: dict[str, str] = _VOCAB["languages"]  # code -> name
 
 

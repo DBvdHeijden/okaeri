@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Actions, Screen } from "@/components/screen";
 import { SortMenu } from "@/components/sort-menu";
 import { CardStory, LeadStory } from "@/components/story-row";
+import { TopicIcon } from "@/components/topic-icon";
 import { Button } from "@/components/ui/button";
 import { type HistoryView, okaeri, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
 import { openTab } from "@/lib/address";
@@ -33,7 +34,7 @@ export function TopicScreen({ settings, status, topic }: ListProps) {
         </Actions>
       )}
     >
-      <ListCard name={topic.name} action={<SortMenu topic={topic} topics={settings.topics} />} className="mb-5 flex-1">
+      <ListCard topic={topic} name={topic.name} action={<SortMenu topic={topic} topics={settings.topics} />} className="mb-5 flex-1">
         {fresh && !lead && <p className="py-3 text-muted-foreground">{emptyWords(topic, status)}</p>}
         <ol className="grid grid-cols-1 gap-x-10 gap-y-6 pt-3 pb-4 md:grid-cols-2 xl:grid-cols-3">
           <AnimatePresence mode="popLayout" initial={false}>
@@ -95,11 +96,11 @@ function HistoryCard({ id, name, empty, stories, links, onPreview }: HistoryCard
   );
 }
 
-function ListCard({ name, action, className, children }: { name: string; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
+function ListCard({ topic, name, action, className, children }: { topic?: Topic; name: string; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
     <section aria-label={name} className={cn("glass flex min-h-0 min-w-0 flex-col pt-3 pr-6 pl-6", className)}>
       <div className="flex h-9 shrink-0 items-center justify-between">
-        <h2 className="truncate text-sm font-semibold">{name}</h2>
+        <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">{topic && <TopicIcon topic={topic} />}<span className="truncate">{name}</span></h2>
         {action}
       </div>
       {children}

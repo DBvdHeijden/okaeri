@@ -41,6 +41,7 @@ A change (anything but GET) from another site is refused (403).
 | Route | Does |
 |---|---|
 | `POST /api/place` | Embeds one phrase (`text`). Returns where it goes on the map and the sources about it, of the kinds in `media` |
+| `POST /api/icon` | The icon that fits a topic (`name`, `about`), or null when none is close |
 | `POST /api/topics` | Adds topics (`name`, `about`, `sources`) and follows their sources. Waits up to 4 seconds for the first stories |
 | `POST /api/model` | Tries again to get the model, after that failed |
 

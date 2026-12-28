@@ -130,6 +130,10 @@ export const okaeri: Okaeri = {
     await modelReady();
     return call("POST", "place", { text, media });
   },
+  async icon(name, about) {
+    await modelReady();
+    return call("POST", "icon", { name, about });
+  },
   addTopics: (topics) => change("POST", "topics", topics),
 
   updates: {

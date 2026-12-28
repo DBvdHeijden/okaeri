@@ -126,6 +126,7 @@ export interface Okaeri {
 
   loadModel(): Promise<void>; // before the first topic needs it; status has the progress, also when it fails
   place(text: string, media: Medium[]): Promise<Placed>; // waits for the model
+  icon(name: string, about: string[]): Promise<string | null>; // one of catalog/icons.json; waits for the model
   addTopics(topics: NewTopic[]): Promise<void>; // each becomes a card; follows its sources, closes the welcome popup
 
   // Only when it's all in the browser. An installed okaeri's data are files you can copy.

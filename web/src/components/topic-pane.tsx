@@ -2,6 +2,7 @@
 import { PlusIcon, XIcon } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { SourceSearch } from "@/components/source-search";
+import { TopicIcon } from "@/components/topic-icon";
 import { phrasesIn, TopicText, usePaused } from "@/components/topic-text";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -23,7 +24,7 @@ export const AWAY = "invisible opacity-0";
 const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest", inline: "nearest" });
 
 interface TopicListProps {
-  items: { id: string; name: string; note: string; faded?: boolean }[];
+  items: { topic: Pick<Topic, "id" | "name" | "about"> & Partial<Topic>; note: string; faded?: boolean }[];
   open: string;
   onOpen: (id: string) => void;
   onRemove?: (id: string) => void;
@@ -33,11 +34,14 @@ interface TopicListProps {
 export function TopicList({ items, open, onOpen, onRemove, children }: TopicListProps) {
   return (
     <ul aria-label="Your topics" className="flex shrink-0 gap-1 overflow-x-auto @lg:w-44 @lg:flex-col @lg:overflow-x-visible">
-      {items.map(({ id, name, note, faded }) => (
+      {items.map(({ topic, topic: { id, name }, note, faded }) => (
         <li key={id} ref={id === open ? intoView : null} className={cn("flex max-w-48 shrink-0 items-center rounded-lg pr-1", id === open && "bg-secondary")}>
-          <button type="button" aria-current={id === open} className={cn("min-w-0 flex-1 cursor-pointer px-3 py-2 text-left transition-opacity", faded && "opacity-50")} onClick={() => onOpen(id)}>
-            <span className={cn("block truncate text-sm font-medium", !name && "text-muted-foreground")}>{name || "New topic"}</span>
-            <span className="block truncate font-mono text-xs text-muted-foreground">{note}</span>
+          <button type="button" aria-current={id === open} className={cn("flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 text-left transition-opacity", faded && "opacity-50")} onClick={() => onOpen(id)}>
+            <TopicIcon topic={topic} />
+            <span className="min-w-0">
+              <span className={cn("block truncate text-sm font-medium", !name && "text-muted-foreground")}>{name || "New topic"}</span>
+              <span className="block truncate font-mono text-xs text-muted-foreground">{note}</span>
+            </span>
           </button>
           {onRemove && name && <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Remove ${name}`} onClick={() => onRemove(id)}><XIcon /></Button>}
         </li>

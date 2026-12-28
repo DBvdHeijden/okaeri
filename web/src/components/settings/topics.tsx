@@ -80,8 +80,8 @@ export function Topics({ settings, status }: SectionProps) {
   if (!sources) return null;
   const panes = topics.filter((t) => t.id === shown || opened.includes(t.id));
   const items = [
-    ...topics.map((t) => ({ id: t.id, name: t.name, note: t.hidden ? "Hidden" : aboutOf(t, following.length), faded: t.hidden })),
-    ...(draft ? [{ id: NEW, name: draft.name, note: draft.name ? "Not added yet" : noteOf(draft) }] : []),
+    ...topics.map((t) => ({ topic: t, note: t.hidden ? "Hidden" : aboutOf(t, following.length), faded: t.hidden })),
+    ...(draft ? [{ topic: draft, note: draft.name ? "Not added yet" : noteOf(draft) }] : []),
   ];
   return (
     <>

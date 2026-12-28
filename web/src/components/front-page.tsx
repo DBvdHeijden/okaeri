@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Actions, Screen } from "@/components/screen";
 import { CardStory, LeadStory } from "@/components/story-row";
+import { TopicIcon } from "@/components/topic-icon";
 import { Button } from "@/components/ui/button";
 import { okaeri, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
 import { go, openTab, useAddress } from "@/lib/address";
@@ -50,7 +51,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
   useKeys({ r: () => { if (!arranging) refresh(); }, Escape: () => { if (arranging) doneArranging(); } });
   const pulled = usePull(() => { if (!arranging) refresh(); });
 
-  const nameOf = (id: string) => topics.find((t) => t.id === id)!.name;
+  const topicWith = (id: string) => topics.find((t) => t.id === id)!;
   const topicOf = new Map(topics.filter((t) => !t.builtin).flatMap((t) => lists?.[t.id]?.map((s) => [s.id, t.name] as const) ?? []));
 
   return (
@@ -68,7 +69,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
       <div ref={grid} className={cn(!lists && "min-h-dvh")}>
         {cards.length > 0 && (
           <Cards
-            cards={cards} columns={columns} rowPx={rowPx(rowsOf(cards))} arranging={arranging} nameOf={nameOf} topicOf={topicOf} links={settings.links}
+            cards={cards} columns={columns} rowPx={rowPx(rowsOf(cards))} arranging={arranging} topicWith={topicWith} topicOf={topicOf} links={settings.links}
             onPreview={setPreviewing}
             onTurn={turn}
             onHide={(id) => hide(id, true)}
@@ -107,7 +108,7 @@ interface CardsProps {
   columns: number;
   rowPx: number;
   arranging: boolean;
-  nameOf: (id: string) => string;
+  topicWith: (id: string) => Topic;
   topicOf: Map<string, string>; // story id -> the topic it belongs to
   links: Settings["links"];
   onPreview: (open: boolean) => void;
@@ -149,7 +150,7 @@ function Cards({ cards, columns, rowPx, arranging, onMove, onResize, ...rest }: 
   }
 }
 
-interface TopicCardProps extends Pick<CardsProps, "columns" | "arranging" | "nameOf" | "topicOf" | "links" | "onPreview" | "onTurn" | "onHide"> {
+interface TopicCardProps extends Pick<CardsProps, "columns" | "arranging" | "topicWith" | "topicOf" | "links" | "onPreview" | "onTurn" | "onHide"> {
   card: Dealt;
   onDragTo: (point: { x: number; y: number }) => void;
   onStep: (by: number) => void;
@@ -157,14 +158,14 @@ interface TopicCardProps extends Pick<CardsProps, "columns" | "arranging" | "nam
   onGrow: (by: Size) => void;
 }
 
-function TopicCard({ card, columns, arranging, nameOf, topicOf, links, onPreview, onTurn, onHide, onDragTo, onStep, onSizeTo, onGrow }: TopicCardProps) {
+function TopicCard({ card, columns, arranging, topicWith, topicOf, links, onPreview, onTurn, onHide, onDragTo, onStep, onSizeTo, onGrow }: TopicCardProps) {
   const drag = useDragControls();
   const [held, setHeld] = useState(false);
   const lastMove = useRef(0);
   const { id, fit, size: [w, h] } = card;
   const section = useRef<HTMLElement>(null);
   const stories = useHeadline(card.stories, !arranging && id === "all", section);
-  const name = nameOf(id);
+  const { name } = topicWith(id);
   const phone = columns === 1;
   const lead = fit.lead ? stories[0] : null;
   const topic = (s: Story) => (id === "all" ? topicOf.get(s.id) : undefined);
@@ -193,6 +194,7 @@ function TopicCard({ card, columns, arranging, nameOf, topicOf, links, onPreview
             <GripVerticalIcon />
           </Button>
         )}
+        <TopicIcon topic={topicWith(id)} className="mr-2" />
         <h2 className="truncate text-sm font-semibold">
           {arranging ? name : <button type="button" className="rounded-sm transition-colors outline-none hover:text-warm focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => openTab(id)}>{name}</button>}
         </h2>
