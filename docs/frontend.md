@@ -107,8 +107,10 @@ data until the model, the database and the feeds run in the browser. The local a
 - The cards fill the window. The higher a card is, the more stories it shows (`fitOf()`).
 - All's big story changes every 15 seconds, with the stories already on the card (`useHeadline()`). Not while you're on
   the card, and not with reduced motion.
-- The glass is two layers: `lorenz.js` puts a blurred copy of the figure behind every `.glass` element, and `index.css`
-  adds the tint and the bright edge. Not `backdrop-filter`: it doesn't blur in every Firefox.
+- The glass is two layers: the figure is drawn blurred behind every `.glass` element, and `index.css` adds the tint and
+  the bright edge. Not `backdrop-filter`: it doesn't blur in every Firefox.
+- The graphics card draws the figure (`lorenz-webgl.js`), about 30 times a second. Without one it stands still
+  (`lorenz-canvas.js`), as it does with reduced motion. `lorenz.js` moves the particle and says when to draw.
 - **Settings › Topics › Arrange the front page** moves, resizes and hides cards. Hiding a card hides the topic, as in Settings. The order and sizes are kept
   in `localStorage` (`okaeri.front-page`), so every browser has its own.
 - Cards never show the same story twice. All picks first, then the topics.
