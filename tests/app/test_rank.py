@@ -152,3 +152,11 @@ def test_a_topic_starts_from_what_its_about_and_hands_over_to_your_ratings():
     events = [event("click", k) for k in likes] + [event("hide", k) for k in hides]
     ranked = rank(stories, events, EVEN, vectors | likes | hides, "recommended", {}, [topic])
     assert [a.key for a in ranked] == ["off-topic", "on-topic"]
+
+
+def test_no_source_fills_the_top_by_itself():
+    only_popular = {"ranking": {"like": 0, "hidden": 0, "fresh": 0, "popular": 1, "random": 0}}
+    forum = [article(f"f{i}", source_id="lobsters", score=100 - i) for i in range(6)]
+    others = [article(id, source_id=id) for id in ("quanta", "ars", "bbc-tech")]  # no points
+    top = [a.source_id for a in rank([*forum, *others], [], only_popular, sort="recommended")][:6]
+    assert set(top) == {"lobsters", "quanta", "ars", "bbc-tech"}
