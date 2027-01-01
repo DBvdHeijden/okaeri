@@ -18,13 +18,15 @@ from app.store import Store
 log = logging.getLogger("okaeri.pages")
 
 MAX_BYTES = 1_000_000  # the description is at the top and the first paragraph soon after
+PAGE_SECONDS = 20  # for a whole page: httpx only limits the wait for its next bytes
 RETRY_AFTER = timedelta(hours=6)  # a page that gave nothing: the site, or your connection, may have been down
 SHORTEST = 40  # less than this says no more than the title
 SHORTEST_PARAGRAPH = 80  # skips dates, bylines and captions
+LONGEST_PARAGRAPH = 10_000  # with more than enough room for its white space
 DESCRIPTIONS = ("og:description", "description", "twitter:description")
 ENDS_A_PARAGRAPH = {"p", "div", "article", "section"}  # </p> may be left out
 AROUND_THE_TEXT = {"nav", "header", "footer", "aside", "form", "noscript"}
-_GITHUB = re.compile(r"\s*Contribute to \S+ development by creating an account on GitHub\.")
+_GITHUB = re.compile(r"Contribute to \S+ development by creating an account on GitHub\.")
 
 
 class Page(HTMLParser):
@@ -57,7 +59,7 @@ class Page(HTMLParser):
             self.in_paragraph = False
 
     def handle_data(self, data: str) -> None:
-        if self.in_paragraph:
+        if self.in_paragraph and len(self.paragraphs[-1]) < LONGEST_PARAGRAPH:
             self.paragraphs[-1] += data
 
 
@@ -89,7 +91,9 @@ async def refuse_private(request: httpx.Request) -> None:
 async def read_page(client: httpx.AsyncClient, url: str) -> Page:
     """Empty when the page can't be read: any page can be down, refuse us or be broken."""
     try:
-        return await asyncio.to_thread(parsed, await download(client, url))
+        async with asyncio.timeout(PAGE_SECONDS):
+            html = await download(client, url)
+        return await asyncio.to_thread(parsed, html)
     except Exception as exc:  # noqa: BLE001
         log.debug("couldn't read %s: %s", url, exc)
         return Page()

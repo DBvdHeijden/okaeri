@@ -15,6 +15,7 @@ from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import settings, topics, update
 from app.embed import (
@@ -58,6 +59,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="okaeri", lifespan=lifespan)
+# A website can point its own name at this computer, and would then count as our own page.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "*.localhost"])
 
 
 # --- the pages ---

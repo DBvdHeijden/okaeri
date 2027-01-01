@@ -36,6 +36,7 @@ MAX_AGE = timedelta(days=max(m["max_age_days"] for m in MEDIA.values()))  # per-
 CONCURRENCY = 8
 HOST_INTERVAL = {"export.arxiv.org": 3.0}  # arXiv API asks for >= 3s between requests
 TICK_SECONDS = 60
+FETCH_SECONDS = 60  # for a whole feed: httpx only limits the wait for its next bytes
 EMBED_TIMEOUT_SECONDS = 3600  # a slow connection, or a new model that reads every story again
 EMBED_RETRY_SECONDS = 1800  # after a failure; each try loads a ~1.3 GB child, so not every minute
 IDLE_PRIORITY = (
@@ -46,7 +47,7 @@ IDLE_PRIORITY = (
 
 _ARXIV_ID = re.compile(r"(\d{4}\.\d{4,5})(?:v\d+)?")
 _TRACKING = {"ref", "source", "fbclid", "gclid"}
-_TAGS = re.compile(r"<[^>]+>")
+_TAGS = re.compile(r"<[^<>]+>")  # no < inside, or a text full of them takes hours
 _VOTES = re.compile(r"Votes:\s*(\d+)")  # Tildes puts counts in the RSS description
 _COMMENTS = re.compile(r"Comments:\s*(\d+)")
 _SPACE = re.compile(r"\s+")
@@ -273,7 +274,7 @@ def what_went_wrong(exc: Exception) -> str:
     """For beside the source in Settings; the log has the whole story."""
     if isinstance(exc, httpx.HTTPStatusError):
         return f"The site answered with an error ({exc.response.status_code})."
-    if isinstance(exc, httpx.HTTPError):
+    if isinstance(exc, (httpx.HTTPError, TimeoutError)):
         return "The site didn't answer."
     return "Couldn't read its feed."
 
@@ -292,7 +293,8 @@ async def refresh(store: Store, sources: list[Source]) -> None:
                 await asyncio.sleep(HOST_INTERVAL.get(host, 0.5))
             async with limit:
                 try:
-                    await fetch_source(client, source, store)
+                    async with asyncio.timeout(FETCH_SECONDS):
+                        await fetch_source(client, source, store)
                 except Exception as exc:  # noqa: BLE001 — a bad feed must not stop the rest
                     log.warning("failed to fetch %s: %s", source.id, exc)
                     await asyncio.to_thread(store.save_error, source.id, what_went_wrong(exc))
