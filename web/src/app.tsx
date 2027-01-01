@@ -51,7 +51,7 @@ function Home({ settings, status }: { settings: Settings; status: Status }) {
   return (
     <>
       <Lorenz drawn={drawn} />
-      <div className="absolute top-1 right-4 z-10 flex gap-1 sm:top-4">
+      <div className="absolute top-1 right-[5px] z-10 flex gap-1 sm:top-4 sm:right-4">
         {searchable && <SearchField text={text} onText={setText} />}
         <Button variant="ghost" size="icon-lg" className="text-muted-foreground" onClick={toggleTheme} aria-label="Toggle dark mode">
           <SunIcon className="size-[18px] dark:hidden" />

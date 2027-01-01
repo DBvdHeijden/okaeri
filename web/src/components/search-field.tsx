@@ -6,7 +6,8 @@ import { useKeys } from "@/lib/keys";
 import { cn } from "@/lib/utils";
 
 const CLOSED_PX = 40; // as wide as the buttons beside it
-const OPEN_PX = 240;
+// On a phone up to the edge of the page: 109 px is for the two buttons and the margins.
+const openPx = () => (innerWidth < 640 ? innerWidth - 109 : 240);
 
 // A magnifying glass that opens into a field, to the left, when you point at it. It stays open while you're in it or it has text.
 export function SearchField({ text, onText }: { text: string; onText: (text: string) => void }) {
@@ -25,7 +26,7 @@ export function SearchField({ text, onText }: { text: string; onText: (text: str
   };
   return (
     <motion.div
-      role="search" initial={false} animate={{ width: open ? OPEN_PX : CLOSED_PX }}
+      role="search" initial={false} animate={{ width: open ? openPx() : CLOSED_PX }}
       className={cn("relative h-10 overflow-hidden rounded-md border border-transparent text-muted-foreground transition-colors hover:text-foreground", open && "border-input bg-background")}
       onPointerEnter={(e) => { if (e.pointerType === "mouse") input.current!.focus(); }}
       onPointerLeave={(e) => { if (e.pointerType === "mouse" && !text && !meant.current) input.current!.blur(); }}

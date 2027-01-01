@@ -50,6 +50,8 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
   `index.css`). The stories are all there by then: which card gets which depends on every topic. Not again when you're
   back from a list, and not with reduced motion.
 - The cards fill the window. The higher a card is, the more stories it shows (`fitOf()`).
+- On a phone (under 700 px wide) each card fills the screen and you swipe to the next; the dots under them show where you
+  are. No story is bigger than the others there. Arranging is then only an order: a list of the cards' names.
 - All's big story changes every 15 seconds, with the stories already on the card (`useHeadline()`). Not while you're on
   the card, and not with reduced motion.
 - The glass is two layers: the figure is drawn blurred behind every `.glass` element, and `index.css` adds the tint and

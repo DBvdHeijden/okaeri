@@ -33,7 +33,7 @@ interface TopicListProps {
 
 export function TopicList({ items, open, onOpen, onRemove, children }: TopicListProps) {
   return (
-    <ul aria-label="Your topics" className="flex shrink-0 gap-1 overflow-x-auto @lg:w-44 @lg:flex-col @lg:overflow-x-visible">
+    <ul aria-label="Your topics" className="flex shrink-0 gap-1 overflow-x-auto @max-lg:-mx-4 @max-lg:px-4 @lg:w-44 @lg:flex-col @lg:overflow-x-visible">
       {items.map(({ topic, topic: { id, name }, note, faded }) => (
         <li key={id} ref={id === open ? intoView : null} className={cn("flex max-w-48 shrink-0 items-center rounded-lg pr-1", id === open && "bg-secondary")}>
           <button type="button" aria-current={id === open} className={cn("flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 text-left transition-opacity", faded && "opacity-50")} onClick={() => onOpen(id)}>
@@ -160,7 +160,7 @@ interface MapBoxProps {
 
 function MapBox({ box, threads, hint, children }: MapBoxProps) {
   return (
-    <div ref={box} className="relative mt-2 min-h-[120px] flex-1">
+    <div ref={box} className="relative mt-2 min-h-[120px] flex-1 in-data-flowing:@max-lg:min-h-[240px]">
       <svg ref={threads} aria-hidden className="map-links pointer-events-none absolute inset-0 size-full overflow-visible" />
       {children}
       {hint && (
