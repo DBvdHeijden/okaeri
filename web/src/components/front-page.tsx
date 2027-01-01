@@ -54,7 +54,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
   const pulled = usePull(() => { if (!arranging) refresh(); });
 
   const topicWith = (id: string) => topics.find((t) => t.id === id)!;
-  const topicOf = new Map(topics.filter((t) => !t.builtin).flatMap((t) => lists?.[t.id]?.map((s) => [s.id, t.name] as const) ?? []));
+  const topicOf = topicNames(topics, lists);
 
   return (
     <Screen
@@ -88,6 +88,20 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
       </div>
     </Screen>
   );
+}
+
+// The topic to name with each story on All. A source like Lobsters is in several topics: naming one of those would
+// often be wrong, so its stories go without.
+function topicNames(topics: Topic[], lists?: Record<string, Story[]>): Map<string, string> {
+  const names = new Map<string, string>(), several = new Set<string>();
+  for (const { id, name, builtin } of topics) {
+    for (const story of (!builtin && lists?.[id]) || []) {
+      if (names.has(story.id)) several.add(story.id);
+      names.set(story.id, name);
+    }
+  }
+  for (const id of several) names.delete(id);
+  return names;
 }
 
 function ArrangeBar({ layout, hidden, onPreset, onShow, onDone }: { layout: Layout; hidden: Topic[]; onPreset: (preset: Preset) => void; onShow: (id: string) => void; onDone: () => void }) {
@@ -257,14 +271,17 @@ function useHeadline(stories: Story[], live: boolean, card: React.RefObject<HTML
 }
 
 // Each topic's stories in the order you first saw them, as in lists.tsx: hidden ones go and come back in place, and new
-// ones wait for a refresh. With nothing new, a refresh leaves out what the page showed.
+// ones wait for a refresh. With nothing new, a refresh leaves out what the page showed. A source's very first stories
+// don't wait: after you add topics, what the quickest sources brought would stay the whole page.
 function useSteadyLists(topics: Topic[]) {
   const key = topics.map((t) => [t.id, t.sort, ...t.sources].join(" ")).join("|");
   const fresh = useLive(["stories"], async () => Object.fromEntries(await Promise.all(topics.map(async (t) => [t.id, await okaeri.stories(t.id)] as const))), key);
-  const [order, setOrder] = useState<{ key: string; ids: Record<string, string[]> }>();
+  const [order, setOrder] = useState<{ key: string; ids: Record<string, string[]>; sources: Set<string> }>();
   const [seen, setSeen] = useState(new Set<string>());
   const idsOf = (lists: Record<string, Story[]>) => Object.fromEntries(Object.entries(lists).map(([id, stories]) => [id, stories.map((s) => s.id)]));
-  if (fresh && order?.key !== key && Object.values(fresh).some((stories) => stories.length)) setOrder({ key, ids: idsOf(fresh) });
+  const sourcesOf = (lists: Record<string, Story[]>) => new Set(Object.values(lists).flat().map((s) => s.source));
+  const take = (lists: Record<string, Story[]>) => setOrder({ key, ids: idsOf(lists), sources: sourcesOf(lists) });
+  if (fresh && (order?.key === key ? [...sourcesOf(fresh)].some((source) => !order.sources.has(source)) : Object.values(fresh).some((stories) => stories.length))) take(fresh);
   if (!fresh || order?.key !== key) return { lists: fresh, refresh: () => {} };
 
   const lists: Record<string, Story[]> = {};
@@ -276,7 +293,8 @@ function useSteadyLists(topics: Topic[]) {
     waiting ||= stories.some((s) => !known.has(s.id));
   }
   const refresh = (shown: string[]) => {
-    if (waiting) return setOrder({ key, ids: idsOf(fresh) });
+    take(fresh); // what you rated, and what the model has read since, may have changed the order
+    if (waiting) return;
     const next = new Set([...seen, ...shown]);
     // Too little left to fill a page: start over.
     const enough = Object.values(fresh).every((stories) => stories.some((s) => !next.has(s.id)));
