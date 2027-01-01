@@ -57,7 +57,7 @@ jobs:
       VERSION: ${{ needs.release.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-      - run: docker build --target ${{ matrix.target }} --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" .
+      - run: docker build --target ${{ matrix.target }} --build-arg VERSION --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" .
       - run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
         env:
           TOKEN: ${{ github.token }}
