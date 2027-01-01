@@ -105,6 +105,11 @@
 /* A card's stories load in top to bottom; --i is the story's place on it. */
 .row-in { animation: row-in 260ms var(--ease-spring) backwards; animation-delay: calc(var(--i, 0) * 25ms); }
 @keyframes row-in { from { opacity: 0; translate: 0 6px; } }
+/* When the front page opens, its cards come in one by one, each with its stories; --n is the card's place on the page.
+   A card only fades: lorenz.js follows its opacity for the glass. */
+.card-in { --wait: calc(var(--n) * 150ms); animation: card-in 600ms ease-out var(--wait) backwards; }
+.card-in .row-in { animation-delay: calc(var(--wait) + var(--i, 0) * 40ms); }
+@keyframes card-in { from { opacity: 0; } }
 
 /* Frosted glass over the figure, which lorenz.js draws out of focus behind it. */
 .glass { position: relative; border-radius: 20px; }
@@ -130,19 +135,19 @@
   width: 14px; height: 14px; margin: -7px 0 0 -7px;
   background: var(--warm);
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--warm) 18%, transparent);
-  animation: point-in 400ms var(--ease-spring) backwards;
+  animation: point-in 700ms var(--ease-spring) backwards;
   cursor: pointer;
   transition: box-shadow 200ms ease, opacity 200ms ease, background-color 200ms ease;
 }
 .map-name { position: absolute; top: 18px; left: 50%; translate: -50%; font-size: 12px; font-weight: 500; white-space: nowrap; }
 /* point-in stays first: without it, losing .waiting would start it over and the point would shrink to nothing. */
-.map-topic.waiting { animation: point-in 400ms var(--ease-spring) backwards, point-wait 1.2s ease-in-out infinite alternate; }
+.map-topic.waiting { animation: point-in 700ms var(--ease-spring) backwards, point-wait 1.2s ease-in-out infinite alternate; }
 .map-source {
   --size: 8px;
   width: var(--size); height: var(--size); margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
   background: color-mix(in srgb, var(--muted-foreground) 70%, var(--warm));
   cursor: pointer;
-  animation: point-in 300ms ease-out backwards;
+  animation: point-in 500ms cubic-bezier(0.33, 1, 0.68, 1) backwards;
   transition: opacity 300ms ease, scale 200ms var(--ease-spring), background-color 200ms ease;
 }
 .map-source.leaving { opacity: 0; }
@@ -155,7 +160,7 @@
 .map-links line.lit { stroke: color-mix(in srgb, var(--warm) 80%, transparent); }
 .map-topic.lit { box-shadow: 0 0 0 10px color-mix(in srgb, var(--warm) 28%, transparent); }
 .map-source.lit { scale: 1.4; background: var(--warm); }
-@keyframes point-in { from { scale: 0; } }
+@keyframes point-in { from { scale: 0; opacity: 0; } }
 @keyframes point-wait { to { opacity: 0.35; } }
 
 

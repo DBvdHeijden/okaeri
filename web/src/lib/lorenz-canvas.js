@@ -45,7 +45,7 @@ export function paintWithCanvas(canvas, TRAIL) {
     glow.scale(SOFT, SOFT);
     trace(ctx, 2, 1, figure);
     if (cards.length) trace(glow, 4, 3, figure); // thicker, or it would hardly show once blurred
-    const outline = cards.map(([x, y, width, height]) =>
+    const outline = cards.filter(([, , , , opacity]) => opacity).map(([x, y, width, height]) =>
       `M${x + R} ${y}h${width - 2 * R}a${R} ${R} 0 0 1 ${R} ${R}v${height - 2 * R}a${R} ${R} 0 0 1 ${-R} ${R}h${2 * R - width}a${R} ${R} 0 0 1 ${-R} ${-R}v${2 * R - height}a${R} ${R} 0 0 1 ${R} ${-R}z`).join("");
     soft.style.clipPath = `path("${outline || "M0 0"}")`;
     soft.style.filter = `blur(22px) saturate(1.3) opacity(${frost})`;

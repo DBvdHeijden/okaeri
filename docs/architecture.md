@@ -97,7 +97,7 @@ Everything is stored locally.
 - The installer downloads the latest release and writes its tag to `VERSION`.
 - `uv run main.py update` downloads the latest release, replaces the code, runs `uv sync` and restarts the service.
   `data/`, `settings.json` and `.venv` stay. The new version brings an older `settings.json` up to date when it starts.
-- Settings › General shows the version. **Update** runs `main.py update` in a separate process. A page
+- Settings › About shows the version. **Update** runs `main.py update` in a separate process. A page
   that is open loads itself again when okaeri is back with other pages (`build` in `/api/status`).
 - Opening Settings asks GitHub for the latest release, once a day at most (`due` in `/api/updates`). A newer one shows as a small note at the bottom of the Settings menu. Nothing
   checks while Settings is closed, and nothing updates by itself. **Check for updates** asks at once.

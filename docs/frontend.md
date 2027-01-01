@@ -42,6 +42,9 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
 - The arrow on a list, Escape or the browser's back closes it. The front page is only hidden meanwhile, so it's as you
   left it.
 - Every screen is a `Screen`: the greeting, buttons beside it, and glass cards over the figure.
+- When the page opens, the cards come in one by one, 150 ms apart, each with its stories top to bottom (`.card-in` in
+  `index.css`). The stories are all there by then: which card gets which depends on every topic. Not again when you're
+  back from a list, and not with reduced motion.
 - The cards fill the window. The higher a card is, the more stories it shows (`fitOf()`).
 - All's big story changes every 15 seconds, with the stories already on the card (`useHeadline()`). Not while you're on
   the card, and not with reduced motion.
@@ -56,4 +59,6 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
 - Cards never show the same story twice. All picks first, then the topics.
 - Both lists keep their order while you read. A story you hide goes, Undo puts it back in its place, and new stories wait
   for **Refresh**. With nothing new, it moves the front page on to stories it hasn't shown yet.
+  On the front page a source's very first stories don't wait, so a new setup fills up by itself.
+- All names a story's topic, unless its source is in several.
 - Fonts and the catalog are read from `app/static/fonts` and `catalog/`, not copied.

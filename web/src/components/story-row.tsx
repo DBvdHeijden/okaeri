@@ -32,7 +32,7 @@ interface CardStoryProps {
   ref?: React.Ref<HTMLLIElement>;
 }
 
-// A story on a card. The front page says only where it's from and how old it is, a list says all there is.
+// A story on a card. The front page says where it's from, how old it is and what people make of it, a list says all there is.
 export function CardStory({ story, place, summary, topic, list, links, onPreview, ref }: CardStoryProps) {
   const { target, open, hide, link } = useStory(story, links, onPreview);
   const view = list === "topic" ? null : list;
@@ -44,7 +44,7 @@ export function CardStory({ story, place, summary, topic, list, links, onPreview
             <div className="min-w-0 flex-1">
               <a {...link} className={cn(LINK, "line-clamp-2 text-[15px] leading-[1.4]", summary && "font-medium")}>{story.title}</a>
               {summary && story.summary && <p className="mt-0.5 line-clamp-2 text-sm leading-[1.4] text-muted-foreground">{story.summary}</p>}
-              {list ? <Meta story={story} view={view ?? null} target={target} onOpen={open} /> : <CardMeta story={story} topic={topic} />}
+              {list ? <Meta story={story} view={view ?? null} target={target} onOpen={open} /> : <CardMeta story={story} topic={topic} target={target} onOpen={open} />}
             </div>
             {!view && <Rate story={story} onHide={hide} />}
             {view === "liked" && <Undo onClick={() => okaeri.like(story.id, false)}>Remove</Undo>}
@@ -72,7 +72,7 @@ export function LeadStory({ story, tall, topic, full, links }: { story: Story; t
             {story.title}
           </a>
           {story.summary && <p className={cn("my-1 max-w-[60ch] text-[15px] leading-normal text-muted-foreground", tall ? "line-clamp-2" : "line-clamp-1")}>{story.summary}</p>}
-          {full ? <Meta story={story} view={null} target={target} onOpen={open} /> : <CardMeta story={story} topic={topic} />}
+          {full ? <Meta story={story} view={null} target={target} onOpen={open} /> : <CardMeta story={story} topic={topic} target={target} onOpen={open} />}
         </div>
         <Rate story={story} onHide={hide} />
       </div>
@@ -84,12 +84,13 @@ function Undo({ onClick, children }: { onClick: () => void; children: React.Reac
   return <Button variant="ghost" size="xs" className={cn("-mr-1.5", QUIET, SHOWN_ON_HOVER)} onClick={onClick}>{children}</Button>;
 }
 
-function CardMeta({ story, topic }: { story: Story; topic?: string }) {
+function CardMeta({ story, topic, target, onOpen }: { story: Story; topic?: string; target: object; onOpen: () => void }) {
   return (
     <p className="flex min-w-0 gap-1.5 text-[12.5px] leading-[1.4] whitespace-nowrap text-muted-foreground">
       <span className="truncate">{topic && `${topic} – `}{story.source}</span>
       <span aria-hidden>–</span>
       <span className="shrink-0">{ago(story.at)}</span>
+      {counted(story) && <><span aria-hidden>–</span><Counts story={story} target={target} onOpen={onOpen} /></>}
     </p>
   );
 }
@@ -138,23 +139,36 @@ function Meta({ story, view, target, onOpen }: { story: Story; view: HistoryView
     story.source,
     view ? `${view} ${age === "now" ? "just now" : `${age} ago`}` : age,
     story.alsoOn.length && !view ? `also on ${story.alsoOn.join(", ")}` : null,
-    story.score !== null && !view ? <Stat icon={ArrowUpIcon} n={story.score} word="point" /> : null,
-    story.comments !== null && !view ? <Stat icon={MessageCircleIcon} n={story.comments} word="comment" /> : null,
+    counted(story) && !view ? <Counts story={story} target={target} onOpen={onOpen} /> : null,
   ].filter(Boolean);
-  // Points and comments, or without them the source, lead to the discussion.
-  const thread = story.discussionUrl;
+  const thread = counted(story) ? null : story.discussionUrl; // without counts the source leads to the discussion
   return (
     <p className="flex min-w-0 gap-1.5 overflow-hidden text-[12.5px] leading-[1.4] whitespace-nowrap text-muted-foreground">
       {parts.map((part, n) => (
         <Fragment key={n}>
           {n > 0 && <span aria-hidden>–</span>}
-          {thread && !view && n === (story.comments === null ? 0 : parts.length - 1)
+          {thread && !view && n === 0
             ? <a href={thread} {...target} onClick={onOpen} className="shrink-0 transition-colors hover:text-foreground">{part}</a>
             : <span className={typeof part === "string" && part !== age ? "truncate" : "shrink-0"}>{part}</span>}
         </Fragment>
       ))}
     </p>
   );
+}
+
+const counted = (story: Story) => story.score !== null || story.comments !== null;
+
+// Points and comments, which lead to the discussion.
+function Counts({ story, target, onOpen }: { story: Story; target: object; onOpen: () => void }) {
+  const stats = (
+    <>
+      {story.score !== null && <Stat icon={ArrowUpIcon} n={story.score} word="point" />}
+      {story.comments !== null && <Stat icon={MessageCircleIcon} n={story.comments} word="comment" />}
+    </>
+  );
+  const row = "inline-flex shrink-0 gap-2";
+  if (!story.discussionUrl) return <span className={row}>{stats}</span>;
+  return <a href={story.discussionUrl} {...target} onClick={onOpen} className={cn(row, "transition-colors hover:text-foreground")}>{stats}</a>;
 }
 
 function Stat({ icon: Icon, n, word }: { icon: typeof ArrowUpIcon; n: number; word: string }) {

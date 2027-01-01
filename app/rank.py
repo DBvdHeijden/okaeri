@@ -75,7 +75,7 @@ def explain(
     like = (1 - SOURCE) * sig["like"] + SOURCE * sig["source"]
     wanted = w["like"] * like + w["popular"] * sig["popular"] + CHANCE * w["random"] * sig["random"]
     # Fresh 0.5 fades a story by half every half-life of its medium; 1 twice as fast, 0 not at all.
-    score = wanted * sig["fresh"] ** (2 * w["fresh"])
+    score = spread(newest, wanted * sig["fresh"] ** (2 * w["fresh"]))
     rows = [Breakdown(*row) for row in zip(newest, *sig.values(), nearest, score)]
     return sorted(rows, key=lambda b: b.score, reverse=True)  # stable: equal scores stay newest first
 
@@ -105,6 +105,9 @@ def signals(
 # Chance only breaks near-ties: at full Surprise it counts a fifth of what a full Like does. Spread over 0..1
 # like the other signals, it used to decide much of the top of the page by itself.
 CHANCE = 0.2
+
+# How much less a source's second story counts than its first, its third than its second, and so on.
+SPREAD = 0.25
 
 # How much of Like is how stories from the same source went, rather than the stories most like it. Some tastes
 # are about form (essays, papers) more than topic, and embeddings mostly see topic.
@@ -208,4 +211,15 @@ def popularity(articles: list[Article]) -> np.ndarray:
         out[idx] = percentile(
             np.array([np.log1p(articles[i].score or 0) + np.log1p(articles[i].comments or 0) for i in idx])
         )
+    return out
+
+
+def spread(articles: list[Article], score: np.ndarray) -> np.ndarray:
+    """Each next story of a source counts less than the one before it, best first. Only a few sources have points, and
+    until you've rated stories the popular ones of those would fill the top by themselves."""
+    out, above = score.copy(), Counter()
+    for i in np.argsort(-score, kind="stable"):
+        source = articles[i].source_id
+        out[i] /= 1 + SPREAD * above[source]
+        above[source] += 1
     return out

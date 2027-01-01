@@ -32,6 +32,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
   const [layout, setLayout] = useState(savedLayout);
   const arranging = useAddress().has("arrange"); // from Settings › Topics
   const [previewing, setPreviewing] = useState(false);
+  const [arrived, setArrived] = useState(false); // the cards come in one by one once, not each time you're back from a list
   const [turned, setTurned] = useState<Record<string, string[]>>({}); // topic id -> stories turned past
   const { lists, refresh: nextLists } = useSteadyLists(topics);
 
@@ -54,7 +55,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
   const pulled = usePull(() => { if (!arranging) refresh(); });
 
   const topicWith = (id: string) => topics.find((t) => t.id === id)!;
-  const topicOf = new Map(topics.filter((t) => !t.builtin).flatMap((t) => lists?.[t.id]?.map((s) => [s.id, t.name] as const) ?? []));
+  const topicOf = topicNames(topics, lists);
 
   return (
     <Screen
@@ -71,7 +72,8 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
       <div ref={grid} className={cn(!lists && "min-h-dvh")}>
         {cards.length > 0 && (
           <Cards
-            cards={cards} columns={columns} rowPx={rowPx(rowsOf(cards))} arranging={arranging} topicWith={topicWith} topicOf={topicOf} links={settings.links}
+            cards={cards} columns={columns} rowPx={rowPx(rowsOf(cards))} arranging={arranging} arrived={arrived} topicWith={topicWith} topicOf={topicOf} links={settings.links}
+            onArrived={() => setArrived(true)}
             onPreview={setPreviewing}
             onTurn={turn}
             onHide={(id) => hide(id, true)}
@@ -88,6 +90,20 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
       </div>
     </Screen>
   );
+}
+
+// The topic to name with each story on All. A source like Lobsters is in several topics: naming one of those would
+// often be wrong, so its stories go without.
+function topicNames(topics: Topic[], lists?: Record<string, Story[]>): Map<string, string> {
+  const names = new Map<string, string>(), several = new Set<string>();
+  for (const { id, name, builtin } of topics) {
+    for (const story of (!builtin && lists?.[id]) || []) {
+      if (names.has(story.id)) several.add(story.id);
+      names.set(story.id, name);
+    }
+  }
+  for (const id of several) names.delete(id);
+  return names;
 }
 
 function ArrangeBar({ layout, hidden, onPreset, onShow, onDone }: { layout: Layout; hidden: Topic[]; onPreset: (preset: Preset) => void; onShow: (id: string) => void; onDone: () => void }) {
@@ -110,9 +126,11 @@ interface CardsProps {
   columns: number;
   rowPx: number;
   arranging: boolean;
+  arrived: boolean;
   topicWith: (id: string) => Topic;
   topicOf: Map<string, string>; // story id -> the topic it belongs to
   links: Settings["links"];
+  onArrived: () => void;
   onPreview: (open: boolean) => void;
   onTurn: (card: Dealt) => void;
   onHide: (id: string) => void;
@@ -120,7 +138,7 @@ interface CardsProps {
   onResize: (id: string, size: Size) => void;
 }
 
-function Cards({ cards, columns, rowPx, arranging, onMove, onResize, ...rest }: CardsProps) {
+function Cards({ cards, columns, rowPx, arranging, onArrived, onMove, onResize, ...rest }: CardsProps) {
   const box = useRef<HTMLDivElement>(null);
   const cell = (point: { x: number; y: number }) => {
     const { left, top, width } = box.current!.getBoundingClientRect();
@@ -137,7 +155,8 @@ function Cards({ cards, columns, rowPx, arranging, onMove, onResize, ...rest }: 
     <div ref={box} className="mb-5 grid gap-5" style={columns > 1 ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: rowPx } : undefined}>
       {cards.map((card, n) => (
         <TopicCard
-          key={card.id} card={card} columns={columns} arranging={arranging} {...rest}
+          key={card.id} card={card} place={n} columns={columns} arranging={arranging} {...rest}
+          onIn={() => { if (n === cards.length - 1) onArrived(); }}
           onDragTo={(point) => { const to = cardAt(point); if (to >= 0 && to !== n) onMove(card.id, to); }}
           onStep={(by) => { if (cards[n + by]) onMove(card.id, n + by); }}
           onSizeTo={(point) => { const { x, y } = cell(point); resize(card, [Math.round(x - card.column), Math.round(y - card.row)]); }}
@@ -152,15 +171,17 @@ function Cards({ cards, columns, rowPx, arranging, onMove, onResize, ...rest }: 
   }
 }
 
-interface TopicCardProps extends Pick<CardsProps, "columns" | "arranging" | "topicWith" | "topicOf" | "links" | "onPreview" | "onTurn" | "onHide"> {
+interface TopicCardProps extends Pick<CardsProps, "columns" | "arranging" | "arrived" | "topicWith" | "topicOf" | "links" | "onPreview" | "onTurn" | "onHide"> {
   card: Dealt;
+  place: number; // on the page, from the top left
+  onIn: () => void;
   onDragTo: (point: { x: number; y: number }) => void;
   onStep: (by: number) => void;
   onSizeTo: (point: { x: number; y: number }) => void;
   onGrow: (by: Size) => void;
 }
 
-function TopicCard({ card, columns, arranging, topicWith, topicOf, links, onPreview, onTurn, onHide, onDragTo, onStep, onSizeTo, onGrow }: TopicCardProps) {
+function TopicCard({ card, place, columns, arranging, arrived, topicWith, topicOf, links, onIn, onPreview, onTurn, onHide, onDragTo, onStep, onSizeTo, onGrow }: TopicCardProps) {
   const drag = useDragControls();
   const [held, setHeld] = useState(false);
   const lastMove = useRef(0);
@@ -184,8 +205,9 @@ function TopicCard({ card, columns, arranging, topicWith, topicOf, links, onPrev
         onDragTo({ x: (e as PointerEvent).clientX, y: (e as PointerEvent).clientY });
       }}
       onPointerDown={(e) => { if (e.pointerType === "mouse" && !(e.target as Element).closest("button")) grab(e); }}
-      className={cn("glass group/card flex min-w-0 flex-col pt-3 pr-4 pb-4 pl-6", arranging && "cursor-grab outline-[1.5px] outline-dashed outline-warm/50 select-none", held && "held z-10 cursor-grabbing outline-none")}
-      style={phone ? undefined : { gridColumn: `${card.column + 1} / span ${w}`, gridRow: `${card.row + 1} / span ${h}` }}
+      onAnimationEnd={(e) => { if (e.animationName === "card-in") onIn(); }}
+      className={cn("glass group/card flex min-w-0 flex-col pt-3 pr-4 pb-4 pl-6", !arrived && "card-in", arranging && "cursor-grab outline-[1.5px] outline-dashed outline-warm/50 select-none", held && "held z-10 cursor-grabbing outline-none")}
+      style={{ "--n": place, ...(!phone && { gridColumn: `${card.column + 1} / span ${w}`, gridRow: `${card.row + 1} / span ${h}` }) } as React.CSSProperties}
     >
       <div className="flex h-9 shrink-0 items-center">
         {arranging && (
@@ -257,14 +279,17 @@ function useHeadline(stories: Story[], live: boolean, card: React.RefObject<HTML
 }
 
 // Each topic's stories in the order you first saw them, as in lists.tsx: hidden ones go and come back in place, and new
-// ones wait for a refresh. With nothing new, a refresh leaves out what the page showed.
+// ones wait for a refresh. With nothing new, a refresh leaves out what the page showed. A source's very first stories
+// don't wait: after you add topics, what the quickest sources brought would stay the whole page.
 function useSteadyLists(topics: Topic[]) {
   const key = topics.map((t) => [t.id, t.sort, ...t.sources].join(" ")).join("|");
   const fresh = useLive(["stories"], async () => Object.fromEntries(await Promise.all(topics.map(async (t) => [t.id, await okaeri.stories(t.id)] as const))), key);
-  const [order, setOrder] = useState<{ key: string; ids: Record<string, string[]> }>();
+  const [order, setOrder] = useState<{ key: string; ids: Record<string, string[]>; sources: Set<string> }>();
   const [seen, setSeen] = useState(new Set<string>());
   const idsOf = (lists: Record<string, Story[]>) => Object.fromEntries(Object.entries(lists).map(([id, stories]) => [id, stories.map((s) => s.id)]));
-  if (fresh && order?.key !== key && Object.values(fresh).some((stories) => stories.length)) setOrder({ key, ids: idsOf(fresh) });
+  const sourcesOf = (lists: Record<string, Story[]>) => new Set(Object.values(lists).flat().map((s) => s.source));
+  const take = (lists: Record<string, Story[]>) => setOrder({ key, ids: idsOf(lists), sources: sourcesOf(lists) });
+  if (fresh && (order?.key === key ? [...sourcesOf(fresh)].some((source) => !order.sources.has(source)) : Object.values(fresh).some((stories) => stories.length))) take(fresh);
   if (!fresh || order?.key !== key) return { lists: fresh, refresh: () => {} };
 
   const lists: Record<string, Story[]> = {};
@@ -276,7 +301,8 @@ function useSteadyLists(topics: Topic[]) {
     waiting ||= stories.some((s) => !known.has(s.id));
   }
   const refresh = (shown: string[]) => {
-    if (waiting) return setOrder({ key, ids: idsOf(fresh) });
+    take(fresh); // what you rated, and what the model has read since, may have changed the order
+    if (waiting) return;
     const next = new Set([...seen, ...shown]);
     // Too little left to fill a page: start over.
     const enough = Object.values(fresh).every((stories) => stories.some((s) => !next.has(s.id)));

@@ -48,7 +48,10 @@ export interface MapOptions {
   onLeave?: (ids: string[], out: boolean) => void;
 }
 
-const SETTLE_MS = 2000;
+const SETTLE_MS = 2200;
+const SPROUT_MS = 900; // for all of a topic's sources to come out
+const PULL = 0.02; // towards its place, soft enough to glide there without shooting past
+const PUSH = 0.028; // away from a point it overlaps
 const WANDER_PX = { topic: 1.5, source: 2.5 }; // sources, small and further out, a little more
 
 export function createTopicMap(map: HTMLElement, threads: SVGElement, options: MapOptions) {
@@ -121,8 +124,9 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     options.onChange();
     showOut();
     stir();
-    // Once it has nearly arrived.
-    placed.sources.forEach((s, n) => setTimeout(() => { if (topic.asked === asked) sprout(topic, s.id); }, 500 + n * 120));
+    // Once it has nearly arrived. Many sources follow each other faster, so the last one is never long in coming.
+    const gap = Math.min(100, SPROUT_MS / placed.sources.length);
+    placed.sources.forEach((s, n) => setTimeout(() => { if (topic.asked === asked) sprout(topic, s.id); }, 450 + n * gap));
   }
 
   function appear(id: string, from: Point): SourceNode | undefined {
@@ -249,20 +253,26 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
 
   // A change (stir) gives the map life for SETTLE_MS: points spring to their places and push apart, slowing down.
   // At rest each point still wanders a few px; only the drawing moves, so nothing pushes back.
-  let calmAt = 0, moving = false, calm = 0;
+  let calmAt = 0, moving = false, calm = 0, last = 0;
   function stir() {
     calmAt = performance.now() + SETTLE_MS;
-    if (!moving) requestAnimationFrame(frame);
+    if (!moving) {
+      last = performance.now();
+      requestAnimationFrame(frame);
+    }
     moving = true;
   }
 
   function frame(now: number) {
     if (gone || (REDUCED && now > calmAt)) return void (moving = false);
-    const life = Math.max(0, (calmAt - now) / SETTLE_MS), t = now / 1000;
+    const life = Math.min(1, Math.max(0, (calmAt - now) / SETTLE_MS)), t = now / 1000;
+    // In 60ths of a second, so a 120 Hz screen doesn't play it twice as fast; a long pause doesn't make it jump.
+    const step = Math.min(Math.max((now - last) / (1000 / 60), 0), 2);
+    last = now;
     const all = [...topics, ...sources.values()];
-    if (life > 0) settle(all, life, t);
+    if (life > 0) settle(all, life, t, step);
     else if (map.closest("[inert]")) return void requestAnimationFrame(frame); // another topic is open
-    calm += ((life > 0 ? 0 : 1) - calm) * 0.02;
+    calm += ((life > 0 ? 0 : 1) - calm) * 0.02 * step;
     for (const n of all) {
       const reach = REDUCED ? 0 : calm * WANDER_PX[n.kind], pace = 0.5 + (n.phase % 1) * 0.3;
       n.shownX = n.x + Math.sin(t * pace + n.phase) * reach;
@@ -281,26 +291,26 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
   }
 
   // One step of the forces: springs to their places, drift, and overlapping points pushing apart.
-  function settle(all: (TopicNode | SourceNode)[], life: number, t: number) {
-    const damping = 0.5 + 0.32 * life;
+  function settle(all: (TopicNode | SourceNode)[], life: number, t: number, step: number) {
+    const damping = (0.66 + 0.12 * life) ** step;
     for (const n of all) {
       const to = goal(n);
       if (REDUCED) {
         Object.assign(n, to);
         continue;
       }
-      n.vx = (n.vx + (to.x + Math.sin(t * 2.2 + n.phase) * 5 * life - n.x) * 0.035) * damping;
-      n.vy = (n.vy + (to.y + Math.cos(t * 1.9 + n.phase) * 5 * life - n.y) * 0.035) * damping;
+      n.vx = (n.vx + (to.x + Math.sin(t * 2.2 + n.phase) * 3 * life - n.x) * PULL * step) * damping;
+      n.vy = (n.vy + (to.y + Math.cos(t * 1.9 + n.phase) * 3 * life - n.y) * PULL * step) * damping;
     }
-    if (!REDUCED) pushApart(all);
+    if (!REDUCED) pushApart(all, step);
     const w = map.clientWidth, h = map.clientHeight;
     for (const n of all) {
-      n.x = Math.min(Math.max(n.x + n.vx, -n.box.l), w - n.box.r);
-      n.y = Math.min(Math.max(n.y + n.vy, -n.box.t), h - n.box.b);
+      n.x = Math.min(Math.max(n.x + n.vx * step, -n.box.l), w - n.box.r);
+      n.y = Math.min(Math.max(n.y + n.vy * step, -n.box.t), h - n.box.b);
     }
   }
 
-  function pushApart(all: Node[]) {
+  function pushApart(all: Node[], step: number) {
     for (let i = 0; i < all.length; i++) {
       for (let j = i + 1; j < all.length; j++) {
         const a = all[i], b = all[j];
@@ -309,11 +319,11 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
         if (ox <= 0 || oy <= 0) continue;
         // Out along the side that overlaps least.
         if (oy < ox) {
-          const push = (Math.sign(b.y - a.y) || 1) * oy * 0.05;
+          const push = (Math.sign(b.y - a.y) || 1) * oy * PUSH * step;
           a.vy -= push;
           b.vy += push;
         } else {
-          const push = (Math.sign(b.x - a.x) || 1) * ox * 0.05;
+          const push = (Math.sign(b.x - a.x) || 1) * ox * PUSH * step;
           a.vx -= push;
           b.vx += push;
         }
@@ -329,7 +339,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     const start = { x: map.clientWidth / 2 + (Math.random() - 0.5) * 60, y: map.clientHeight };
     const topic: TopicNode = {
       ...node("map-topic waiting", start), kind: "topic", text, at: { x: (Math.random() - 0.5) * 0.4, y: 0.7 },
-      asked: {}, found: null, best: 0, matches: new Map(), lines: new Map(), had: [], vy: -6,
+      asked: {}, found: null, best: 0, matches: new Map(), lines: new Map(), had: [], vy: -3,
     };
     if (options.onOpen) {
       const name = Object.assign(document.createElement("span"), { className: "map-name", textContent: text });
