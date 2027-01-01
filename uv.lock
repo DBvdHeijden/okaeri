@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 
 [[package]]
@@ -824,7 +824,7 @@ requires-dist = [
     { name = "onnxruntime", specifier = ">=1.20" },
     { name = "python-multipart", specifier = ">=0.0.9" },
     { name = "pyyaml", specifier = ">=6.0.3" },
-    { name = "tokenizers", specifier = ">=0.20,<2" },
+    { name = "tokenizers", specifier = ">=1.0,<2" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]
 
