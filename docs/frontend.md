@@ -16,7 +16,7 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
 | Path in `web/src` | Is |
 |---|---|
 | `data/types.ts` | The interface between the screens and everything behind them |
-| `data/sample.ts` | Made-up data that implements it, with `npm run dev` only. `?sample` shows it; `?sample=new`, `slow`, `failed`, `unsupported`, `downloading` or `elsewhere` shows other states |
+| `data/sample.ts` | Made-up data that implements it, with `npm run dev` only. `?sample` shows it; `?sample=new`, `slow`, `failed`, `unsupported` or `downloading` shows other states |
 | `data/engine/` | The real thing, in the browser |
 | `data/local.ts` | The real thing, from the Python server. Asks `/api/status` what changed |
 | `data/index.ts` | Picks which one the app uses |
@@ -25,7 +25,11 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
 | `components/ui/` | shadcn/ui components, copied in and ours to change |
 | `lib/topic-map.ts`, `lib/lorenz.js` | The map and the figure |
 
-- The address holds what's open: `tab` (a topic or `history`), `settings` (a section) and `arrange`.
+- The address holds what's open: `tab` (a topic or `history`), `settings` (a section), `search` and `arrange`.
+- Search (`search-field.tsx`) opens when you point at the magnifying glass, or with `/`. The screen you're on then shows only
+  what it found, best first: the front page, a topic's list and History alike. Clearing it (Escape or the x) brings the
+  screen back as it was. What the model finds replaces what the words find. When that takes longer than 0.4 seconds, the
+  words' stories show first (`lib/search.ts`). How it orders them: [ranking.md](ranking.md#search).
 - A first visit (`guide` is `welcome`) has no cards yet. `loading.tsx` downloads the model while the figure draws itself
   along with it (`lib/drawing.ts` says how far, `lorenz.js` draws). Then come the popups, and the cards once topics are
   picked or skipped. After 30 seconds you can go on while it downloads. When no news of the download comes in, the
@@ -42,6 +46,9 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
 - The arrow on a list, Escape or the browser's back closes it. The front page is only hidden meanwhile, so it's as you
   left it.
 - Every screen is a `Screen`: the greeting, buttons beside it, and glass cards over the figure.
+- When the page opens, the cards come in one by one, 150 ms apart, each with its stories top to bottom (`.card-in` in
+  `index.css`). The stories are all there by then: which card gets which depends on every topic. Not again when you're
+  back from a list, and not with reduced motion.
 - The cards fill the window. The higher a card is, the more stories it shows (`fitOf()`).
 - All's big story changes every 15 seconds, with the stories already on the card (`useHeadline()`). Not while you're on
   the card, and not with reduced motion.
@@ -56,4 +63,6 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
 - Cards never show the same story twice. All picks first, then the topics.
 - Both lists keep their order while you read. A story you hide goes, Undo puts it back in its place, and new stories wait
   for **Refresh**. With nothing new, it moves the front page on to stories it hasn't shown yet.
+  On the front page a source's very first stories don't wait, so a new setup fills up by itself.
+- All names a story's topic, unless its source is in several.
 - Fonts and the catalog are read from `app/static/fonts` and `catalog/`, not copied.

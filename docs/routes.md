@@ -1,7 +1,8 @@
 # Routes
 
 All routes are in `app/server.py`. The pages use them through `web/src/data/local.ts`. Under `/api` everything is JSON.
-A change (anything but GET) from another site is refused (403).
+A change (anything but GET) from another site is refused (403), and so is every request for another name than
+`localhost`, `*.localhost` or `127.0.0.1` (400).
 
 ## Pages
 
@@ -23,6 +24,7 @@ A change (anything but GET) from another site is refused (403).
 | Route | Does |
 |---|---|
 | `GET /api/stories/{topic}` | A topic's stories, in its sort. For `history`, `view` picks `opened`, `liked` or `hidden`. A topic that isn't there has none |
+| `GET /api/search` | The stories that fit `text`, best first: `topics` has them by topic id, `history` the ones you opened, liked and hid. With `meaning=false` by words alone, which doesn't wait for the model |
 | `POST /api/stories/{id}/opened` | Records an open |
 | `POST /api/stories/{id}/like` | `on`: likes a story, or takes the like back |
 | `POST /api/stories/{id}/hide` | `on`: hides a story, or shows it again |

@@ -64,6 +64,9 @@ score  = wanted × fresh^(2·w_fresh)
   0 age does not count.
 - **Chance breaks near-ties.** It counts for at most a fifth of what Like does.
 
+- **A source's next story counts less.** Best first, a source's second story keeps four fifths of its score, its third
+  two thirds, its fourth four sevenths: `score / (1 + 0.25·stories of that source above it)`.
+
 Equal scores stay newest first.
 
 ## Topics
@@ -100,12 +103,31 @@ change only when you move them.
 | Popular | `popular` | Points and comments do not count |
 | Surprise | `random` | No chance |
 
+## Search
+
+`search()` in `app/search.py` orders what you look for. It goes through every story okaeri still has from the sources
+you follow, however old, and the ones you opened, liked or hid. Two lists are made:
+
+- **By words.** A story needs at least half of the words, counted by how rare each is. Rare words count more, the title
+  twice as much as the summary and the source's name, and the start of a word half as much as all of it. Words of one
+  or two letters only match whole.
+- **By meaning.** Your text is embedded, and compared with the stories as seen from the middle of them all. Without that,
+  a few stories are close to everything. Below 0.25 a story is left out.
+
+A story's score is `1 / (60 + place)`, added up over the lists it's in. So what fits both ways comes first. Equal scores
+are newest first. Without the model, search goes by words alone.
+
+What it found is then split: each topic gets the stories from its own sources, and History the ones you opened, liked and
+hid. A list has the best 50. Stories you hid are only in History.
+
 ## Design choices
 
 - **Time multiplies the score.** Added as one more signal, freshness let a barely relevant story reach the top
   on age and luck.
 - **Freshness uses real age.** Blogs stay on the homepage for 60 days. As a share of that time, a two-week-old
   post still counted as fresh.
+- **Spread over sources.** Only a few sources have points. Before you've rated anything, or before the model has read
+  the stories, their popular ones outscored everything else, and All could be one source from top to bottom.
 - **No top-N cut.** Taking the N most relevant and sorting those by time has a hard edge: story N+1 never shows.
 - **A vote, not the nearest like.** Scoring by the single nearest liked story saturates: after a few liked
   papers, every paper is near one. A vote over 5 neighbours does not.
@@ -136,5 +158,5 @@ Limits:
 
 - LLM readers are tidier than people.
 - The test ran against the earlier onboarding, which also learned the dials.
-- The topic rules above were added later and are not measured.
+- The topic rules and the spread over sources were added later and are not measured.
 - Most sampled stories were older than two days, so freshness is the least certain part.

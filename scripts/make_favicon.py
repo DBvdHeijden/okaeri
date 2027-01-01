@@ -6,8 +6,8 @@
 
     uv run scripts/make_favicon.py
 
-Writes app/static/favicon.svg (adapts to light/dark tabs), favicon-32.png
-and apple-touch-icon.png. Line thickness follows the hidden depth axis, as on
+Writes app/static/favicon.svg (adapts to light/dark tabs) and
+favicon-32.png. Line thickness follows the hidden depth axis, as on
 the page.
 """
 
@@ -26,7 +26,6 @@ SEARCH = 20000  # look this far ahead for a window that visits both wings evenly
 ANGLE = 0.0  # view rotation around z; 0 is the classic x–z butterfly
 
 LIGHT, DARK = "#22221F", "#D4D4CF"  # --text in light / dark theme
-BG = "#FBFBFA"  # apple-touch-icon background (iOS doesn't do transparency)
 WIDTH_LEVELS = 4
 
 
@@ -129,10 +128,10 @@ def svg(points) -> str:
     )
 
 
-def png(points, size: int, background: str | None, pad_frac: float) -> Image.Image:
+def png(points, size: int, pad_frac: float) -> Image.Image:
     ss = 8  # supersample, then downscale for clean anti-aliasing
     big = size * ss
-    img = Image.new("RGBA", (big, big), background or (0, 0, 0, 0))
+    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     projected = project(points, big, pad=big * pad_frac)
     for level, run in runs(projected, WIDTH_LEVELS):
@@ -144,9 +143,8 @@ def png(points, size: int, background: str | None, pad_frac: float) -> Image.Ima
 def main() -> None:
     points = lorenz_points()
     (STATIC / "favicon.svg").write_text(svg(points))
-    png(points, 32, None, 0.05).save(STATIC / "favicon-32.png")
-    png(points, 180, BG, 0.16).save(STATIC / "apple-touch-icon.png")
-    for name in ("favicon.svg", "favicon-32.png", "apple-touch-icon.png"):
+    png(points, 32, 0.05).save(STATIC / "favicon-32.png")
+    for name in ("favicon.svg", "favicon-32.png"):
         print(f"{name}: {(STATIC / name).stat().st_size:,} bytes")
 
 

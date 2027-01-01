@@ -100,7 +100,6 @@ export const okaeri: Okaeri = {
     await first;
     return { access: "ready", ...state! };
   },
-  async takeOver() {}, // every tab can use it at the same time
 
   async settings() {
     await first;
@@ -109,6 +108,7 @@ export const okaeri: Okaeri = {
   save,
 
   stories: (topicId, view = "opened") => call("GET", `stories/${encodeURIComponent(topicId)}?view=${view}`),
+  search: (text, meaning) => call("GET", `search?${new URLSearchParams({ text, meaning: String(meaning) })}`),
   opened: (id) => change("POST", `stories/${id}/opened`),
   like: (id, on) => change("POST", `stories/${id}/like`, { on }),
   hide: (id, on) => change("POST", `stories/${id}/hide`, { on }),

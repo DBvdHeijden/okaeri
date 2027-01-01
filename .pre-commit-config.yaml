@@ -12,7 +12,6 @@ repos:
       - id: check-json
       - id: check-merge-conflict
       - id: check-added-large-files
-        args: [--maxkb=1024] # the README's gif is ~1 MB
 
   # Through uv, so ruff's version comes from uv.lock, the same one your editor and CI use.
   - repo: local

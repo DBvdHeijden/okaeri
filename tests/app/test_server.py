@@ -9,7 +9,7 @@ from app.store import article_id
 from tests.conftest import embed, item, set_topics, topic
 
 # No `with`: the lifespan (and so the background fetcher) does not run.
-client = TestClient(server.app)
+client = TestClient(server.app, base_url="http://localhost")
 
 BLOG, FORUM, PAPER = (article_id(k) for k in ("simonwillison.net/a", "example.com/news", "arxiv:2610.00001"))
 
@@ -57,8 +57,16 @@ def test_changes_from_another_site_are_refused(store):
         return client.patch("/api/settings", json={}, headers=headers).status_code
 
     assert change(**{"sec-fetch-site": "cross-site"}) == change(origin="https://evil.example") == 403
-    assert change(**{"sec-fetch-site": "same-origin"}) == change(origin="http://testserver") == 200
+    assert change(**{"sec-fetch-site": "same-origin"}) == change(origin="http://localhost") == 200
     assert client.get("/", headers={"sec-fetch-site": "cross-site"}).status_code == 200
+
+
+def test_only_this_computers_names_are_answered():
+    def ask(host: str) -> int:
+        return client.get("/api/settings", headers={"host": host}).status_code
+
+    assert ask("okaeri.localhost:12362") == ask("127.0.0.1:12362") == 200
+    assert ask("evil.example:12362") == 400
 
 
 # --- stories ---
@@ -78,6 +86,50 @@ def test_a_topic_shows_its_own_sources(store):
     assert titles("Papers") == ["A paper"]
     assert titles("Empty") == []  # rather than everything
     assert titles("deleted-meanwhile") == []
+
+
+def test_search_goes_by_words_and_by_meaning(store, monkeypatch):
+    seed(store)
+    embed(store, {"simonwillison.net/a": [1, 0, 0], "example.com/news": [0, 1, 0], "arxiv:2610.00001": [0, 0, 1]})
+
+    async def read(texts: list[str]):
+        assert texts == [about_document("paper")]
+        return np.array([[0, 1, 0]], np.float32)
+
+    monkeypatch.setattr(server.topics.live, "embed", read)
+    monkeypatch.setattr(server, "model_downloaded", lambda: True)
+
+    def found(**asked) -> list[str]:
+        answer = client.get("/api/search", params={"text": "paper"} | asked).json()
+        return [s["title"] for s in answer["topics"]["all"]]
+
+    assert found() == ["Forum link", "A paper"]
+    assert found(meaning=False) == found(text="PAP", meaning=False) == ["A paper"]
+    assert found(text="pa", meaning=False) == []
+    monkeypatch.setattr(server, "model_downloaded", lambda: False)
+    assert found() == ["A paper"]
+    client.post(f"/api/stories/{PAPER}/hide", json={"on": True})
+    assert found() == []
+
+
+def test_search_splits_what_it_finds_over_topics_and_history(store, monkeypatch):
+    seed(store)
+    monkeypatch.setattr(server, "model_downloaded", lambda: False)
+    old = item("https://arxiv.org/abs/2601.00001", "An old paper", hours_ago=24 * 50)
+    store.save_fetch("arxiv-cs.lg", [old], None, None)
+    set_topics(topic("Papers", ["arxiv-cs.lg"]), topic("Blogs", ["simonw"]))
+    client.post(f"/api/stories/{PAPER}/opened")
+    client.post(f"/api/stories/{PAPER}/hide", json={"on": True})
+
+    found = client.get("/api/search?text=paper").json()
+    titled = {name: [s["title"] for s in stories] for name, stories in (found["topics"] | found["history"]).items()}
+    assert titled["all"] == titled["Papers"] == ["An old paper"]  # it has left the topic's own list
+    assert titled["Blogs"] == titled["liked"] == []
+    assert titled["opened"] == titled["hidden"] == ["A paper"]
+    assert found["history"]["hidden"][0]["at"] == store.events()[-1].at.isoformat()
+
+    monkeypatch.setattr(server, "FOUND_SIZE", 0)
+    assert client.get("/api/search?text=paper").json()["topics"]["Papers"] == []
 
 
 def test_history_lists_opened_stories_latest_first(store):
@@ -379,7 +431,7 @@ def test_a_file_we_cant_read_says_what_failed(store, custom_sources, name, conte
 
 def test_startup_loads_the_catalogs_vectors_and_the_fetcher_only_when_wanted(store, monkeypatch):
     monkeypatch.setenv("OKAERI_FETCH", "0")
-    with TestClient(server.app) as running:
+    with TestClient(server.app, base_url="http://localhost") as running:
         assert running.app.state.refresher is None
         assert len(store.embedded_keys(MODEL)) == len(catalog_texts()) == len(stored_vectors(store))
 
@@ -390,7 +442,7 @@ def test_startup_loads_the_catalogs_vectors_and_the_fetcher_only_when_wanted(sto
 
     monkeypatch.setattr(server.Refresher, "run", run)
     monkeypatch.delenv("OKAERI_FETCH")
-    with TestClient(server.app) as running:
+    with TestClient(server.app, base_url="http://localhost") as running:
         running.patch("/api/settings", json={"following": ["jvns"]})
         assert started == [running.app.state.refresher] and started[0].wake.is_set()  # there's news to fetch
     server.app.state.refresher = None

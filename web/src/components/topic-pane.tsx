@@ -129,7 +129,7 @@ export function TopicPane({ id, topic, taken, sources, following, mapless = fals
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <MediaChoice onChange={lookAmong} />
             <p className="min-h-4 w-full font-mono text-xs text-muted-foreground">
-              {!settled || found.placing ? "" : chosen ? "Click a source to leave it out" : !found.all.length ? "No sources found. Try other words." : "All left out. Click the big dot to undo"}
+              {!settled || found.placing || chosen ? "" : !found.all.length ? "No sources found. Try other words." : "All left out. Click the big dot to undo"}
             </p>
           </div>
         </>

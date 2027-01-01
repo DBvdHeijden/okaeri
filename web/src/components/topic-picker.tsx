@@ -75,10 +75,10 @@ function Maker({ max, taken, done, cancel, onDone, onCancel, sources, model, onL
           <TopicList items={drafts.map((d) => ({ topic: d, note: noteOf(d) }))} open={open} onOpen={show} onRemove={(id) => remove(drafts.find((d) => d.id === id)!)}>
             {drafts.every((d) => d.name) && <AddTopic room={drafts.length < max} onClick={() => another(drafts)} />}
           </TopicList>
-          <div className="relative min-h-0 flex-1 rounded-xl border">
+          <div className="relative min-h-0 flex-1">
             {/* The others stay around, still finding their sources and keeping the ones you left out. */}
             {drafts.map((draft) => (
-              <div key={draft.id} inert={draft.id !== open} className={cn("absolute inset-0 overflow-y-auto p-4 sm:p-5", draft.id !== open && AWAY)}>
+              <div key={draft.id} inert={draft.id !== open} className={cn("absolute inset-0 overflow-y-auto p-1 @lg:pl-5", draft.id !== open && AWAY)}>
                 <TopicPane id={draft.id} taken={isTaken(draft)} sources={sources} onChange={change} />
               </div>
             ))}

@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -44,8 +47,16 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - run: npm audit  # fails on a known vulnerability, as uv audit does above
       - run: npm test
       - run: npm run build
       # Installs serve app/web as it is in git, so it has to be what web/ builds.
       - run: npm run build:local
       - run: test -z "$(git status --porcelain ../app/web)" || { echo "app/web is out of date. Run npm run build:local and commit it."; exit 1; }
+
+  # A release publishes these images, so a broken one has to show up before that.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose build

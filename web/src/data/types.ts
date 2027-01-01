@@ -32,6 +32,12 @@ export interface Story {
   liked: boolean;
 }
 
+// What a search finds, best first in each list.
+export interface Found {
+  topics: Record<string, Story[]>; // by topic id, without History
+  history: Record<HistoryView, Story[]>;
+}
+
 export interface Topic {
   id: string; // stays the same when the topic is renamed
   name: string; // only a label
@@ -61,7 +67,7 @@ export interface Settings {
 }
 
 export interface Status {
-  access: "starting" | "ready" | "elsewhere"; // elsewhere: another browser tab holds the database
+  access: "starting" | "ready"; // starting: the database is opening, or another browser tab has it
   model: { state: "waiting" | "downloading" | "ready" | "failed" | "unsupported"; progress: number }; // progress: 0 to 1; unsupported: no WebGPU
   toEmbed: number; // stories Recommended can't rank yet
   fetching: boolean;
@@ -106,12 +112,12 @@ export interface Okaeri {
   subscribe(listener: (change: Change) => void): () => void;
 
   status(): Promise<Status>;
-  takeOver(): Promise<void>; // move the database to this browser tab
 
   settings(): Promise<Settings>;
   save(changes: Partial<Settings>): Promise<void>;
 
   stories(topicId: string, view?: HistoryView): Promise<Story[]>; // in order, all of them; view is for History
+  search(text: string, meaning: boolean): Promise<Found>; // without meaning by words alone, which doesn't wait for the model
   opened(storyId: string): Promise<void>;
   like(storyId: string, on: boolean): Promise<void>;
   hide(storyId: string, on: boolean): Promise<void>;

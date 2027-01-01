@@ -19,8 +19,9 @@ import asyncio  # noqa: E402
 
 import numpy as np  # noqa: E402
 
-from app.embed import BATCH, MODEL, document, load_embedder, stored_vectors  # noqa: E402
+from app.embed import MODEL, embed_stories, load_embedder, stored_vectors  # noqa: E402
 from app.fetch import PER_SOURCE_LIMIT, refresh  # noqa: E402
+from app.pages import describe_stories  # noqa: E402
 from app.sources import MEDIA, SOURCES  # noqa: E402
 from app.store import default_path, open_store  # noqa: E402
 
@@ -30,20 +31,12 @@ out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 store = open_store(default_path())
 sources = [s for s in SOURCES if not s.custom]
+by_id = {s.id: s for s in sources}
 asyncio.run(refresh(store, store.due(sources)))
-
-
-def embed_new() -> None:
-    by_id = {s.id: s for s in sources}
-    done = store.embedded_keys(MODEL)
-    new = sorted((a for a in store.articles(by_id) if a.key not in done), key=lambda a: len(document(a)))
-    if not new:
-        return
-    embed = load_embedder()
-    for start in range(0, len(new), BATCH):
-        batch = new[start : start + BATCH]
-        vectors = embed([document(a) for a in batch])
-        store.save_embeddings(MODEL, [(a.key, v.tobytes()) for a, v in zip(batch, vectors)])
+asyncio.run(describe_stories(store, by_id))
+done = store.embedded_keys(MODEL)
+if new := [a for a in store.articles(by_id) if a.key not in done]:
+    embed_stories(store, load_embedder(), new)
     print(f"{len(new)} stories embedded")
 
 
@@ -51,14 +44,14 @@ def packed(vector: np.ndarray) -> str:  # as in catalog/vectors.json: a byte per
     return base64.b64encode(np.round(vector / np.abs(vector).max() * 127).astype(np.int8).tobytes()).decode()
 
 
-embed_new()
 vectors = stored_vectors(store)
 with sqlite3.connect(store.path) as db:
     for source in sources:
         since = datetime.now(UTC) - timedelta(days=MEDIA[source.medium]["max_age_days"])
         rows = db.execute(
             """
-            SELECT key, url, title, summary, discussion_url, published_at, score, comments FROM items
+            SELECT key, url, title, (SELECT max(summary) FROM items AS same WHERE same.key = items.key), discussion_url,
+                   published_at, score, comments FROM items
             WHERE source_id = ? AND published_at >= ? ORDER BY published_at DESC LIMIT ?
             """,
             (source.id, since.isoformat(), PER_SOURCE_LIMIT),

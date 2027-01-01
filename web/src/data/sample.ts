@@ -1,7 +1,7 @@
 // Made-up data behind the interface, kept in memory: a reload starts over. The titles are the catalog's own samples;
 // points, comments and times are invented. To look at the other states, add to the address:
 // ?sample=new (a new install), slow (the same, on a slow connection), failed (the same, with a download that stops),
-// unsupported (the same, in a browser that can't run the model), downloading, or elsewhere (open in another browser tab).
+// unsupported (the same, in a browser that can't run the model), or downloading.
 import icons from "../../../catalog/icons.json";
 import catalog from "../../../catalog/sources.json";
 import type { Change, HistoryView, Medium, NewTopic, Okaeri, Settings, Source, Status, Story } from "./types";
@@ -42,7 +42,7 @@ if (!FIRST_VISIT) {
 }
 
 let status: Status = {
-  access: scene === "elsewhere" ? "elsewhere" : "ready",
+  access: "ready",
   model: scene === "downloading" ? { state: "downloading", progress: 0.08 } : FIRST_VISIT ? { state: "waiting", progress: 0 } : { state: "ready", progress: 1 },
   toEmbed: scene === "downloading" ? 214 : 0,
   fetching: false,
@@ -110,10 +110,6 @@ export const okaeri: Okaeri = {
     return () => listeners.delete(listener);
   },
   status: async () => status,
-  async takeOver() {
-    status = { ...status, access: "ready" };
-    changed("status", "stories");
-  },
   settings: async () => settings,
   async save(changes) {
     settings = { ...settings, ...changes };
@@ -129,6 +125,16 @@ export const okaeri: Okaeri = {
     const age = (s: Story) => (started - Date.parse(s.at)) / HOUR;
     const rank = topic.sort === "latest" ? age : (s: Story) => age(s) / 100 + chance(s.id);
     return list.sort((a, b) => rank(a) - rank(b));
+  },
+  // Stands in for both words and meaning.
+  async search(text) {
+    const words = text.toLowerCase().split(/\W+/).filter(Boolean);
+    const fits = (s: Story) => words.length > 0 && words.every((w) => `${s.title} ${s.source} ${s.summary}`.toLowerCase().includes(w));
+    const inTopic = (ids: string[]) => sources.filter((s) => ids.includes(s.id)).flatMap(storiesOf).filter((s) => !events.hidden.has(s.id) && fits(s)).slice(0, 50);
+    return {
+      topics: Object.fromEntries(settings.topics.filter((t) => t.builtin !== "history").map((t) => [t.id, inTopic(t.builtin ? settings.following : t.sources)])),
+      history: { opened: history("opened").filter(fits), liked: history("liked").filter(fits), hidden: history("hidden").filter(fits) },
+    };
   },
   opened: async (id) => rate("opened", id, true),
   like: async (id, on) => rate("liked", id, on),

@@ -90,13 +90,13 @@ export function Topics({ settings, status }: SectionProps) {
   return (
     <>
       <div className="@container">
-        <div className="flex min-h-[440px] flex-col gap-3 sm:h-[calc(min(680px,100dvh-48px)-190px)] @lg:flex-row">
+        <div className="flex min-h-[440px] flex-col gap-3 sm:h-[calc(min(680px,100dvh-48px)-158px)] @lg:flex-row">
           <TopicList items={items} open={shown} onOpen={open}>
             {!draft && <AddTopic room={own.length < MAX_TOPICS} onClick={start} />}
           </TopicList>
-          <div className="relative min-h-[380px] min-w-0 flex-1 rounded-xl border">
+          <div className="relative min-h-[380px] min-w-0 flex-1">
             {draft && (
-              <div inert={shown !== NEW} className={cn("absolute inset-0 flex flex-col p-4 sm:p-5", shown !== NEW && AWAY)}>
+              <div inert={shown !== NEW} className={cn("absolute inset-0 flex flex-col p-1 @lg:pl-5", shown !== NEW && AWAY)}>
                 {byList || state === "unsupported" ? (
                   <FieldPicker
                     max={MAX_TOPICS - own.length} taken={settings.topics.map((t) => t.name)} sources={sources} cancel="Cancel" onCancel={stop} onDone={added}
@@ -120,15 +120,12 @@ export function Topics({ settings, status }: SectionProps) {
               </div>
             )}
             {panes.map((topic) => (
-              <div key={topic.id} inert={topic.id !== shown} className={cn("absolute inset-0 overflow-y-auto p-4 sm:p-5", topic.id !== shown && AWAY)}>
+              <div key={topic.id} inert={topic.id !== shown} className={cn("absolute inset-0 overflow-y-auto p-1 @lg:pl-5", topic.id !== shown && AWAY)}>
                 {topic.builtin ? (
                   <div className="flex min-h-full flex-col">
                     <h3 className="text-xl font-semibold tracking-[-0.01em]">{topic.name}</h3>
-                    <p className="mt-2 mb-4 text-muted-foreground">
-                      {topic.builtin === "all" ? `The big card, with stories from all ${following.length} sources you follow.` : "What you opened, liked and hid."}
-                    </p>
                     {topic.builtin === "all" && <Overview key={JSON.stringify(own.map((t) => [t.name, t.sources]))} topics={own} sources={sources} following={following} onOpen={open} onFollow={follow} />}
-                    <Button variant="outline" size="sm" className="absolute top-4 right-4" onClick={() => change(topic, { hidden: !topic.hidden })}>{topic.hidden ? "Show" : "Hide"}</Button>
+                    <Button variant="outline" size="sm" className="absolute top-1 right-1" onClick={() => change(topic, { hidden: !topic.hidden })}>{topic.hidden ? "Show" : "Hide"}</Button>
                   </div>
                 ) : (
                   <>
@@ -138,7 +135,7 @@ export function Topics({ settings, status }: SectionProps) {
                     />
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon-sm" className="absolute top-4 right-4 text-muted-foreground" aria-label={`More for ${topic.name}`}><EllipsisIcon /></Button>
+                        <Button variant="ghost" size="icon-sm" className="absolute top-1 right-1 text-muted-foreground" aria-label={`More for ${topic.name}`}><EllipsisIcon /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem disabled={topic === own[0]} onSelect={() => move(topic, -1)}>Move up</DropdownMenuItem>

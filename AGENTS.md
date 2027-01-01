@@ -37,7 +37,7 @@ built from it. `docs/frontend.md` explains how it's organised.
 - Everything goes through the interface in `web/src/data/types.ts`. Components never fetch, rank or store.
 - Colours are the CSS variables in `web/src/index.css`, under shadcn's names.
 - Movement is Motion with the spring set in `main.tsx`; fades and hovers are CSS.
-- `data/engine/rank.ts` and `topics.ts` are ports of `app/rank.py` and `app/topics.py`. Change them together, then run `npm test`; `docs/web.md` has the steps.
+- `data/engine/rank.ts`, `topics.ts` and `search.ts` are ports of `app/rank.py`, `app/topics.py` and `app/search.py`. Change them together, then run `npm test`; `docs/web.md` has the steps.
 - Run `npm run build` in `web/` before you call a change done: it checks the types too. Then run `npm run build:local` and
   commit `app/web` along with the change.
 - Try it on real stories: `uv run main.py`, and `npm run dev:local` in `web/`.

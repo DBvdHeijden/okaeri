@@ -23,8 +23,10 @@ The same pages can also run without a server, with all of this in the browser: s
 | `app/imports.py` | Reads feeds from a URL, an OPML file or a glance.yml file |
 | `app/update.py` | The installed version, the latest release on GitHub, and starting an update from Settings |
 | `app/fetch.py` | Background loop. Every minute it fetches the sources that are due, and embeds new stories |
+| `app/pages.py` | Reads the page of a story whose feed gave no summary, for a few lines about it |
 | `app/embed.py` | Turns text into vectors with EmbeddingGemma |
 | `app/rank.py` | Orders every list of stories. See [ranking.md](ranking.md) |
+| `app/search.py` | Finds stories by words and by meaning. See [ranking.md](ranking.md#search) |
 | `app/store.py` | All SQL: stories, feed cache, events, embeddings |
 | `app/settings.py` | Reads and writes `settings.json`, and brings an older one up to date. See [settings.md](settings.md) |
 | `app/sources.py` | Loads the catalog: sources, media, topics, languages. See [sources.md](sources.md) |
@@ -60,6 +62,7 @@ Everything is stored locally.
 
 1. **Fetch.** The refresher wakes every minute. It fetches each followed source whose `refresh_minutes` have passed.
    Each fetch is a conditional GET. One failing feed does not stop the others.
+   Then it reads the pages of stories that came without a summary. See [sources.md](sources.md#stories-without-a-summary).
 2. **Embed.** Stories without a vector are embedded by `python -m app.embed`, a separate process that exits when
    done. Fetching goes on meanwhile.
 3. **Read.** The page asks for a topic's stories. The server reads the ones from its sources. Stories older than their medium's `max_age_days`
@@ -97,7 +100,7 @@ Everything is stored locally.
 - The installer downloads the latest release and writes its tag to `VERSION`.
 - `uv run main.py update` downloads the latest release, replaces the code, runs `uv sync` and restarts the service.
   `data/`, `settings.json` and `.venv` stay. The new version brings an older `settings.json` up to date when it starts.
-- Settings › General shows the version. **Update** runs `main.py update` in a separate process. A page
+- Settings › About shows the version. **Update** runs `main.py update` in a separate process. A page
   that is open loads itself again when okaeri is back with other pages (`build` in `/api/status`).
 - Opening Settings asks GitHub for the latest release, once a day at most (`due` in `/api/updates`). A newer one shows as a small note at the bottom of the Settings menu. Nothing
   checks while Settings is closed, and nothing updates by itself. **Check for updates** asks at once.

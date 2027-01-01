@@ -5,7 +5,7 @@ import pytest
 
 from app import rank as ranking
 from app.models import Event
-from app.rank import about, affinity, chance, explain, freshness, percentile, popularity, rank, switched_on, vote
+from app.rank import about, affinity, chance, freshness, percentile, popularity, rank, switched_on, vote
 from tests.conftest import article
 
 NOW = datetime.now(UTC)
@@ -42,27 +42,26 @@ def test_percentile():
 def test_vote_follows_the_rated_stories_nearby():
     vectors = {"liked": vec(1, 0), "hidden": vec(0, 1), "near-liked": vec(0.9, 0.1), "plain": vec(0.5, 0.5)}
     stories = [article("near-liked"), article("no-vector")]
-    out, nearest = vote(stories, ["liked"], ["hidden"], vectors, 0.5)
-    assert out.tolist() == [0.5, 0.5] and nearest == ["liked", None]  # one like, one hide, both among its five
-    out, _ = vote(stories, ["liked"], [], vectors, 0.5)
+    out = vote(stories, ["liked"], ["hidden"], vectors, 0.5)
+    assert out.tolist() == [0.5, 0.5]  # one like, one hide, both among its five
+    out = vote(stories, ["liked"], [], vectors, 0.5)
     assert out[0] == pytest.approx(2 / 3) and out[1] == 0.5
-    out, _ = vote(stories, [], ["hidden"], vectors, 1)
+    out = vote(stories, [], ["hidden"], vectors, 1)
     assert out[0] == pytest.approx(1 / 4)
-    out, _ = vote(stories, [], ["hidden"], vectors, 0)  # Unlike at 0: a hide doesn't count
+    out = vote(stories, [], ["hidden"], vectors, 0)  # Unlike at 0: a hide doesn't count
     assert out[0] == 0.5
 
 
 def test_vote_is_neutral_with_nothing_rated_and_never_counts_a_story_for_itself():
     vectors = {"a": vec(1, 0), "b": vec(0, 1)}
-    assert vote([article("a")], [], [], vectors, 0.5) == pytest.approx((np.array([0.5]), [None]))
-    out, nearest = vote([article("a")], ["a"], [], vectors, 0.5)
-    assert out.tolist() == [0.5] and nearest == [None]
+    assert vote([article("a")], [], [], vectors, 0.5).tolist() == [0.5]
+    assert vote([article("a")], ["a"], [], vectors, 0.5).tolist() == [0.5]
 
 
 def test_vote_counts_only_the_nearest_few():
     liked = {f"l{i}": vec(1, 0) for i in range(ranking.NEIGHBOURS)}
     hidden = {f"h{i}": vec(0, 1) for i in range(20)}  # far away, however many
-    out, _ = vote([article("s")], list(liked), list(hidden), {**liked, **hidden, "s": vec(1, 0)}, 0.5)
+    out = vote([article("s")], list(liked), list(hidden), {**liked, **hidden, "s": vec(1, 0)}, 0.5)
     assert out[0] == pytest.approx((ranking.NEIGHBOURS + 1) / (ranking.NEIGHBOURS + 2))
 
 
@@ -125,9 +124,6 @@ def test_recommended_puts_what_you_like_first_and_leaves_out_the_hidden():
     events = [event("click", k) for k in likes] + [event("hide", k) for k in hides]
     rated = {k: article(k, "simonw") for k in likes} | {k: article(k, "hn") for k in hides}
     assert [a.key for a in rank(stories, events, EVEN, vectors, "recommended", rated)] == ["like-it", "unlike-it"]
-    first = explain(stories, events, EVEN, vectors, rated)[0]
-    assert first.nearest in likes and first.like == pytest.approx(6 / 7)
-    assert first.score == pytest.approx(0.75 * first.like + 0.25 * first.source)
 
 
 def test_equal_scores_stay_newest_first():
@@ -152,3 +148,11 @@ def test_a_topic_starts_from_what_its_about_and_hands_over_to_your_ratings():
     events = [event("click", k) for k in likes] + [event("hide", k) for k in hides]
     ranked = rank(stories, events, EVEN, vectors | likes | hides, "recommended", {}, [topic])
     assert [a.key for a in ranked] == ["off-topic", "on-topic"]
+
+
+def test_no_source_fills_the_top_by_itself():
+    only_popular = {"ranking": {"like": 0, "hidden": 0, "fresh": 0, "popular": 1, "random": 0}}
+    forum = [article(f"f{i}", source_id="lobsters", score=100 - i) for i in range(6)]
+    others = [article(id, source_id=id) for id in ("quanta", "ars", "bbc-tech")]  # no points
+    top = [a.source_id for a in rank([*forum, *others], [], only_popular, sort="recommended")][:6]
+    assert set(top) == {"lobsters", "quanta", "ars", "bbc-tech"}

@@ -2,6 +2,7 @@ name: Release
 
 # Started by hand: Actions > Release > Run workflow. It tags main with the next version and publishes a
 # release with generated notes. Installs update to the latest release (uv run main.py update, or Settings).
+# It also publishes the Docker images of the hosted version, for servers to fetch (docs/web.md).
 # The next version comes from the commits since the last release (commitizen): a fix is a patch, a feat a minor.
 on:
   workflow_dispatch:
@@ -19,6 +20,8 @@ jobs:
   release:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.publish.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -29,6 +32,7 @@ jobs:
       - run: uv sync --frozen
       - run: uv run pytest
       - name: Tag and publish
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           BUMP: ${{ inputs.bump }}
@@ -36,3 +40,25 @@ jobs:
           # auto stops here when no commit since the last release is a fix or a feat.
           if [ "$BUMP" = auto ]; then next=$(uv run cz bump --get-next); else next=$(uv run cz bump --get-next --increment "$BUMP"); fi
           gh release create "v$next" --target "$GITHUB_SHA" --generate-notes
+          echo "version=v$next" >> "$GITHUB_OUTPUT"
+
+  # In this workflow, as a release made with GITHUB_TOKEN doesn't start another one.
+  images:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        target: [web, publisher]
+    env:
+      IMAGE: ghcr.io/dbvdheijden/okaeri-${{ matrix.target }}
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --target ${{ matrix.target }} --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" .
+      - run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: docker push --all-tags "$IMAGE"

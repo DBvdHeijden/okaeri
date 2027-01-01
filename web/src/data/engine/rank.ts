@@ -18,6 +18,7 @@ export type Vectors = Map<string, Float32Array>;
 
 const CHANCE = 0.2;
 const SOURCE = 0.25;
+const SPREAD = 0.25;
 const NEIGHBOURS = 5;
 const HALF_TRUST_AT = 5;
 const DAY = 86400_000;
@@ -65,10 +66,10 @@ export function recommended<A extends Article>(articles: A[], events: Event[], t
   const source = affinity(newest, ratedIn(liked), ratedIn(hidden));
   const popular = popularity(newest);
   const roll = taste.roll ?? ((key: string) => dice(`${new Date(taste.now).toDateString()}:${key}`));
-  const score = newest.map((a, i) => {
+  const score = spread(newest, newest.map((a, i) => {
     const wanted = w.like * ((1 - SOURCE) * like[i] + SOURCE * source[i]) + w.popular * popular[i] + CHANCE * w.random * roll(a.key);
     return wanted * freshness(a, taste.halfLifeDays, taste.now) ** (2 * w.fresh);
-  });
+  }));
   const order = newest.map((_, i) => i).sort((a, b) => score[b] - score[a]); // stable: equal scores stay newest first
   return order.map((i) => newest[i]);
 }
@@ -149,6 +150,18 @@ export function popularity(articles: Article[]): number[] {
   for (const indexes of bySource.values()) {
     const places = percentile(indexes.map((i) => Math.log1p(articles[i].score ?? 0) + Math.log1p(articles[i].comments ?? 0)));
     indexes.forEach((i, n) => { out[i] = places[n]; });
+  }
+  return out;
+}
+
+// Each next story of a source counts less than the one before it, best first, so no source fills the top by itself.
+export function spread(articles: Article[], score: number[]): number[] {
+  const out = [...score];
+  const above = new Map<string, number>();
+  for (const i of score.map((_, i) => i).sort((a, b) => score[b] - score[a])) {
+    const n = above.get(articles[i].sourceId) ?? 0;
+    out[i] /= 1 + SPREAD * n;
+    above.set(articles[i].sourceId, n + 1);
   }
   return out;
 }

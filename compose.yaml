@@ -1,0 +1,21 @@
+services:
+  okaeri:
+    build: { context: ., target: web }
+    image: ghcr.io/dbvdheijden/okaeri-web:${OKAERI_VERSION:-latest}
+    volumes: ["stories:/srv/stories:ro"]
+    networks: [web]
+    restart: unless-stopped
+  publisher:
+    build: { context: ., target: publisher }
+    image: ghcr.io/dbvdheijden/okaeri-publisher:${OKAERI_VERSION:-latest}
+    init: true
+    volumes: ["stories:/stories", "data:/app/data"]
+    mem_limit: 3g
+    cpus: 2
+    restart: unless-stopped
+volumes:
+  stories:
+  data:
+networks:
+  web:
+    external: true

@@ -10,13 +10,14 @@ function subscribe(listener: () => void) {
 }
 
 // What's open is in the address (?tab=…&settings=…), so the back button and bookmarks work. null takes a key out.
-export function go(changes: Record<string, string | null>) {
+// With `replace` the back button doesn't return to what was there before.
+export function go(changes: Record<string, string | null>, replace = false) {
   const url = new URL(location.href);
   for (const [key, value] of Object.entries(changes)) {
     if (value === null) url.searchParams.delete(key);
     else url.searchParams.set(key, value);
   }
-  history.pushState(null, "", url);
+  history[replace ? "replaceState" : "pushState"](null, "", url);
   changed();
 }
 

@@ -377,6 +377,7 @@ def test_what_went_wrong_is_short():
     answer = httpx.HTTPStatusError("a long story", request=None, response=httpx.Response(403))
     assert fetch.what_went_wrong(answer) == "The site answered with an error (403)."
     assert fetch.what_went_wrong(httpx.ConnectTimeout("")) == "The site didn't answer."
+    assert fetch.what_went_wrong(TimeoutError()) == "The site didn't answer."
     assert fetch.what_went_wrong(ValueError("unparseable feed")) == "Couldn't read its feed."
 
 
