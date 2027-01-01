@@ -4,28 +4,22 @@ multi-ecosystem-groups:
   dependencies:
     schedule:
       interval: weekly
+    commit-message:
+      prefix: chore
 updates:
   - package-ecosystem: uv
     directory: /
     patterns: ["*"]
     multi-ecosystem-group: dependencies
-    commit-message:
-      prefix: chore
   - package-ecosystem: github-actions
     directory: /
     patterns: ["*"]
     multi-ecosystem-group: dependencies
-    commit-message:
-      prefix: chore
   - package-ecosystem: npm
     directory: /web
     patterns: ["*"]
     multi-ecosystem-group: dependencies
-    commit-message:
-      prefix: chore
   - package-ecosystem: docker
     directory: /
     patterns: ["*"]
     multi-ecosystem-group: dependencies
-    commit-message:
-      prefix: chore
