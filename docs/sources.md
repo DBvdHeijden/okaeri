@@ -39,13 +39,13 @@ A source is one feed. The built-in ones are the catalog. You can add your own.
 - **topics**: the fields a source can have, grouped, each with a description.
 - **languages**: code and name.
 
-`catalog/vectors.npz` holds the vector of every source and topic. It is loaded at startup.
+`catalog/vectors.npz` holds the vector of every source, topic and icon. It is loaded at startup.
 `catalog/vectors.json` holds the same for the browser version.
 
 ## Add a source to the catalog
 
 1. Add an entry to `catalog/sources.json`.
-2. Run `uv run scripts/sample_sources.py`. It fills `sample` and rewrites `vectors.npz`.
+2. Run `uv run scripts/sample_sources.py`. It fills `sample` and rewrites `vectors.npz` and `vectors.json`.
 3. After editing only a description, run `uv run python -m app.embed catalog`.
 
 ## Your own feeds

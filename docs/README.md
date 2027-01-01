@@ -11,7 +11,7 @@ Short pages on how okaeri works. Start with the architecture page.
 | [topics.md](topics.md) | The first run, topics, and how they find their sources |
 | [ranking.md](ranking.md) | How Latest and Recommended order stories |
 | [frontend.md](frontend.md) | The interface in `web/`, for the installed and the hosted version |
-| [web.md](web.md) | The hosted version: the same app without a server |
+| [web.md](web.md) | The hosted version, [okaeri.live](https://okaeri.live): the same app without a server |
 
 Elsewhere in the repo:
 

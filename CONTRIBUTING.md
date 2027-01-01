@@ -34,7 +34,8 @@ On Windows, set variables in PowerShell first, like `$env:OKAERI_DB = "$env:TEMP
 only runs on the default port. Windows support is new and lightly tested, so bug reports and fixes from Windows
 users are especially welcome.
 
-On first run the homepage opens with a few starter sources (`app/defaults.json`) and the welcome popup.
+On first run okaeri downloads the model, and then the welcome popup asks for your topics. Until you have any, it follows
+a few starter sources (`app/defaults.json`).
 
 To see what the embeddings consider close:
 

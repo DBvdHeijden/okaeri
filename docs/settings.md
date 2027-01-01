@@ -39,7 +39,7 @@ Your settings live in `settings.json` in the repo root. It is not in git. `app/s
 
 ## Defaults
 
-A new install gets `app/defaults.json`. It follows six starter sources, and its `guide` is `welcome`, so the welcome
+A new install gets `app/defaults.json`, which follows six starter sources, with `guide` set to `welcome`, so the welcome
 popup opens.
 
 ## Settings from v0.3.0 and before

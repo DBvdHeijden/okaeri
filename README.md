@@ -16,9 +16,19 @@
   It learns what you like and ranks your feed. Your data and the algorithm stay locally on your machine.
 </p>
 
+<p align="center">
+  <b><a href="https://okaeri.live">Try it at okaeri.live</a></b>, or <a href="#install">install it</a>.
+</p>
+
 ![The okaeri homepage: a card per topic with today's stories, over a slowly turning Lorenz figure](.github/main_page.png)
 
 You type out during the onboarding what you like to read about. Each topic becomes a card with its own sources. A small embedding & ranking model on your machine ranks the stories by what you open, like and hide.
+
+## In your browser
+
+[okaeri.live](https://okaeri.live) is the same app with nothing to install. The model, the ranking and your data are in your browser. Settings › General makes a backup, which you can restore in another browser.
+
+Describing topics in your own words needs a browser with WebGPU. Without it you pick them from a list.
 
 ## Install
 
@@ -60,7 +70,9 @@ Your data is `data/` and `settings.json` in the okaeri folder. Delete the folder
 
 ## Good to know
 
-- It goes online only to fetch your feeds, download the model once, and update itself when you ask.
+About the installed version:
+
+- It goes online to fetch your feeds, to read the linked page when a story has no summary, and to download the model once. Opening Settings looks for a new version, once a day at most. It updates only when you ask.
 - It listens on `127.0.0.1` only: you open it on the computer it runs on.
 - Ranking new stories uses up to two CPU cores and about 1.3 GB of memory for a short while.
 - Windows support is new. Please [report problems](https://github.com/DBvdHeijden/okaeri/issues).
