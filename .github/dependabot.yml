@@ -1,5 +1,5 @@
 version: 2
-# One pull request a week for everything, Python packages and GitHub Actions together, so updates don't pile up.
+# One pull request a week for everything together, so updates don't pile up.
 multi-ecosystem-groups:
   dependencies:
     schedule:
@@ -12,6 +12,18 @@ updates:
     commit-message:
       prefix: chore
   - package-ecosystem: github-actions
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
+    commit-message:
+      prefix: chore
+  - package-ecosystem: npm
+    directory: /web
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
+    commit-message:
+      prefix: chore
+  - package-ecosystem: docker
     directory: /
     patterns: ["*"]
     multi-ecosystem-group: dependencies
