@@ -100,7 +100,6 @@ export const okaeri: Okaeri = {
     await first;
     return { access: "ready", ...state! };
   },
-  async takeOver() {}, // every tab can use it at the same time
 
   async settings() {
     await first;

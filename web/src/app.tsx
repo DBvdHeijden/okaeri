@@ -32,7 +32,7 @@ export function App() {
 // come the cards.
 function Home({ settings, status }: { settings: Settings; status: Status }) {
   const settingsNeeded = useOnce(useAddress().has("settings"));
-  const first = settings.guide === "welcome" && status.access !== "elsewhere";
+  const first = settings.guide === "welcome";
   const [greeted] = useState(first); // the cards fade in after the popups, not on every visit
   const { drawn, percent, done } = useDrawing(first, status.model);
   const [ahead, setAhead] = useState(false); // on before the model is here
@@ -42,7 +42,7 @@ function Home({ settings, status }: { settings: Settings; status: Status }) {
     okaeri.loadModel();
     loadWelcome(); // while the figure draws, so the popup is there in time
   }, [first]);
-  const searchable = !first && status.access === "ready";
+  const searchable = !first;
   const [text, setText] = useState(useAddress().get("search") ?? "");
   const search = useSearch(searchable ? text.trim() : "");
   const searched = search?.text ?? "";
@@ -93,16 +93,6 @@ function Open({ settings, status, search }: { settings: Settings; status: Status
   const shown = topicsOf(settings).filter((t) => !t.hidden);
   const cards = shown.filter((t) => t.builtin !== "history");
   const topic = shown.find((t) => t.id === tab) ?? (cards.length === 1 ? cards[0] : null);
-  if (status.access === "elsewhere") {
-    return (
-      <Screen settings={settings}>
-        <div className="glass w-fit p-6">
-          <p className="text-muted-foreground">okaeri is open in another browser tab, and only one can use your stories at a time.</p>
-          <Button variant="outline" className="mt-4" onClick={okaeri.takeOver}>Use this tab</Button>
-        </div>
-      </Screen>
-    );
-  }
   // The front page stays as you left it while you're in a list.
   if (cards.length || topic) {
     return (

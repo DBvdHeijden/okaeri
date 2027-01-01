@@ -95,3 +95,6 @@ The workflow runs the tests, tags `main` with the next version and publishes a r
 from the merged pull requests. The version follows from the commits since the last release: a `fix` makes a
 patch (`v0.2.0` → `v0.2.1`), a `feat` a minor (`v0.3.0`). You can also pick patch, minor or major yourself. Users get it with `uv run main.py update` or from
 Settings › About.
+
+It also publishes the Docker images of the hosted version, so a server that looks for new ones updates too
+([docs/web.md](docs/web.md#host-it)).

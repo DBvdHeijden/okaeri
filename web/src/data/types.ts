@@ -67,7 +67,7 @@ export interface Settings {
 }
 
 export interface Status {
-  access: "starting" | "ready" | "elsewhere"; // elsewhere: another browser tab holds the database
+  access: "starting" | "ready"; // starting: the database is opening, or another browser tab has it
   model: { state: "waiting" | "downloading" | "ready" | "failed" | "unsupported"; progress: number }; // progress: 0 to 1; unsupported: no WebGPU
   toEmbed: number; // stories Recommended can't rank yet
   fetching: boolean;
@@ -112,7 +112,6 @@ export interface Okaeri {
   subscribe(listener: (change: Change) => void): () => void;
 
   status(): Promise<Status>;
-  takeOver(): Promise<void>; // move the database to this browser tab
 
   settings(): Promise<Settings>;
   save(changes: Partial<Settings>): Promise<void>;

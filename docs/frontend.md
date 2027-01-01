@@ -16,7 +16,7 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
 | Path in `web/src` | Is |
 |---|---|
 | `data/types.ts` | The interface between the screens and everything behind them |
-| `data/sample.ts` | Made-up data that implements it, with `npm run dev` only. `?sample` shows it; `?sample=new`, `slow`, `failed`, `unsupported`, `downloading` or `elsewhere` shows other states |
+| `data/sample.ts` | Made-up data that implements it, with `npm run dev` only. `?sample` shows it; `?sample=new`, `slow`, `failed`, `unsupported` or `downloading` shows other states |
 | `data/engine/` | The real thing, in the browser |
 | `data/local.ts` | The real thing, from the Python server. Asks `/api/status` what changed |
 | `data/index.ts` | Picks which one the app uses |

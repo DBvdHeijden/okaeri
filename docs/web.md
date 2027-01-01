@@ -30,7 +30,10 @@ allows it.
 
 ## One tab at a time
 
-SQLite's file storage can be open in one browser tab. A Web Lock decides which. Another tab says so and can take over.
+SQLite's file storage can be open in one browser tab. A Web Lock decides which: the one you look at, or last clicked in.
+It asks the tab that has it to give way, which that tab does once it has saved what you did there. That tab keeps
+showing what it had, and catches up when you come back to it. One that doesn't answer within two seconds loses the
+database anyway.
 
 ## Ranking in two languages
 
@@ -74,8 +77,17 @@ Or with Docker, where one container serves the site and another publishes the st
 
 ```sh
 docker network create web      # once
-docker compose up -d --build
+docker compose up -d --build   # or without --build, for the images of the latest release
 ```
 
 No port is published. HTTPS has to come from a proxy or tunnel in front, on the network `web`, that sends visitors to
 `http://okaeri:80`.
+
+Each release publishes both images. To update, run this by hand or from a timer:
+
+```sh
+docker compose pull -q && docker compose up -d
+```
+
+To stay on a version, or go back to one, put `OKAERI_VERSION=v1.1.0` in a file `.env` beside `compose.yaml` and run the
+same line. A change to `compose.yaml` itself comes with `git pull`.
