@@ -73,8 +73,17 @@ Or with Docker, where one container serves the site and another publishes the st
 
 ```sh
 docker network create web      # once
-docker compose up -d --build
+docker compose up -d --build   # or without --build, for the images of the latest release
 ```
 
 No port is published. HTTPS has to come from a proxy or tunnel in front, on the network `web`, that sends visitors to
 `http://okaeri:80`.
+
+Each release publishes both images. To update, run this by hand or from a timer:
+
+```sh
+docker compose pull -q && docker compose up -d
+```
+
+To stay on a version, or go back to one, put `OKAERI_VERSION=v1.1.0` in a file `.env` beside `compose.yaml` and run the
+same line. A change to `compose.yaml` itself comes with `git pull`.
