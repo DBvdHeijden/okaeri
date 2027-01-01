@@ -31,7 +31,7 @@
   --ring: #C25A1E;
   --warm: #C25A1E;
   --warm-end: #D98A22;
-  --dim: rgb(0 0 0 / 0.06);
+  --dim: rgb(0 0 0 / 0.25);
   --card-glass: rgb(255 254 250 / 0.62);
   --card-rim: rgb(255 255 255 / 0.95);
   --card-shade: rgb(90 60 20 / 0.12);
@@ -58,7 +58,7 @@
   --ring: #F2A066;
   --warm: #F2A066;
   --warm-end: #F5C26B;
-  --dim: rgb(0 0 0 / 0.22);
+  --dim: rgb(0 0 0 / 0.5);
   --card-glass: rgb(255 255 255 / 0.045);
   --card-rim: rgb(255 255 255 / 0.2);
   --card-shade: rgb(0 0 0 / 0.35);

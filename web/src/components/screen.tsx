@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 interface ScreenProps {
   settings: Settings;
   actions?: React.ReactNode; // right of the greeting
-  dimmed?: boolean; // a little, around a story's preview card
+  dimmed?: boolean; // around a story's preview card
   className?: string;
   children: React.ReactNode;
 }

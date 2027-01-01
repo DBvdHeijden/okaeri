@@ -6,7 +6,9 @@ RUN cd web && npm ci
 COPY app/static app/static
 COPY catalog catalog
 COPY web web
-RUN cd web && npm run build
+# The release, shown in Settings › About.
+ARG VERSION
+RUN cd web && VITE_VERSION=$VERSION npm run build
 
 FROM caddy:2-alpine AS web
 COPY Caddyfile /etc/caddy/Caddyfile
