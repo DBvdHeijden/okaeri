@@ -58,24 +58,29 @@ export function CardStory({ story, place, summary, topic, list, links, onPreview
 }
 
 // The big story on a wide card, with its summary.
-export function LeadStory({ story, tall, topic, full, links }: { story: Story; tall: boolean; topic?: string; full?: boolean; links: Settings["links"] }) {
-  const { target, open, hide, link } = useStory(story, links);
+export function LeadStory({ story, tall, topic, full, links, onPreview }: { story: Story; tall: boolean; topic?: string; full?: boolean; links: Settings["links"]; onPreview: (open: boolean) => void }) {
+  const { target, open, hide, link } = useStory(story, links, onPreview);
   return (
     <motion.article
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.45 }}
       // Always as high as the longest title and summary, so nothing moves when another story takes its place.
       className={cn("group/row min-w-0", tall && "min-h-[calc(3.24*clamp(28px,3vw,48px)+80px)]")}
     >
-      <div className="flex items-center gap-1.5">
-        <div className="min-w-0 flex-1">
-          <a {...link} className={cn(LINK, "line-clamp-3 pb-1 font-semibold text-balance", tall ? "text-[clamp(28px,3vw,48px)] leading-[1.08] tracking-[-0.025em]" : "text-[clamp(19px,1.6vw,24px)] leading-[1.2] tracking-[-0.01em]")}>
-            {story.title}
-          </a>
-          {story.summary && <p className={cn("my-1 max-w-[60ch] text-[15px] leading-normal text-muted-foreground", tall ? "line-clamp-2" : "line-clamp-1")}>{story.summary}</p>}
-          {full ? <Meta story={story} view={null} target={target} onOpen={open} /> : <CardMeta story={story} topic={topic} target={target} onOpen={open} />}
-        </div>
-        <Rate story={story} onHide={hide} />
-      </div>
+      <HoverCard openDelay={350} closeDelay={80} onOpenChange={(isOpen) => onPreview(isOpen && !!story.summary)}>
+        <HoverCardTrigger asChild>
+          <div className="flex items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <a {...link} className={cn(LINK, "line-clamp-3 pb-1 font-semibold text-balance", tall ? "text-[clamp(28px,3vw,48px)] leading-[1.08] tracking-[-0.025em]" : "text-[clamp(19px,1.6vw,24px)] leading-[1.2] tracking-[-0.01em]")}>
+                {story.title}
+              </a>
+              {story.summary && <p className={cn("my-1 max-w-[60ch] text-[15px] leading-normal text-muted-foreground", tall ? "line-clamp-2" : "line-clamp-1")}>{story.summary}</p>}
+              {full ? <Meta story={story} view={null} target={target} onOpen={open} /> : <CardMeta story={story} topic={topic} target={target} onOpen={open} />}
+            </div>
+            <Rate story={story} onHide={hide} />
+          </div>
+        </HoverCardTrigger>
+        <Preview story={story} />
+      </HoverCard>
     </motion.article>
   );
 }
