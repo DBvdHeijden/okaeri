@@ -29,7 +29,10 @@ allows it.
 
 ## One tab at a time
 
-SQLite's file storage can be open in one browser tab. A Web Lock decides which. Another tab says so and can take over.
+SQLite's file storage can be open in one browser tab. A Web Lock decides which: the one you look at, or last clicked in.
+It asks the tab that has it to give way, which that tab does once it has saved what you did there. That tab keeps
+showing what it had, and catches up when you come back to it. One that doesn't answer within two seconds loses the
+database anyway.
 
 ## Ranking in two languages
 
