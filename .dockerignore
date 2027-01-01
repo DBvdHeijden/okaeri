@@ -1,0 +1,6 @@
+.git
+**/node_modules
+web/dist
+web/public/stories
+data
+.venv

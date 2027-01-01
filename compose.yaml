@@ -1,0 +1,19 @@
+services:
+  okaeri:
+    build: { context: ., target: web }
+    volumes: ["stories:/srv/stories:ro"]
+    networks: [web]
+    restart: unless-stopped
+  publisher:
+    build: { context: ., target: publisher }
+    init: true
+    volumes: ["stories:/stories", "data:/app/data"]
+    mem_limit: 3g
+    cpus: 2
+    restart: unless-stopped
+volumes:
+  stories:
+  data:
+networks:
+  web:
+    external: true
