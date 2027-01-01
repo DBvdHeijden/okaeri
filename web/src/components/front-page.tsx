@@ -12,6 +12,7 @@ import {
   type Card, clampSize, dealPage, type Dealt, DEFAULT_LAYOUT, GAP, inOrder, type Layout, moved, type Preset, rowsOf, savedLayout, saveLayout, type Size, sizesOf,
 } from "@/lib/front-page";
 import { useKeys } from "@/lib/keys";
+import type { Search } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 const PRESETS: { id: Preset; name: string }[] = [{ id: "beside", name: "All beside" }, { id: "top", name: "All on top" }, { id: "even", name: "Even" }];
@@ -23,18 +24,24 @@ interface FrontPageProps {
   settings: Settings;
   status: Status;
   topics: Topic[]; // the ones that show, without History
+  search?: Search; // shows only what it found
 }
 
 // Every topic at once, on cards the reader arranges. They fill the window.
-export function FrontPage({ settings, status, topics }: FrontPageProps) {
+export function FrontPage({ settings, status, topics, search }: FrontPageProps) {
   const grid = useRef<HTMLDivElement>(null);
   const { columns, room } = useRoom(grid);
   const [layout, setLayout] = useState(savedLayout);
   const arranging = useAddress().has("arrange"); // from Settings › Topics
   const [previewing, setPreviewing] = useState(false);
   const [arrived, setArrived] = useState(false); // the cards come in one by one once, not each time you're back from a list
-  const [turned, setTurned] = useState<Record<string, string[]>>({}); // topic id -> stories turned past
-  const { lists, refresh: nextLists } = useSteadyLists(topics);
+  const found = arranging ? undefined : search;
+  const text = found?.text ?? "";
+  const [turnedIn, setTurnedIn] = useState<Record<string, Record<string, string[]>>>({}); // what you search for -> topic id -> stories turned past
+  const turned = turnedIn[text] ?? {};
+  const setTurned = (next: Record<string, string[]>) => setTurnedIn((all) => ({ "": all[""] ?? {}, [text]: next }));
+  const { lists: all, refresh: nextLists } = useSteadyLists(topics);
+  const lists = found ? Object.fromEntries(topics.map((t) => [t.id, found.topics[t.id] ?? []])) : all;
 
   const change = (next: Layout) => { setLayout(next); saveLayout(next); setTurned({}); };
   const ids = inOrder(topics.map((t) => t.id), layout.order);
@@ -47,12 +54,12 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
     scrollTo({ top: 0, behavior: "smooth" });
   };
   // Past the last one, the card starts over.
-  const turn = (card: Dealt) => setTurned((all) => ({ ...all, [card.id]: card.more ? [...(all[card.id] ?? []), ...card.stories.map((s) => s.id)] : [] }));
+  const turn = (card: Dealt) => setTurned({ ...turned, [card.id]: card.more ? [...(turned[card.id] ?? []), ...card.stories.map((s) => s.id)] : [] });
   const doneArranging = () => go({ arrange: null });
   const hide = (id: string, hidden: boolean) => okaeri.save({ topics: settings.topics.map((t) => (t.id === id ? { ...t, hidden } : t)) });
 
-  useKeys({ r: () => { if (!arranging) refresh(); }, Escape: () => { if (arranging) doneArranging(); } });
-  const pulled = usePull(() => { if (!arranging) refresh(); });
+  useKeys({ r: () => { if (!arranging && !found) refresh(); }, Escape: () => { if (arranging) doneArranging(); } });
+  const pulled = usePull(() => { if (!arranging && !found) refresh(); });
 
   const topicWith = (id: string) => topics.find((t) => t.id === id)!;
   const topicOf = topicNames(topics, lists);
@@ -64,7 +71,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
         ? <ArrangeBar layout={layout} hidden={settings.topics.filter((t) => t.hidden && t.builtin !== "history")} onPreset={(preset) => change({ ...DEFAULT_LAYOUT, preset })} onShow={(id) => hide(id, false)} onDone={doneArranging} />
         : (
           <Actions settings={settings} status={status}>
-            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={refresh}>Refresh</Button>
+            {!found && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={refresh}>Refresh</Button>}
           </Actions>
         )}
     >
@@ -72,7 +79,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
       <div ref={grid} className={cn(!lists && "min-h-dvh")}>
         {cards.length > 0 && (
           <Cards
-            cards={cards} columns={columns} rowPx={rowPx(rowsOf(cards))} arranging={arranging} arrived={arrived} topicWith={topicWith} topicOf={topicOf} links={settings.links}
+            cards={cards} columns={columns} rowPx={rowPx(rowsOf(cards))} arranging={arranging} searching={!!found} arrived={arrived} topicWith={topicWith} topicOf={topicOf} links={settings.links}
             onArrived={() => setArrived(true)}
             onPreview={setPreviewing}
             onTurn={turn}
@@ -83,7 +90,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
           />
         )}
       </div>
-      {lists && !cards.length && <p className="py-6 text-muted-foreground">{status.fetching ? "Fetching your sources…" : "Nothing new here in the last two weeks."}</p>}
+      {lists && !cards.length && <p className="py-6 text-muted-foreground" role="status">{found ? "Nothing found." : status.fetching ? "Fetching your sources…" : "Nothing new here in the last two weeks."}</p>}
 
       <div aria-hidden className="fixed top-0 left-1/2 z-20 -ml-5 grid size-10 place-items-center rounded-full border bg-background text-warm" style={{ transform: `translateY(${pulled - 50}px) rotate(${pulled * 4}deg)` }}>
         <RotateCwIcon className="size-4" />
@@ -126,6 +133,7 @@ interface CardsProps {
   columns: number;
   rowPx: number;
   arranging: boolean;
+  searching: boolean;
   arrived: boolean;
   topicWith: (id: string) => Topic;
   topicOf: Map<string, string>; // story id -> the topic it belongs to
@@ -171,7 +179,7 @@ function Cards({ cards, columns, rowPx, arranging, onArrived, onMove, onResize, 
   }
 }
 
-interface TopicCardProps extends Pick<CardsProps, "columns" | "arranging" | "arrived" | "topicWith" | "topicOf" | "links" | "onPreview" | "onTurn" | "onHide"> {
+interface TopicCardProps extends Pick<CardsProps, "columns" | "arranging" | "searching" | "arrived" | "topicWith" | "topicOf" | "links" | "onPreview" | "onTurn" | "onHide"> {
   card: Dealt;
   place: number; // on the page, from the top left
   onIn: () => void;
@@ -181,13 +189,14 @@ interface TopicCardProps extends Pick<CardsProps, "columns" | "arranging" | "arr
   onGrow: (by: Size) => void;
 }
 
-function TopicCard({ card, place, columns, arranging, arrived, topicWith, topicOf, links, onIn, onPreview, onTurn, onHide, onDragTo, onStep, onSizeTo, onGrow }: TopicCardProps) {
+function TopicCard({ card, place, columns, arranging, searching, arrived, topicWith, topicOf, links, onIn, onPreview, onTurn, onHide, onDragTo, onStep, onSizeTo, onGrow }: TopicCardProps) {
   const drag = useDragControls();
   const [held, setHeld] = useState(false);
   const lastMove = useRef(0);
   const { id, fit, size: [w, h] } = card;
   const section = useRef<HTMLElement>(null);
-  const stories = useHeadline(card.stories, !arranging && id === "all", section);
+  const headlined = useHeadline(card.stories, !arranging && !searching && id === "all", section);
+  const stories = searching ? card.stories : headlined; // best first
   const { name } = topicWith(id);
   const phone = columns === 1;
   const lead = fit.lead ? stories[0] : null;
@@ -226,9 +235,11 @@ function TopicCard({ card, place, columns, arranging, arrived, topicWith, topicO
           ? <Button variant="ghost" size="icon" className="ml-auto text-muted-foreground" aria-label={`Hide ${name}`} onClick={() => onHide(id)}><XIcon /></Button>
           : (
             <div className="ml-auto flex text-muted-foreground opacity-0 transition-opacity group-hover/card:opacity-100 has-focus-visible:opacity-100 has-data-[state=open]:opacity-100 [@media(hover:none)]:hidden">
-              <SortMenu topic={topicWith(id)}>
-                <Button variant="ghost" size="icon" title="Latest or recommended" aria-label={`${name}, sorted by ${topicWith(id).sort}`}><ArrowDownWideNarrowIcon /></Button>
-              </SortMenu>
+              {!searching && (
+                <SortMenu topic={topicWith(id)}>
+                  <Button variant="ghost" size="icon" title="Latest or recommended" aria-label={`${name}, sorted by ${topicWith(id).sort}`}><ArrowDownWideNarrowIcon /></Button>
+                </SortMenu>
+              )}
               <Button variant="ghost" size="icon" title="Refresh this card" aria-label={`Refresh ${name}`} onClick={() => onTurn(card)}><RotateCwIcon /></Button>
             </div>
           )}

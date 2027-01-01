@@ -4,8 +4,11 @@ import asyncio
 import hashlib
 import os
 import time
+from collections.abc import Iterable
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import datetime
+from itertools import islice
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -31,12 +34,14 @@ from app.fetch import Refresher
 from app.imports import feeds_in, find_feed, source_from_url
 from app.models import Article, Event, Source
 from app.rank import rank, switched_on
+from app.search import search
 from app.sources import BY_ID, SOURCES, add_custom_source, medium_of, remove_custom_source, speaks
 from app.store import store
 
 HERE = Path(__file__).parent
 WEB = HERE / "web"
 HISTORY_SIZE = 100
+FOUND_SIZE = 50  # in each list
 FIRST_STORIES_SECONDS = 4
 DAY = 24 * 60 * 60
 
@@ -241,14 +246,18 @@ def as_json(article: Article, liked: dict[str, datetime]) -> dict:
     }
 
 
-def history(view: str, events: list[Event]) -> list[Article]:
-    """Opened, liked or hidden stories, most recent first; chronological by design, so not ranked."""
-    times = {
+def history_times(events: list[Event]) -> dict[str, dict[str, datetime]]:
+    """When you opened, liked and hid stories, by key."""
+    return {
         "opened": {e.key: e.at for e in events if e.type == "click"},
         "liked": switched_on(events, "seed", "unseed"),
         "hidden": switched_on(events, "hide", "unhide"),
-    }[view]
-    newest = sorted(times.items(), key=lambda item: item[1], reverse=True)[:HISTORY_SIZE]
+    }
+
+
+def history(view: str, events: list[Event]) -> list[Article]:
+    """Opened, liked or hidden stories, most recent first; chronological by design, so not ranked."""
+    newest = sorted(history_times(events)[view].items(), key=lambda item: item[1], reverse=True)[:HISTORY_SIZE]
     return store().stories(dict(newest), BY_ID)  # the whole catalog: links stay for sources you no longer follow
 
 
@@ -279,6 +288,37 @@ def stories(topic_id: str, view: Literal["opened", "liked", "hidden"] = "opened"
     found = history(view, events) if topic["builtin"] == "history" else feed(topic, events)
     liked = switched_on(events, "seed", "unseed")
     return [as_json(a, liked) for a in found]
+
+
+@app.get("/api/search")
+async def search_stories(text: str, meaning: bool = True) -> dict:
+    """What fits `text` in each topic and in History. Without `meaning` it goes by words alone, which needs no model and
+    so answers at once."""
+    asked = None
+    if meaning and model_downloaded():
+        (asked,) = await topics.live.embed([about_document(text[:300])])
+
+    def found() -> dict:
+        loaded, times = settings.load(), history_times(store().events())
+        articles = search(text, store().searchable(loaded["following"], BY_ID), stored_vectors(store()), asked)
+        shown = [a for a in articles if a.key not in times["hidden"]]
+
+        def listed(some: Iterable[Article]) -> list[dict]:
+            return [as_json(a, times["liked"]) for a in islice(some, FOUND_SIZE)]
+
+        def in_topic(topic: dict) -> list[dict]:
+            ids = set(loaded["following"] if topic["builtin"] else topic["sources"])
+            return listed(a for a in shown if ids.intersection(a.source_ids))
+
+        return {
+            "topics": {t["id"]: in_topic(t) for t in loaded["topics"] if t["builtin"] != "history"},
+            "history": {
+                view: listed(replace(a, published_at=at[a.key]) for a in articles if a.key in at)
+                for view, at in times.items()
+            },
+        }
+
+    return await asyncio.to_thread(found)
 
 
 def add_event(type: str, id: str) -> None:

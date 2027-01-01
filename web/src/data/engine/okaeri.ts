@@ -6,6 +6,7 @@ import type { Change, HistoryView, Medium, NewTopic, Okaeri, Settings, Source, S
 import { embedder } from "./embedder";
 import { feedsIn, fetchItems, findFeed } from "./feeds";
 import { dot, latest, recommended, switchedOn, type Article, type Event, type EventType, type Vectors } from "./rank";
+import { search } from "./search";
 import { openStore, TOPIC, type Row, type Store } from "./store";
 import { iconFor, place, related } from "./topics";
 
@@ -16,6 +17,7 @@ const DAY = 24 * 60 * MINUTE;
 const BATCH = 8;
 const AT_ONCE = 8; // feeds fetched together
 const HISTORY = 100;
+const FOUND = 50; // in each list
 const PATIENCE = 4000;
 
 type Known = Source & { url: string; refreshMinutes: number };
@@ -459,6 +461,24 @@ export const okaeri: Okaeri = {
     const abouts = topic.builtin ? settings.topics.filter((t) => !t.builtin && !t.hidden) : [topic];
     const about = [...new Set(abouts.flatMap(phrases))].flatMap((p) => vectors.get(TOPIC + p) ?? []);
     return shown(recommended(stories, mine, { weights: settings.ranking, halfLifeDays, vectors, rated, topic: about, now: Date.now() }));
+  }),
+  search: whenOpen(async (text, meaning) => {
+    const asked = meaning ? (await embed([topicText(tidy(text))]))[0] : undefined;
+    const stories = merged([...(await store.items(settings.following, 0)), ...(await store.itemsRated())]);
+    const found = search(text, stories.map((s) => ({ ...s, source: known.get(s.sourceId)!.name })), vectors, asked);
+    const hidden = VIEWS.hidden();
+    const inTopic = (topic: Topic) => {
+      const ids = new Set(topic.builtin ? settings.following : topic.sources);
+      return shown(found.filter((s) => !hidden.has(s.key) && s.from.some((id) => ids.has(id))).slice(0, FOUND));
+    };
+    const inHistory = (view: HistoryView) => {
+      const times = VIEWS[view]();
+      return shown(found.filter((s) => times.has(s.key)).slice(0, FOUND), times);
+    };
+    return {
+      topics: Object.fromEntries(settings.topics.filter((t) => t.builtin !== "history").map((t) => [t.id, inTopic(t)])),
+      history: { opened: inHistory("opened"), liked: inHistory("liked"), hidden: inHistory("hidden") },
+    };
   }),
   opened: (id) => rate("click", id),
   like: (id, on) => rate(on ? "seed" : "unseed", id),

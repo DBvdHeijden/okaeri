@@ -26,6 +26,7 @@ The same pages can also run without a server, with all of this in the browser: s
 | `app/pages.py` | Reads the page of a story whose feed gave no summary, for a few lines about it |
 | `app/embed.py` | Turns text into vectors with EmbeddingGemma |
 | `app/rank.py` | Orders every list of stories. See [ranking.md](ranking.md) |
+| `app/search.py` | Finds stories by words and by meaning. See [ranking.md](ranking.md#search) |
 | `app/store.py` | All SQL: stories, feed cache, events, embeddings |
 | `app/settings.py` | Reads and writes `settings.json`, and brings an older one up to date. See [settings.md](settings.md) |
 | `app/sources.py` | Loads the catalog: sources, media, topics, languages. See [sources.md](sources.md) |

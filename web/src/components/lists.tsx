@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { type HistoryView, okaeri, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
 import { openTab } from "@/lib/address";
 import { useKeys } from "@/lib/keys";
+import type { Search } from "@/lib/search";
 import { topicsOf } from "@/lib/topics";
 import { cn } from "@/lib/utils";
 
@@ -20,36 +21,39 @@ interface ListProps {
   settings: Settings;
   status: Status;
   topic: Topic;
+  search?: Search; // shows only what it found
 }
 
 // Everything in one topic, on one card, a page at a time.
-export function TopicScreen({ settings, status, topic }: ListProps) {
+export function TopicScreen({ settings, status, topic, search }: ListProps) {
   const fresh = useLive(["stories"], () => okaeri.stories(topic.id));
-  const { shown, refresh } = useSteadyOrder(fresh);
+  const { shown: all, refresh } = useSteadyOrder(fresh);
+  const shown = search ? (search.topics[topic.id] ?? []) : all;
   const [previewing, setPreviewing] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const { columns, rows } = usePageSize(list);
   // The first story is a big one, as wide and as high as two.
   const full = columns * rows, first = columns > 1 ? full - 3 : full;
   const pages = 1 + Math.ceil(Math.max(0, shown.length - first) / full);
-  const [asked, setPage] = useState(0);
-  const page = Math.min(asked, pages - 1);
+  const text = search?.text ?? "";
+  const [asked, setPage] = useState<Record<string, number>>({}); // by what you search for: another search starts at the first page
+  const page = Math.min(asked[text] ?? 0, pages - 1);
   const stories = page ? shown.slice(first + (page - 1) * full, first + page * full) : shown.slice(0, first);
   const lead = page ? null : stories[0];
-  const turn = (to: number) => { if (to >= 0 && to < pages) { setPage(to); scrollTo(0, 0); } };
+  const turn = (to: number) => { if (to >= 0 && to < pages) { setPage({ "": asked[""] ?? 0, [text]: to }); scrollTo(0, 0); } };
   useKeys({ ArrowLeft: () => turn(page - 1), ArrowRight: () => turn(page + 1) });
   return (
     <Screen
       settings={settings} dimmed={previewing}
       actions={(
         <Actions settings={settings} status={status}>
-          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { refresh(); turn(0); }}>Refresh</Button>
+          {!search && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { refresh(); turn(0); }}>Refresh</Button>}
         </Actions>
       )}
     >
       <ListCard
         topic={topic} name={topic.name} className="mb-5 flex-1" back={<Back settings={settings} here={topic} className="-ml-3 mr-0.5" />}
-        action={(
+        action={!search && (
           <SortMenu topic={topic}>
             <Button variant="ghost" size="sm" aria-label={`Sorted by ${topic.sort}`} className="group -mr-2.5 gap-1 font-mono text-[13px] font-normal text-muted-foreground">
               {topic.sort}
@@ -58,7 +62,7 @@ export function TopicScreen({ settings, status, topic }: ListProps) {
           </SortMenu>
         )}
       >
-        {fresh && !shown.length && <p className="py-3 text-muted-foreground">{emptyWords(topic, status)}</p>}
+        {(search || fresh) && !shown.length && <p className="py-3 text-muted-foreground" role="status">{search ? "Nothing found." : emptyWords(topic, status)}</p>}
         <ol
           key={page} ref={list} className="grid flex-1 gap-x-10 pt-3"
           style={{ rowGap: ROW_GAP, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: columns > 1 ? `repeat(${rows}, minmax(${ROW_PX}px, 1fr))` : undefined }}
@@ -89,8 +93,13 @@ const VIEWS: { id: HistoryView; name: string; empty: string }[] = [
 ];
 
 // What you opened, liked and hid, side by side.
-export function HistoryScreen({ settings, status, topic }: ListProps) {
-  const lists = useLive(["stories"], () => Promise.all(VIEWS.map((view) => okaeri.stories(topic.id, view.id))));
+export function HistoryScreen({ settings, status, topic, search }: ListProps) {
+  const all = useLive(["stories"], async () => {
+    const [opened, liked, hidden] = await Promise.all(VIEWS.map((view) => okaeri.stories(topic.id, view.id)));
+    return { opened, liked, hidden };
+  });
+  const lists = search?.history ?? all;
+  const views = lists ? VIEWS.filter((view) => !search || lists[view.id].length) : [];
   const [previewing, setPreviewing] = useState(false);
   return (
     <Screen
@@ -98,7 +107,8 @@ export function HistoryScreen({ settings, status, topic }: ListProps) {
       actions={<Actions settings={settings} status={status}><Back settings={settings} here={topic} named /></Actions>}
     >
       <div className="mb-5 grid min-h-0 flex-1 content-start items-start gap-5 lg:grid-cols-3 lg:grid-rows-1 lg:content-stretch">
-        {lists && VIEWS.map((view, n) => <HistoryCard key={view.id} {...view} stories={lists[n]} links={settings.links} onPreview={setPreviewing} />)}
+        {search && !views.length && <p className="text-muted-foreground" role="status">Nothing found.</p>}
+        {lists && views.map((view) => <HistoryCard key={view.id} {...view} stories={lists[view.id]} links={settings.links} onPreview={setPreviewing} />)}
       </div>
     </Screen>
   );

@@ -32,6 +32,12 @@ export interface Story {
   liked: boolean;
 }
 
+// What a search finds, best first in each list.
+export interface Found {
+  topics: Record<string, Story[]>; // by topic id, without History
+  history: Record<HistoryView, Story[]>;
+}
+
 export interface Topic {
   id: string; // stays the same when the topic is renamed
   name: string; // only a label
@@ -112,6 +118,7 @@ export interface Okaeri {
   save(changes: Partial<Settings>): Promise<void>;
 
   stories(topicId: string, view?: HistoryView): Promise<Story[]>; // in order, all of them; view is for History
+  search(text: string, meaning: boolean): Promise<Found>; // without meaning by words alone, which doesn't wait for the model
   opened(storyId: string): Promise<void>;
   like(storyId: string, on: boolean): Promise<void>;
   hide(storyId: string, on: boolean): Promise<void>;

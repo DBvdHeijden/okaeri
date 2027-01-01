@@ -5,12 +5,14 @@ import { FrontPage } from "@/components/front-page";
 import { HistoryScreen, TopicScreen } from "@/components/lists";
 import { Loading } from "@/components/loading";
 import { Screen } from "@/components/screen";
+import { SearchField } from "@/components/search-field";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { okaeri, type Settings, type Status, type Topic, useLive } from "@/data";
 import { go, useAddress } from "@/lib/address";
 import { useDrawing } from "@/lib/drawing";
 import { startLorenz } from "@/lib/lorenz";
+import { type Search, useSearch } from "@/lib/search";
 import { toggleTheme } from "@/lib/theme";
 import { topicsOf } from "@/lib/topics";
 
@@ -40,10 +42,17 @@ function Home({ settings, status }: { settings: Settings; status: Status }) {
     okaeri.loadModel();
     loadWelcome(); // while the figure draws, so the popup is there in time
   }, [first]);
+  const searchable = !first && status.access === "ready";
+  const [text, setText] = useState(useAddress().get("search") ?? "");
+  const search = useSearch(searchable ? text.trim() : "");
+  const searched = search?.text ?? "";
+  // So it's still there when you come back from a story. Not at each letter: a browser takes only so many changes.
+  useEffect(() => { if (searchable && (searched || !text)) go({ search: searched || null }, true); }, [searchable, searched, text]);
   return (
     <>
       <Lorenz drawn={drawn} />
-      <div className="absolute top-4 right-4 z-10 flex gap-1">
+      <div className="absolute top-1 right-4 z-10 flex gap-1 sm:top-4">
+        {searchable && <SearchField text={text} onText={setText} />}
         <Button variant="ghost" size="icon-lg" className="text-muted-foreground" onClick={toggleTheme} aria-label="Toggle dark mode">
           <SunIcon className="size-[18px] dark:hidden" />
           <MoonIcon className="hidden size-[18px] dark:block" />
@@ -61,7 +70,7 @@ function Home({ settings, status }: { settings: Settings; status: Status }) {
       ) : (
         <>
           <motion.div initial={greeted && { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8 }}>
-            <Open settings={settings} status={status} />
+            <Open settings={settings} status={status} search={search} />
           </motion.div>
           <Suspense>{settingsNeeded && <SettingsDialog settings={settings} status={status} />}</Suspense>
         </>
@@ -79,7 +88,7 @@ function useOnce(now: boolean): boolean {
 }
 
 // The screen the address asks for. With a single topic its list is the front page.
-function Open({ settings, status }: { settings: Settings; status: Status }) {
+function Open({ settings, status, search }: { settings: Settings; status: Status; search?: Search }) {
   const tab = useAddress().get("tab");
   const shown = topicsOf(settings).filter((t) => !t.hidden);
   const cards = shown.filter((t) => t.builtin !== "history");
@@ -98,8 +107,8 @@ function Open({ settings, status }: { settings: Settings; status: Status }) {
   if (cards.length || topic) {
     return (
       <>
-        {cards.length > 1 && <Activity mode={topic ? "hidden" : "visible"}><FrontPage settings={settings} status={status} topics={cards} /></Activity>}
-        {topic && <List settings={settings} status={status} topic={topic} />}
+        {cards.length > 1 && <Activity mode={topic ? "hidden" : "visible"}><FrontPage settings={settings} status={status} topics={cards} search={search} /></Activity>}
+        {topic && <List settings={settings} status={status} topic={topic} search={search} />}
       </>
     );
   }
@@ -110,10 +119,10 @@ function Open({ settings, status }: { settings: Settings; status: Status }) {
   );
 }
 
-function List({ settings, status, topic }: { settings: Settings; status: Status; topic: Topic }) {
-  if (topic.builtin === "history") return <HistoryScreen settings={settings} status={status} topic={topic} />;
+function List({ settings, status, topic, search }: { settings: Settings; status: Status; topic: Topic; search?: Search }) {
+  if (topic.builtin === "history") return <HistoryScreen settings={settings} status={status} topic={topic} search={search} />;
   // It starts over with another topic or sort, or other sources in this one.
-  return <TopicScreen key={[topic.id, topic.sort, topic.builtin ? settings.following : topic.sources].join(" ")} settings={settings} status={status} topic={topic} />;
+  return <TopicScreen key={[topic.id, topic.sort, topic.builtin ? settings.following : topic.sources].join(" ")} settings={settings} status={status} topic={topic} search={search} />;
 }
 
 // The figure behind the cards.

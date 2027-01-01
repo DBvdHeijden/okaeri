@@ -130,6 +130,16 @@ export const okaeri: Okaeri = {
     const rank = topic.sort === "latest" ? age : (s: Story) => age(s) / 100 + chance(s.id);
     return list.sort((a, b) => rank(a) - rank(b));
   },
+  // Stands in for both words and meaning.
+  async search(text) {
+    const words = text.toLowerCase().split(/\W+/).filter(Boolean);
+    const fits = (s: Story) => words.length > 0 && words.every((w) => `${s.title} ${s.source} ${s.summary}`.toLowerCase().includes(w));
+    const inTopic = (ids: string[]) => sources.filter((s) => ids.includes(s.id)).flatMap(storiesOf).filter((s) => !events.hidden.has(s.id) && fits(s)).slice(0, 50);
+    return {
+      topics: Object.fromEntries(settings.topics.filter((t) => t.builtin !== "history").map((t) => [t.id, inTopic(t.builtin ? settings.following : t.sources)])),
+      history: { opened: history("opened").filter(fits), liked: history("liked").filter(fits), hidden: history("hidden").filter(fits) },
+    };
+  },
   opened: async (id) => rate("opened", id, true),
   like: async (id, on) => rate("liked", id, on),
   hide: async (id, on) => rate("hidden", id, on),
