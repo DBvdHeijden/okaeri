@@ -42,6 +42,17 @@ def test_stored_vectors_come_back_as_they_went_in(store):
     assert embed.stored_vectors(store)["a"].tolist() == [0.5, 0.25]
 
 
+def test_tokenizer_pads_to_the_longest_and_cuts_at_the_limit(tmp_path, monkeypatch):
+    vocab = {"<pad>": 0, "a": 1, "b": 2}
+    model = {"type": "WordLevel", "vocab": vocab, "unk_token": "<pad>"}
+    path = tmp_path / "tokenizer.json"
+    path.write_text(json.dumps({"version": "1.0", "pre_tokenizer": {"type": "Whitespace"}, "model": model}))
+    monkeypatch.setattr(embed, "MAX_TOKENS", 3)
+    short, long = embed.load_tokenizer(str(path))(["a", "a b a b"])
+    assert (short.ids, short.attention_mask) == ([1, 0, 0], [1, 0, 0])
+    assert (long.ids, long.attention_mask) == ([1, 2, 1], [1, 1, 1])
+
+
 def test_model_downloaded_goes_by_the_finished_file(tmp_path, monkeypatch):
     monkeypatch.setattr(embed, "MODEL_DIR", tmp_path)
     assert not embed.model_downloaded()

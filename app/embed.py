@@ -45,6 +45,15 @@ WEB_VECTORS = ROOT / "catalog" / "vectors.json"  # the same for the browser vers
 Embedder = Callable[[list[str]], np.ndarray]
 
 
+def load_tokenizer(path: str) -> Callable:
+    """Returns texts -> encodings, all as long as the longest one and at most MAX_TOKENS."""
+    from tokenizers import Padding, Tokenizer, Truncation
+
+    tokenizer = Tokenizer.from_file(path).compile()
+    padding = Padding(pad_id=tokenizer.token_to_id("<pad>"), pad_token="<pad>")
+    return partial(tokenizer.encode_batch, padding=padding, truncation=Truncation(MAX_TOKENS))
+
+
 def load_embedder() -> Embedder:
     """Download the model on first use; returns texts -> unit float32 vectors of DIMS."""
     os.environ["HF_HUB_DISABLE_XET"] = "1"  # as fast, and Xet's file hardly grows until the end: no progress to show
@@ -53,7 +62,6 @@ def load_embedder() -> Embedder:
     from huggingface_hub import snapshot_download
     from huggingface_hub.errors import LocalEntryNotFoundError
     from huggingface_hub.utils import logging as hf_logging
-    from tokenizers import Tokenizer
 
     hf_logging.set_verbosity_error()  # it warns "remote repo cannot be accessed" on every local load
 
@@ -74,13 +82,11 @@ def load_embedder() -> Embedder:
     options.intra_op_num_threads = 2  # a background job: never take every core
     options.inter_op_num_threads = 1
     session = ort.InferenceSession(f"{path}/onnx/model_quantized.onnx", options)
-    tokenizer = Tokenizer.from_file(f"{path}/tokenizer.json")
-    tokenizer.enable_padding(pad_id=tokenizer.token_to_id("<pad>"), pad_token="<pad>")
-    tokenizer.enable_truncation(MAX_TOKENS)
+    tokenize = load_tokenizer(f"{path}/tokenizer.json")
     no_media = np.zeros((0, 512), np.float32)  # the export takes image, video and audio features too
 
     def embed(texts: list[str]) -> np.ndarray:
-        encodings = tokenizer.encode_batch(texts)
+        encodings = tokenize(texts)
         # sentence_embedding is mean-pooled and L2-normalised, as in the official model.
         (vectors,) = session.run(
             ["sentence_embedding"],
