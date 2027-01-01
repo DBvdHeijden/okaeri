@@ -16,12 +16,14 @@ export function startLorenz(canvas, drawn = () => 1) {
   const DT = 0.004;       // integration step
   const FRAME_MS = 33;    // between drawings
   const SPEED = 62.5;     // steps of the particle per second
-  const SPIN = 0.00375;   // slow rotation of the view around the z-axis, rad/s
+  const ANGLE = 2.3;      // the view, around the z-axis: face-on, with both wings showing
   const TRAIL = 10000;    // points kept in the trail
+  const TIP = 60;         // the newest points, which fade in: the rest of the line stands still
+  const BLUR_EVERY = 3;   // drawings
 
   let x = 0.1, y = 0, z = 0;
   const points = new Float32Array(TRAIL * 3); // x, y, z of each, round and round
-  let head = 0, count = 0, angle = 2.3; // starts face-on, with both wings showing
+  let head = 0, count = 0;
 
   // rho and beta drift with wall-clock time, so the two focal points (the wing centres)
   // wander visibly over a few minutes and carry on where they were after a reload.
@@ -62,7 +64,7 @@ export function startLorenz(canvas, drawn = () => 1) {
       const bytes = new Uint8Array(points.buffer);
       let bin = "";
       for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      sessionStorage.setItem(STORE_KEY, JSON.stringify({ trail: TRAIL, x, y, z, head, count, angle, data: btoa(bin) }));
+      sessionStorage.setItem(STORE_KEY, JSON.stringify({ trail: TRAIL, x, y, z, head, count, data: btoa(bin) }));
     } catch {}
   }
   function restore() {
@@ -70,7 +72,7 @@ export function startLorenz(canvas, drawn = () => 1) {
       const saved = JSON.parse(sessionStorage.getItem(STORE_KEY));
       if (!saved || saved.trail !== TRAIL) return false; // trail length changed: start fresh
       points.set(new Float32Array(Uint8Array.from(atob(saved.data), (c) => c.charCodeAt(0)).buffer));
-      ({ x, y, z, head, count, angle } = saved);
+      ({ x, y, z, head, count } = saved);
       return true;
     } catch {
       return false;
@@ -110,8 +112,10 @@ export function startLorenz(canvas, drawn = () => 1) {
   // CSS's backdrop-filter doesn't blur in every Firefox.
   const cardsIn = () => {
     const box = canvas.getBoundingClientRect();
-    return [...document.querySelectorAll(".glass")].map((card) => card.getBoundingClientRect())
-      .filter((r) => r.bottom > 0 && r.top < innerHeight).map((r) => [r.left - box.left, r.top - box.top, r.width, r.height]);
+    return [...document.querySelectorAll(".glass")].map((card) => ({ r: card.getBoundingClientRect(), opacity: Number(getComputedStyle(card).opacity) }))
+      .filter(({ r }) => r.bottom > 0 && r.top < innerHeight)
+      // Its glass comes in with the card. Standing still, it's there at once: each drawing is slow then.
+      .map(({ r, opacity }) => [r.left - box.left, r.top - box.top, r.width, r.height, still ? Math.ceil(opacity) : opacity]);
   };
   // After it drew itself, the glass of the first cards comes in along with them (app.tsx).
   const FROST_IN_MS = 800;
@@ -123,7 +127,20 @@ export function startLorenz(canvas, drawn = () => 1) {
     return { w, h, scale, cx: w / 2, cy: h / 2 + 25 * scale, dpr: Math.min(devicePixelRatio || 1, 2) };
   }
 
+  // Whether any of the tip is in the window and not under a card. If not, nothing sharp changes.
+  function tipShows({ w, h, scale, cx, cy }, cards) {
+    const cos = Math.cos(ANGLE), sin = Math.sin(ANGLE), EDGE = 8; // past the round corners, and a line on it
+    for (let k = 1; k <= TIP + BLUR_EVERY * 3; k++) {
+      const i = ((head - k + TRAIL) % TRAIL) * 3;
+      const px = cx + (points[i] * cos - points[i + 1] * sin) * scale, py = cy - points[i + 2] * scale;
+      if (px < -EDGE || px > w + EDGE || py < -EDGE || py > h + EDGE) continue;
+      if (!cards.some(([x, y, width, height]) => px > x + EDGE && px < x + width - EDGE && py > y + EDGE && py < y + height - EDGE)) return true;
+    }
+    return false;
+  }
+
   let placed = ""; // where everything was at the last drawing
+  let sinceBlur = 0;
   let last = 0, owed = 0, raf = 0, timer = 0;
   function frame(now) {
     raf = 0;
@@ -138,15 +155,18 @@ export function startLorenz(canvas, drawn = () => 1) {
       drift();
       if (growing) grow();
       else for (owed += seconds * SPEED; owed >= 1; owed--) { step(); push(); }
-      angle += seconds * SPIN;
       last = now;
     }
     if (clear && cards.length) { clear = false; frostFrom = now; }
     const frost = clear ? 0 : still || !frostFrom ? 1 : Math.min(1, (now - frostFrom) / FROST_IN_MS);
-    if (due || moved || frost < 1) painter.draw({ ...view(w, h), points, head, count, owed, angle, palette, cards, frost });
+    // The blur hides small steps, so it can wait a few drawings. While the tip is behind the cards, so can all of it.
+    const seen = view(w, h), all = moved || growing || frost < 1;
+    const blur = all || (due && ++sinceBlur >= BLUR_EVERY);
+    if (blur) sinceBlur = 0;
+    if (blur || (due && tipShows(seen, cards))) painter.draw({ ...seen, points, head, count, owed, angle: ANGLE, palette, cards, frost, blur });
     placed = place;
-    // Follow a moving card frame by frame. Otherwise sleep until just before the next drawing.
-    if (moved || (frostFrom && frost < 1)) wake();
+    // Follow a card that moves or comes in frame by frame. Otherwise sleep until just before the next drawing.
+    if (moved || cards.some(([, , , , opacity]) => opacity < 1) || (frostFrom && frost < 1)) wake();
     else if (growing || !still) timer = setTimeout(wake, Math.max(0, last + FRAME_MS - 8 - now));
   }
   function wake() {

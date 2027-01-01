@@ -11,15 +11,17 @@ export function paintWithWebGL(canvas, TRAIL) {
 
   const CARDS = `
     uniform vec4 cards[${MAX_CARDS}]; // x, y, width, height
+    uniform float opacities[${MAX_CARDS}];
     uniform int cardCount;
-    // How much of a pixel is on a card, with its round corners.
+    // How much of a pixel is on a card, with its round corners. Less while the card fades in.
     float onCard(vec2 at, float pixel) {
-      float nearest = 1e5;
+      float on = 0.0;
       for (int i = 0; i < cardCount; i++) {
         vec2 half_ = cards[i].zw / 2.0, d = abs(at - cards[i].xy - half_) - half_ + 20.0;
-        nearest = min(nearest, length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - 20.0);
+        float outside = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - 20.0;
+        on = max(on, clamp(0.5 - outside / pixel, 0.0, 1.0) * opacities[i]);
       }
-      return clamp(0.5 - nearest / pixel, 0.0, 1.0);
+      return on;
     }`;
 
   // A ribbon: two vertices per point, one to each side of the line.
@@ -112,12 +114,12 @@ export function paintWithWebGL(canvas, TRAIL) {
     return { made, places };
   }
   const SET = {
-    [gl.FLOAT]: "uniform1f", [gl.INT]: "uniform1i", [gl.SAMPLER_2D]: "uniform1i",
+    [gl.FLOAT]: "uniform1fv", [gl.INT]: "uniform1i", [gl.SAMPLER_2D]: "uniform1i",
     [gl.FLOAT_VEC2]: "uniform2fv", [gl.FLOAT_VEC3]: "uniform3fv", [gl.FLOAT_VEC4]: "uniform4fv",
   };
   function use({ made, places }, values) {
     gl.useProgram(made);
-    for (const name in places) gl[SET[places[name].type]](places[name].at, values[name]);
+    for (const name in places) gl[SET[places[name].type]](places[name].at, places[name].type === gl.FLOAT ? [values[name]].flat() : values[name]);
   }
 
   function texture(filter) {
@@ -158,7 +160,7 @@ export function paintWithWebGL(canvas, TRAIL) {
     }
   }
 
-  function draw({ w, h, dpr, scale, cx, cy, points, head, count, owed, angle, palette, cards, frost }) {
+  function draw({ w, h, dpr, scale, cx, cy, points, head, count, owed, angle, palette, cards, frost, blur: again }) {
     const width = Math.round(w * dpr), height = Math.round(h * dpr), size = [w, h];
     if (canvas.width !== width || canvas.height !== height) resize(width, height);
     const wanted = size.map((side) => Math.ceil(side * SMALL));
@@ -169,11 +171,11 @@ export function paintWithWebGL(canvas, TRAIL) {
     const figure = {
       points: 0, start: (head - count + TRAIL) % TRAIL, count, owed, scale, size, middle: [cx, cy], turn: [Math.cos(angle), Math.sin(angle)],
       warm: palette[0].map((c) => c / 255), warmEnd: palette[1].map((c) => c / 255),
-      cards: new Float32Array(MAX_CARDS * 4), cardCount: shown.length, frost,
+      cards: new Float32Array(MAX_CARDS * 4), opacities: Array(MAX_CARDS).fill(0), cardCount: shown.length, frost,
     };
-    figure.cards.set(shown.flat());
+    shown.forEach(([x, y, w, h, opacity], n) => { figure.cards.set([x, y, w, h], n * 4); figure.opacities[n] = opacity; });
 
-    if (shown.length && frost) {
+    if (shown.length && frost && again) {
       gl.viewport(0, 0, ...smallSize);
       gl.bindFramebuffer(gl.FRAMEBUFFER, small[0].frame);
       ribbon({ ...figure, thicker: 3, pixel: 1 / SMALL, frost: 0 }); // thicker, or it would hardly show once blurred

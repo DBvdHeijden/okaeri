@@ -32,6 +32,7 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
   const [layout, setLayout] = useState(savedLayout);
   const arranging = useAddress().has("arrange"); // from Settings › Topics
   const [previewing, setPreviewing] = useState(false);
+  const [arrived, setArrived] = useState(false); // the cards come in one by one once, not each time you're back from a list
   const [turned, setTurned] = useState<Record<string, string[]>>({}); // topic id -> stories turned past
   const { lists, refresh: nextLists } = useSteadyLists(topics);
 
@@ -71,7 +72,8 @@ export function FrontPage({ settings, status, topics }: FrontPageProps) {
       <div ref={grid} className={cn(!lists && "min-h-dvh")}>
         {cards.length > 0 && (
           <Cards
-            cards={cards} columns={columns} rowPx={rowPx(rowsOf(cards))} arranging={arranging} topicWith={topicWith} topicOf={topicOf} links={settings.links}
+            cards={cards} columns={columns} rowPx={rowPx(rowsOf(cards))} arranging={arranging} arrived={arrived} topicWith={topicWith} topicOf={topicOf} links={settings.links}
+            onArrived={() => setArrived(true)}
             onPreview={setPreviewing}
             onTurn={turn}
             onHide={(id) => hide(id, true)}
@@ -124,9 +126,11 @@ interface CardsProps {
   columns: number;
   rowPx: number;
   arranging: boolean;
+  arrived: boolean;
   topicWith: (id: string) => Topic;
   topicOf: Map<string, string>; // story id -> the topic it belongs to
   links: Settings["links"];
+  onArrived: () => void;
   onPreview: (open: boolean) => void;
   onTurn: (card: Dealt) => void;
   onHide: (id: string) => void;
@@ -134,7 +138,7 @@ interface CardsProps {
   onResize: (id: string, size: Size) => void;
 }
 
-function Cards({ cards, columns, rowPx, arranging, onMove, onResize, ...rest }: CardsProps) {
+function Cards({ cards, columns, rowPx, arranging, onArrived, onMove, onResize, ...rest }: CardsProps) {
   const box = useRef<HTMLDivElement>(null);
   const cell = (point: { x: number; y: number }) => {
     const { left, top, width } = box.current!.getBoundingClientRect();
@@ -151,7 +155,8 @@ function Cards({ cards, columns, rowPx, arranging, onMove, onResize, ...rest }: 
     <div ref={box} className="mb-5 grid gap-5" style={columns > 1 ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: rowPx } : undefined}>
       {cards.map((card, n) => (
         <TopicCard
-          key={card.id} card={card} columns={columns} arranging={arranging} {...rest}
+          key={card.id} card={card} place={n} columns={columns} arranging={arranging} {...rest}
+          onIn={() => { if (n === cards.length - 1) onArrived(); }}
           onDragTo={(point) => { const to = cardAt(point); if (to >= 0 && to !== n) onMove(card.id, to); }}
           onStep={(by) => { if (cards[n + by]) onMove(card.id, n + by); }}
           onSizeTo={(point) => { const { x, y } = cell(point); resize(card, [Math.round(x - card.column), Math.round(y - card.row)]); }}
@@ -166,15 +171,17 @@ function Cards({ cards, columns, rowPx, arranging, onMove, onResize, ...rest }: 
   }
 }
 
-interface TopicCardProps extends Pick<CardsProps, "columns" | "arranging" | "topicWith" | "topicOf" | "links" | "onPreview" | "onTurn" | "onHide"> {
+interface TopicCardProps extends Pick<CardsProps, "columns" | "arranging" | "arrived" | "topicWith" | "topicOf" | "links" | "onPreview" | "onTurn" | "onHide"> {
   card: Dealt;
+  place: number; // on the page, from the top left
+  onIn: () => void;
   onDragTo: (point: { x: number; y: number }) => void;
   onStep: (by: number) => void;
   onSizeTo: (point: { x: number; y: number }) => void;
   onGrow: (by: Size) => void;
 }
 
-function TopicCard({ card, columns, arranging, topicWith, topicOf, links, onPreview, onTurn, onHide, onDragTo, onStep, onSizeTo, onGrow }: TopicCardProps) {
+function TopicCard({ card, place, columns, arranging, arrived, topicWith, topicOf, links, onIn, onPreview, onTurn, onHide, onDragTo, onStep, onSizeTo, onGrow }: TopicCardProps) {
   const drag = useDragControls();
   const [held, setHeld] = useState(false);
   const lastMove = useRef(0);
@@ -198,8 +205,9 @@ function TopicCard({ card, columns, arranging, topicWith, topicOf, links, onPrev
         onDragTo({ x: (e as PointerEvent).clientX, y: (e as PointerEvent).clientY });
       }}
       onPointerDown={(e) => { if (e.pointerType === "mouse" && !(e.target as Element).closest("button")) grab(e); }}
-      className={cn("glass group/card flex min-w-0 flex-col pt-3 pr-4 pb-4 pl-6", arranging && "cursor-grab outline-[1.5px] outline-dashed outline-warm/50 select-none", held && "held z-10 cursor-grabbing outline-none")}
-      style={phone ? undefined : { gridColumn: `${card.column + 1} / span ${w}`, gridRow: `${card.row + 1} / span ${h}` }}
+      onAnimationEnd={(e) => { if (e.animationName === "card-in") onIn(); }}
+      className={cn("glass group/card flex min-w-0 flex-col pt-3 pr-4 pb-4 pl-6", !arrived && "card-in", arranging && "cursor-grab outline-[1.5px] outline-dashed outline-warm/50 select-none", held && "held z-10 cursor-grabbing outline-none")}
+      style={{ "--n": place, ...(!phone && { gridColumn: `${card.column + 1} / span ${w}`, gridRow: `${card.row + 1} / span ${h}` }) } as React.CSSProperties}
     >
       <div className="flex h-9 shrink-0 items-center">
         {arranging && (
