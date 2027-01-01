@@ -77,3 +77,18 @@ search looks through all groups, also by field, like "space".
 - Requests to the same host are spaced out.
 - A failed fetch is stored in `feeds.error`. The other feeds go on.
 - The same link from two sources is stored once per source and shown as one story ("also on").
+
+## Stories without a summary
+
+Forums like Hacker News and Lobsters mostly give a title and a link. After each fetch, `app/pages.py` opens the linked
+pages of stories without a summary, and keeps a few lines:
+
+1. The description the page gives of itself, unless the site's home page has the same one.
+2. Otherwise its first paragraph of at least 80 characters.
+
+- Each page is read once, one at a time per site. One that gave nothing is tried again after 6 hours.
+- A summary changes the story's vector, so the story is embedded again.
+- PDFs, sites that refuse programs and addresses inside your own network give nothing.
+- The sites see a request from your computer before you open the story. Hosted, the request comes from the server that
+  runs `publish_stories.py`. The feeds a reader adds to the hosted version don't get this: most sites don't let a web
+  page read another.

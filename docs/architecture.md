@@ -23,6 +23,7 @@ The same pages can also run without a server, with all of this in the browser: s
 | `app/imports.py` | Reads feeds from a URL, an OPML file or a glance.yml file |
 | `app/update.py` | The installed version, the latest release on GitHub, and starting an update from Settings |
 | `app/fetch.py` | Background loop. Every minute it fetches the sources that are due, and embeds new stories |
+| `app/pages.py` | Reads the page of a story whose feed gave no summary, for a few lines about it |
 | `app/embed.py` | Turns text into vectors with EmbeddingGemma |
 | `app/rank.py` | Orders every list of stories. See [ranking.md](ranking.md) |
 | `app/store.py` | All SQL: stories, feed cache, events, embeddings |
@@ -60,6 +61,7 @@ Everything is stored locally.
 
 1. **Fetch.** The refresher wakes every minute. It fetches each followed source whose `refresh_minutes` have passed.
    Each fetch is a conditional GET. One failing feed does not stop the others.
+   Then it reads the pages of stories that came without a summary. See [sources.md](sources.md#stories-without-a-summary).
 2. **Embed.** Stories without a vector are embedded by `python -m app.embed`, a separate process that exits when
    done. Fetching goes on meanwhile.
 3. **Read.** The page asks for a topic's stories. The server reads the ones from its sources. Stories older than their medium's `max_age_days`

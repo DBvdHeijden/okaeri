@@ -173,6 +173,7 @@ def parse_hn_algolia(data: dict, now: datetime | None = None) -> list[FetchedIte
                 key=item_key(url),
                 url=url,
                 title=clean_text(hit["title"], 300),
+                summary=clean_text(hit.get("story_text", ""), 600),
                 published_at=datetime.fromtimestamp(hit["created_at_i"], UTC),
                 discussion_url=thread,
                 score=hit.get("points"),
@@ -203,7 +204,7 @@ def parse_lobsters(data: list[dict], now: datetime | None = None) -> list[Fetche
 
 
 LW_QUERY = """{ posts(input: {terms: {view: "new", limit: 30, af: true}}) {
-  results { title pageUrl url baseScore commentCount postedAt } } }"""
+  results { title pageUrl url baseScore commentCount postedAt contents { plaintextDescription } } } }"""
 
 
 def parse_lw_graphql(data: dict, now: datetime | None = None) -> list[FetchedItem]:
@@ -217,6 +218,7 @@ def parse_lw_graphql(data: dict, now: datetime | None = None) -> list[FetchedIte
                 url=url,
                 title=clean_text(post["title"], 300),
                 published_at=_iso_datetime(post["postedAt"]),
+                summary=clean_text((post.get("contents") or {}).get("plaintextDescription", ""), 600),
                 discussion_url=post["pageUrl"],
                 score=post.get("baseScore"),
                 comments=post.get("commentCount"),
@@ -334,6 +336,8 @@ class Refresher:
                 pass
 
     async def fetch(self) -> None:
+        from app.pages import describe_stories  # here: app.pages imports this module
+
         selected = [self.catalogue[i] for i in settings.following() if i in self.catalogue]
         if due := await asyncio.to_thread(self.store.due, selected):
             self.fetching = True
@@ -342,6 +346,8 @@ class Refresher:
             finally:
                 self.fetching = False
             self.changed("stories")
+            if await describe_stories(self.store, {s.id: s for s in selected}):
+                self.changed("stories")
         self.fetched.set()
 
     def failed(self) -> bool:
