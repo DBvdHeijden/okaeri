@@ -1,7 +1,7 @@
 // Made-up data behind the interface, kept in memory: a reload starts over. The titles are the catalog's own samples;
 // points, comments and times are invented. To look at the other states, add to the address:
 // ?sample=new (a new install), slow (the same, on a slow connection), failed (the same, with a download that stops),
-// unsupported (the same, in a browser that can't run the model), downloading, or elsewhere (open in another browser tab).
+// unsupported (the same, in a browser that can't run the model), or downloading.
 import icons from "../../../catalog/icons.json";
 import catalog from "../../../catalog/sources.json";
 import type { Change, HistoryView, Medium, NewTopic, Okaeri, Settings, Source, Status, Story } from "./types";
@@ -42,7 +42,7 @@ if (!FIRST_VISIT) {
 }
 
 let status: Status = {
-  access: scene === "elsewhere" ? "elsewhere" : "ready",
+  access: "ready",
   model: scene === "downloading" ? { state: "downloading", progress: 0.08 } : FIRST_VISIT ? { state: "waiting", progress: 0 } : { state: "ready", progress: 1 },
   toEmbed: scene === "downloading" ? 214 : 0,
   fetching: false,
@@ -110,10 +110,6 @@ export const okaeri: Okaeri = {
     return () => listeners.delete(listener);
   },
   status: async () => status,
-  async takeOver() {
-    status = { ...status, access: "ready" };
-    changed("status", "stories");
-  },
   settings: async () => settings,
   async save(changes) {
     settings = { ...settings, ...changes };

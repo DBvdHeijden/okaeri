@@ -28,11 +28,16 @@ export async function openStore() {
   const worker = new Worker(new URL("./db-worker.ts", import.meta.url), { type: "module" });
   const ask = client<{ open: string } | { run: Statement[] } | { close: true }, { rows: Value[][] }>(worker);
   await ask({ open: SCHEMA });
-  const run = async (...statements: Statement[]) => (await ask({ run: statements })).rows;
+  let closed = false;
+  const run = async (...statements: Statement[]) => {
+    if (closed) throw new Error("The database is closed.");
+    return (await ask({ run: statements })).rows;
+  };
   const get = async (sql: string, values: Value[] = []) => run({ sql, rows: [values] });
 
   return {
     async close() {
+      closed = true;
       await ask({ close: true });
       worker.terminate();
     },

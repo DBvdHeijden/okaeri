@@ -17,6 +17,7 @@ const BATCH = 8;
 const AT_ONCE = 8; // feeds fetched together
 const HISTORY = 100;
 const PATIENCE = 4000;
+const SILENCE = 2000; // a tab that has the database answers sooner than this
 
 type Known = Source & { url: string; refreshMinutes: number };
 type Shown = Article & Row & { alsoOn: string[]; from: string[] };
@@ -64,7 +65,7 @@ let known: Map<string, Known>;
 
 let status: Status = { access: "starting", model: { state: "waiting", progress: 0 }, toEmbed: 0, fetching: false, feedErrors: {}, rated: 0 };
 let opened = Promise.withResolvers<void>(); // every call waits for the database
-const decided = Promise.withResolvers<void>(); // this tab has the database, or knows another one does
+const calls = new Set<Promise<unknown>>(); // what the interface asked for and isn't done yet
 
 const listeners = new Set<(change: Change) => void>();
 const changed = (...changes: Change[]) => changes.forEach((change) => listeners.forEach((listener) => listener(change)));
@@ -75,22 +76,64 @@ function report(changes: Partial<Status>) {
 
 // --- one tab at a time ---
 
-function access(steal: boolean) {
-  navigator.locks
-    .request("okaeri", steal ? { steal } : { ifAvailable: true }, async (lock) => {
-      if (!lock) {
-        decided.resolve();
-        return report({ access: "elsewhere" });
-      }
-      await start();
-      await new Promise(() => {}); // held until this tab closes, or another takes over
-    })
-    .catch(async (error) => {
-      if (error.name !== "AbortError") throw error;
-      opened = Promise.withResolvers();
-      report({ access: "elsewhere" });
-      await store?.close();
+// The tab you look at has the database. It asks the one that has it to give way, which that one does once it has saved
+// what you did there. Of two windows side by side, it's the one you last clicked in.
+const others = new BroadcastChannel("okaeri");
+type Turn = { since: number; over: PromiseWithResolvers<void>; answered: boolean };
+let turn: Turn | undefined; // while this tab has the database, or waits for it
+let turns = Promise.resolve();
+
+function comeForward() {
+  if (turn || document.visibilityState !== "visible") return;
+  const mine: Turn = { since: Date.now(), over: Promise.withResolvers(), answered: false };
+  turn = mine;
+  others.postMessage({ since: mine.since });
+  turns = turns.then(() => take(mine));
+}
+
+function giveWay() {
+  turn?.over.resolve();
+  turn = undefined;
+}
+
+others.onmessage = ({ data }: MessageEvent<{ since?: number }>) => {
+  if (!turn) return;
+  if (data.since === undefined) turn.answered = true;
+  else if (data.since > turn.since) { // an older one crossed ours on the way: you're here by now
+    others.postMessage({});
+    giveWay();
+  }
+};
+
+async function take(mine: Turn) {
+  const waiting = new AbortController();
+  const silence = setTimeout(() => { if (!mine.answered) waiting.abort(); }, SILENCE);
+  let held = Promise.resolve();
+  const hold = () => {
+    clearTimeout(silence);
+    return (held = use(mine));
+  };
+  try {
+    await navigator.locks.request("okaeri", { signal: waiting.signal }, hold).catch((error) => {
+      if (!waiting.signal.aborted) throw error;
+      return navigator.locks.request("okaeri", { steal: true }, hold); // a tab that hangs, or has an older version
     });
+  } catch (error) {
+    if ((error as Error).name !== "AbortError") throw error;
+    if (turn === mine) giveWay(); // another tab took it without waiting
+    await held;
+  }
+}
+
+async function use(mine: Turn) {
+  if (turn !== mine) return; // you're in another tab by now
+  await start();
+  await mine.over.promise;
+  const busy = Promise.allSettled(calls);
+  opened = Promise.withResolvers(); // later calls wait until this tab has it again
+  report({ access: "starting" });
+  await busy;
+  await store.close();
 }
 
 async function start() {
@@ -103,12 +146,27 @@ async function start() {
   vectors = await store.vectors(MODEL);
   known = new Map([...ours, ...own].map((s) => [s.id, s]));
   opened.resolve();
-  decided.resolve();
-  report({ access: "ready", rated: ratedKeys().size, feedErrors: await errors() });
+  report({ access: "ready", fetching: false, toEmbed: 0, rated: ratedKeys().size, feedErrors: await errors() });
   if (owed.length) report({ model: { state: "downloading", progress: 0 } });
   changed("settings", "sources", "stories");
   void refresh();
 }
+
+// Runs once the database is open, and keeps it open until it's done.
+function whenOpen<A extends unknown[], R>(call: (...args: A) => Promise<R>) {
+  return (...args: A): Promise<R> => {
+    const answer = opened.promise.then(() => call(...args));
+    calls.add(answer);
+    void answer.catch(() => {}).then(() => calls.delete(answer));
+    return answer;
+  };
+}
+
+// The same for what may wait for the model, which can take minutes to download. Another tab doesn't wait for these.
+const withModel = <A extends unknown[], R>(call: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
+  await opened.promise;
+  return call(...args);
+};
 
 // --- stories ---
 
@@ -167,14 +225,13 @@ async function history(view: HistoryView): Promise<Story[]> {
   return shown(newest.flatMap(([key]) => stories.get(key) ?? []), times);
 }
 
-async function rate(type: EventType, key: string) {
-  await opened.promise;
+const rate = whenOpen(async (type: EventType, key: string) => {
   const at = Date.now();
   await store.addEvents([[type, key]], at);
   events = [...events, { type, key, at }];
   report({ rated: ratedKeys().size });
   changed("stories");
-}
+});
 
 // --- fetching ---
 
@@ -217,6 +274,8 @@ async function refresh(): Promise<void> {
       report({ fetching: false, feedErrors: await errors() });
       changed("stories");
     }
+  } catch (error) {
+    if (status.access === "ready") throw error; // else another tab has the database now, and fetches
   } finally {
     refreshing = false;
   }
@@ -235,7 +294,11 @@ async function fetchOne(source: Known) {
 }
 
 setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, MINUTE);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void refresh(); });
+document.addEventListener("visibilitychange", () => {
+  comeForward();
+  if (document.visibilityState === "visible") void refresh();
+});
+window.addEventListener("focus", comeForward);
 
 // --- the model ---
 
@@ -420,12 +483,6 @@ async function follow(feeds: Known[]): Promise<Known[]> {
   return added;
 }
 
-// Runs once the database is open.
-const whenOpen = <A extends unknown[], R>(call: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
-  await opened.promise;
-  return call(...args);
-};
-
 export const okaeri: Okaeri = {
   home: "browser",
   subscribe(listener) {
@@ -433,12 +490,7 @@ export const okaeri: Okaeri = {
     return () => listeners.delete(listener);
   },
   status: async () => status,
-  takeOver: async () => access(true),
-  // The page around the stories is drawn in every tab. One without the database shows the defaults, or what it had.
-  settings: async () => {
-    await decided.promise;
-    return settings ?? { ...fresh(), guide: "done" };
-  },
+  settings: whenOpen(async () => settings),
   save: whenOpen(async (changes) => {
     const next = { ...settings, ...changes };
     if (changes.languages) next.following = next.following.filter((id) => known.get(id)?.custom || next.languages.includes(known.get(id)?.language ?? ""));
@@ -497,14 +549,14 @@ export const okaeri: Okaeri = {
   }),
   importFeeds: whenOpen(async (file) => (await follow((await feedsIn(file)).filter((f) => /^https?:/.test(f.url) && URL.canParse(f.url)).map((f) => ownFeed(f.url, f.title, "blog")))).length),
 
-  loadModel: whenOpen(async () => void (await embed([topicText("news")]).catch(() => {}))), // running it once also warms it up
-  place: whenOpen(async (text, media) => {
+  loadModel: withModel(async () => void (await embed([topicText("news")]).catch(() => {}))), // running it once also warms it up
+  place: withModel(async (text, media) => {
     const phrase = tidy(text);
     const { fields } = await loadCatalogVectors();
     const at = place(await phraseVector(phrase), fields.map((f) => f.vector), fields.map((f) => f.at));
     return { ...at, sources: await sourcesAbout(phrase, media) };
   }),
-  icon: whenOpen(async (name, about) => {
+  icon: withModel(async (name, about) => {
     const { icons } = await loadCatalogVectors();
     return iconFor(await phraseVector(tidy(`${name}: ${about.join(", ")}`)), icons);
   }),
@@ -539,4 +591,4 @@ export const okaeri: Okaeri = {
 };
 
 void navigator.storage?.persist?.(); // asks the browser not to clear it all when space runs short
-access(false);
+comeForward();
