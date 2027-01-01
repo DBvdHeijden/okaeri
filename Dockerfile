@@ -1,5 +1,5 @@
 # The site: static files, built with Node and served by Caddy.
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 WORKDIR /src
 COPY web/package.json web/package-lock.json web/
 RUN cd web && npm ci

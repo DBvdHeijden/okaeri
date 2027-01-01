@@ -14,7 +14,7 @@ dependencies = [
     "onnxruntime>=1.20",
     "python-multipart>=0.0.9",
     "pyyaml>=6.0.3",
-    "tokenizers>=0.20,<1",  # 1.0 has another way to pad and cut text, which app/embed.py doesn't use yet
+    "tokenizers>=0.20,<2",  # 1.0 has another way to pad and cut text, which app/embed.py doesn't use yet
     "uvicorn>=0.30",
 ]
 
