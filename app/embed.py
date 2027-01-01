@@ -210,19 +210,23 @@ def load_catalog_vectors(store: Store) -> None:
     store.save_embeddings(MODEL, [(key, vector.tobytes()) for key, vector in rows if key in missing])
 
 
-def embed_new(store: Store, embed: Embedder) -> None:
+def embed_stories(store: Store, embed: Embedder, articles: list[Article]) -> None:
     started = time.monotonic()
-    texts = pending_texts(store)  # first: they're few, and the topics start from them
-    for start in range(0, len(texts), BATCH):
-        batch = texts[start : start + BATCH]
-        store.save_embeddings(MODEL, [(text_key(t), v.tobytes()) for t, v in zip(batch, embed(batch))])
-    articles = sorted(pending(store), key=lambda a: len(document(a)))  # similar lengths per batch: less padding
+    articles = sorted(articles, key=lambda a: len(document(a)))  # similar lengths per batch: less padding
     for start in range(0, len(articles), BATCH):
         batch = articles[start : start + BATCH]
         vectors = embed([document(a) for a in batch])
         store.save_embeddings(MODEL, [(a.key, v.tobytes()) for a, v in zip(batch, vectors)])
     if articles:
         log.info("embedded %d items in %.1fs", len(articles), time.monotonic() - started)
+
+
+def embed_new(store: Store, embed: Embedder) -> None:
+    texts = pending_texts(store)  # first: they're few, and the topics start from them
+    for start in range(0, len(texts), BATCH):
+        batch = texts[start : start + BATCH]
+        store.save_embeddings(MODEL, [(text_key(t), v.tobytes()) for t, v in zip(batch, embed(batch))])
+    embed_stories(store, embed, pending(store))
 
 
 def main() -> None:
