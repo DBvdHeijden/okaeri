@@ -68,3 +68,13 @@ OKAERI_DB=/var/lib/okaeri/feeds.db uv run scripts/publish_stories.py web/dist/st
 Let the web server compress (gzip or brotli): that takes the JavaScript to about a third.
 
 A build replaces `web/dist`, so publish the stories again after it.
+
+Or with Docker, where one container serves the site and another publishes the stories every 30 minutes:
+
+```sh
+docker network create web      # once
+docker compose up -d --build
+```
+
+No port is published. HTTPS has to come from a proxy or tunnel in front, on the network `web`, that sends visitors to
+`http://okaeri:80`.
