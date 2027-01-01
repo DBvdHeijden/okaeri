@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS items (
     fetched_at     TEXT NOT NULL,
     score          INTEGER,
     comments       INTEGER,
+    page_read_at   TEXT,  -- when the linked page was last asked for a summary (app.pages)
     PRIMARY KEY (source_id, key)
 );
 CREATE INDEX IF NOT EXISTS items_published_at ON items (published_at);
@@ -72,7 +73,7 @@ CREATE TABLE IF NOT EXISTS last_embed_run (
 """
 
 # Columns added after the first release; added in place to existing databases.
-MIGRATIONS = {"items": {"score": "INTEGER", "comments": "INTEGER", "id": "TEXT"}}
+MIGRATIONS = {"items": {"score": "INTEGER", "comments": "INTEGER", "id": "TEXT", "page_read_at": "TEXT"}}
 
 # When the same story comes from several sources, the medium first in catalog/tags.json is shown;
 # the others become "also on". Forums last: they mostly link to someone else's post.
@@ -177,10 +178,11 @@ class Store:
                                        fetched_at, score, comments)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT (source_id, key) DO UPDATE SET
-                        url = excluded.url, title = excluded.title, summary = excluded.summary,
+                        url = excluded.url, title = excluded.title,
+                        summary = coalesce(nullif(excluded.summary, ''), items.summary),
                         discussion_url = excluded.discussion_url, fetched_at = excluded.fetched_at,
                         score = excluded.score, comments = excluded.comments
-                    """,  # published_at is kept from first sight, so undated items don't float up
+                    """,  # published_at is kept from first sight, so undated items don't float up; a summary from the page stays too
                     [
                         (
                             source_id,
@@ -208,6 +210,18 @@ class Store:
                 """,
                 (source_id, etag, last_modified, now),
             )
+
+    def pages_read(self, since: datetime) -> set[str]:
+        with self._conn() as db:
+            return {key for (key,) in db.execute("SELECT key FROM items WHERE page_read_at >= ?", (_iso(since),))}
+
+    def save_page(self, key: str, summary: str) -> None:
+        """What a story's page says it's about, or nothing: then it isn't asked again for a while."""
+        with self._conn() as db:
+            db.execute("UPDATE items SET page_read_at = ? WHERE key = ?", (_iso(datetime.now(UTC)), key))
+            if summary:
+                db.execute("UPDATE items SET summary = ? WHERE key = ? AND summary = ''", (summary, key))
+                db.execute("DELETE FROM embeddings WHERE key = ?", (key,))  # made from the title alone
 
     def last_fetch(self) -> tuple[str | None, int]:
         """When any feed was last fetched, and how many feeds failed on their last try."""
@@ -375,7 +389,7 @@ def _merge(groups: dict[str, list[tuple]], sources: dict[str, Source]) -> list[A
                 discussion_url=discussion_url,
                 score=score,
                 comments=comments,
-                summary=summary,
+                summary=summary or next((r[4] for r in group if r[4]), ""),
                 source_ids=tuple(dict.fromkeys(r[0] for r in group)),
             )
         )
