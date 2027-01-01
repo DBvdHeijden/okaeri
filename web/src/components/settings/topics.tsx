@@ -90,13 +90,14 @@ export function Topics({ settings, status }: SectionProps) {
   return (
     <>
       <div className="@container">
-        <div className="flex min-h-[440px] flex-col gap-3 sm:h-[calc(min(680px,100dvh-48px)-158px)] @lg:flex-row">
+        <div className="flex flex-col gap-3 @lg:h-[calc(min(680px,100dvh-48px)-158px)] @lg:min-h-[440px] @lg:flex-row">
           <TopicList items={items} open={shown} onOpen={open}>
             {!draft && <AddTopic room={own.length < MAX_TOPICS} onClick={start} />}
           </TopicList>
-          <div className="relative min-h-[380px] min-w-0 flex-1">
+          {/* On a phone the open one is as long as it is, and Settings scrolls. */}
+          <div data-flowing className="relative min-h-[380px] min-w-0 flex-1">
             {draft && (
-              <div inert={shown !== NEW} className={cn("absolute inset-0 flex flex-col p-1 @lg:pl-5", shown !== NEW && AWAY)}>
+              <div inert={shown !== NEW} className={cn("flex flex-col p-1 @lg:absolute @lg:inset-0 @lg:pl-5", shown !== NEW && cn("absolute inset-0 overflow-hidden", AWAY))}>
                 {byList || state === "unsupported" ? (
                   <FieldPicker
                     max={MAX_TOPICS - own.length} taken={settings.topics.map((t) => t.name)} sources={sources} cancel="Cancel" onCancel={stop} onDone={added}
@@ -120,7 +121,7 @@ export function Topics({ settings, status }: SectionProps) {
               </div>
             )}
             {panes.map((topic) => (
-              <div key={topic.id} inert={topic.id !== shown} className={cn("absolute inset-0 overflow-y-auto p-1 @lg:pl-5", topic.id !== shown && AWAY)}>
+              <div key={topic.id} inert={topic.id !== shown} className={cn("relative p-1 @lg:absolute @lg:inset-0 @lg:overflow-y-auto @lg:pl-5", topic.id !== shown && cn("absolute inset-0 overflow-hidden", AWAY))}>
                 {topic.builtin ? (
                   <div className="flex min-h-full flex-col">
                     <h3 className="text-xl font-semibold tracking-[-0.01em]">{topic.name}</h3>

@@ -113,7 +113,7 @@ export function startLorenz(canvas, drawn = () => 1) {
   const cardsIn = () => {
     const box = canvas.getBoundingClientRect();
     return [...document.querySelectorAll(".glass")].map((card) => ({ r: card.getBoundingClientRect(), opacity: Number(getComputedStyle(card).opacity) }))
-      .filter(({ r }) => r.bottom > 0 && r.top < innerHeight)
+      .filter(({ r }) => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)
       // Its glass comes in with the card. Standing still, it's there at once: each drawing is slow then.
       .map(({ r, opacity }) => [r.left - box.left, r.top - box.top, r.width, r.height, still ? Math.ceil(opacity) : opacity]);
   };

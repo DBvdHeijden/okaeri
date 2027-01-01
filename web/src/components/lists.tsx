@@ -32,14 +32,14 @@ export function TopicScreen({ settings, status, topic, search }: ListProps) {
   const [previewing, setPreviewing] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const { columns, rows } = usePageSize(list);
-  // The first story is a big one, as wide and as high as two.
+  // The first story is a big one, as wide and as high as two. Not on a phone.
   const full = columns * rows, first = columns > 1 ? full - 3 : full;
   const pages = 1 + Math.ceil(Math.max(0, shown.length - first) / full);
   const text = search?.text ?? "";
   const [asked, setPage] = useState<Record<string, number>>({}); // by what you search for: another search starts at the first page
   const page = Math.min(asked[text] ?? 0, pages - 1);
   const stories = page ? shown.slice(first + (page - 1) * full, first + page * full) : shown.slice(0, first);
-  const lead = page ? null : stories[0];
+  const lead = page || columns === 1 ? null : stories[0];
   const turn = (to: number) => { if (to >= 0 && to < pages) { setPage({ "": asked[""] ?? 0, [text]: to }); scrollTo(0, 0); } };
   useKeys({ ArrowLeft: () => turn(page - 1), ArrowRight: () => turn(page + 1) });
   return (
@@ -68,7 +68,7 @@ export function TopicScreen({ settings, status, topic, search }: ListProps) {
           style={{ rowGap: ROW_GAP, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: columns > 1 ? `repeat(${rows}, minmax(${ROW_PX}px, 1fr))` : undefined }}
         >
           <AnimatePresence mode="popLayout" initial={false}>
-            {lead && <li key={lead.id} style={columns > 1 ? { gridArea: "span 2 / span 2" } : undefined}><LeadStory story={lead} tall links={settings.links} full onPreview={setPreviewing} /></li>}
+            {lead && <li key={lead.id} style={{ gridArea: "span 2 / span 2" }}><LeadStory story={lead} tall links={settings.links} full onPreview={setPreviewing} /></li>}
             {stories.slice(lead ? 1 : 0).map((story, n) => <CardStory key={story.id} story={story} place={n} summary list="topic" links={settings.links} onPreview={setPreviewing} />)}
           </AnimatePresence>
         </ol>

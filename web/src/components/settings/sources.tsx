@@ -39,7 +39,7 @@ export function Sources({ settings, status }: SectionProps) {
 
   return (
     <>
-      <div className="sticky -top-6 z-10 sm:-top-8 -mx-1 bg-background px-1 py-3">
+      <div className="sticky -top-3 z-10 sm:-top-8 -mx-1 bg-background px-1 py-3">
         <div className="flex gap-2">
           <Input type="search" placeholder="Search, like: space" aria-label="Search sources" value={search} onChange={(e) => setSearch(e.target.value)} />
           <Button variant="outline" aria-expanded={adding} onClick={() => setAdding(!adding)}><PlusIcon /> Add your own</Button>

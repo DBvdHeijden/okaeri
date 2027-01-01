@@ -135,8 +135,9 @@ function Preview({ story }: { story: Story }) {
 }
 
 const LINK = "rounded-sm wrap-anywhere text-pretty transition-colors outline-none visited:text-muted-foreground hover:text-warm focus-visible:ring-[3px] focus-visible:ring-ring/50";
-const QUIET = "text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"; // a box would be a dark spot on the glass
-const SHOWN_ON_HOVER = "opacity-0 group-has-[:focus-visible]/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-100";
+// On a touch screen a finger gets more room than the button shows.
+const QUIET = "relative [@media(hover:none)]:after:absolute [@media(hover:none)]:after:inset-x-0 [@media(hover:none)]:after:-inset-y-2.5 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"; // a box would be a dark spot on the glass
+const SHOWN_ON_HOVER = "opacity-0 group-has-[:focus-visible]/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-50";
 
 function Meta({ story, view, target, onOpen }: { story: Story; view: HistoryView | null; target: object; onOpen: () => void }) {
   const age = ago(story.at);
