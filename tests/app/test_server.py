@@ -9,7 +9,7 @@ from app.store import article_id
 from tests.conftest import embed, item, set_topics, topic
 
 # No `with`: the lifespan (and so the background fetcher) does not run.
-client = TestClient(server.app)
+client = TestClient(server.app, base_url="http://localhost")
 
 BLOG, FORUM, PAPER = (article_id(k) for k in ("simonwillison.net/a", "example.com/news", "arxiv:2610.00001"))
 
@@ -57,8 +57,16 @@ def test_changes_from_another_site_are_refused(store):
         return client.patch("/api/settings", json={}, headers=headers).status_code
 
     assert change(**{"sec-fetch-site": "cross-site"}) == change(origin="https://evil.example") == 403
-    assert change(**{"sec-fetch-site": "same-origin"}) == change(origin="http://testserver") == 200
+    assert change(**{"sec-fetch-site": "same-origin"}) == change(origin="http://localhost") == 200
     assert client.get("/", headers={"sec-fetch-site": "cross-site"}).status_code == 200
+
+
+def test_only_this_computers_names_are_answered():
+    def ask(host: str) -> int:
+        return client.get("/api/settings", headers={"host": host}).status_code
+
+    assert ask("okaeri.localhost:12362") == ask("127.0.0.1:12362") == 200
+    assert ask("evil.example:12362") == 400
 
 
 # --- stories ---
@@ -379,7 +387,7 @@ def test_a_file_we_cant_read_says_what_failed(store, custom_sources, name, conte
 
 def test_startup_loads_the_catalogs_vectors_and_the_fetcher_only_when_wanted(store, monkeypatch):
     monkeypatch.setenv("OKAERI_FETCH", "0")
-    with TestClient(server.app) as running:
+    with TestClient(server.app, base_url="http://localhost") as running:
         assert running.app.state.refresher is None
         assert len(store.embedded_keys(MODEL)) == len(catalog_texts()) == len(stored_vectors(store))
 
@@ -390,7 +398,7 @@ def test_startup_loads_the_catalogs_vectors_and_the_fetcher_only_when_wanted(sto
 
     monkeypatch.setattr(server.Refresher, "run", run)
     monkeypatch.delenv("OKAERI_FETCH")
-    with TestClient(server.app) as running:
+    with TestClient(server.app, base_url="http://localhost") as running:
         running.patch("/api/settings", json={"following": ["jvns"]})
         assert started == [running.app.state.refresher] and started[0].wake.is_set()  # there's news to fetch
     server.app.state.refresher = None

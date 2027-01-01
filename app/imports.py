@@ -11,7 +11,7 @@ import yaml
 
 from app.fetch import USER_AGENT, clean_text
 
-_LINK = re.compile(r"<link\b[^>]*>", re.I)
+_LINK = re.compile(r"<link\b[^<>]*>", re.I)
 _FEED_TYPE = re.compile(r"""type=["']application/(rss|atom)\+xml""", re.I)
 _HREF = re.compile(r"""href=["']([^"']+)""", re.I)
 

@@ -1,4 +1,5 @@
 import asyncio
+import time
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -6,7 +7,7 @@ import pytest
 
 from app import pages
 from app.embed import MODEL
-from app.pages import Page, describe, describe_stories, parsed, refuse_private
+from app.pages import Page, describe, describe_stories, parsed, read_page, refuse_private
 from app.sources import BY_ID
 from tests.conftest import embed, item
 
@@ -34,6 +35,22 @@ def test_private_addresses_are_refused():
     with pytest.raises(httpx.ConnectError):
         asyncio.run(refuse_private(httpx.Request("GET", "http://127.0.0.1:12362/")))
     asyncio.run(refuse_private(httpx.Request("GET", "http://1.1.1.1/")))
+
+
+@pytest.mark.parametrize("filler", [" ", "<", "&lt;"])
+def test_a_page_made_to_be_slow_is_read_as_fast_as_any(filler):
+    started = time.monotonic()
+    describe(parsed(f'<meta name="description" content="{filler * 200_000}"><p>{filler * 200_000}'), "Title", Page())
+    assert time.monotonic() - started < 5  # it took minutes
+
+
+def test_a_page_that_never_ends_is_given_up_on(monkeypatch):
+    async def forever(client, url):
+        await asyncio.sleep(3600)
+
+    monkeypatch.setattr(pages, "download", forever)
+    monkeypatch.setattr(pages, "PAGE_SECONDS", 0.01)
+    assert asyncio.run(read_page(None, "https://a.com/")).paragraphs == []
 
 
 def test_stories_without_a_summary_get_one_from_their_page(store, monkeypatch):

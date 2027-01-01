@@ -1,7 +1,8 @@
 # Routes
 
 All routes are in `app/server.py`. The pages use them through `web/src/data/local.ts`. Under `/api` everything is JSON.
-A change (anything but GET) from another site is refused (403).
+A change (anything but GET) from another site is refused (403), and so is every request for another name than
+`localhost`, `*.localhost` or `127.0.0.1` (400).
 
 ## Pages
 
