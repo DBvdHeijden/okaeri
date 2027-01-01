@@ -88,6 +88,50 @@ def test_a_topic_shows_its_own_sources(store):
     assert titles("deleted-meanwhile") == []
 
 
+def test_search_goes_by_words_and_by_meaning(store, monkeypatch):
+    seed(store)
+    embed(store, {"simonwillison.net/a": [1, 0, 0], "example.com/news": [0, 1, 0], "arxiv:2610.00001": [0, 0, 1]})
+
+    async def read(texts: list[str]):
+        assert texts == [about_document("paper")]
+        return np.array([[0, 1, 0]], np.float32)
+
+    monkeypatch.setattr(server.topics.live, "embed", read)
+    monkeypatch.setattr(server, "model_downloaded", lambda: True)
+
+    def found(**asked) -> list[str]:
+        answer = client.get("/api/search", params={"text": "paper"} | asked).json()
+        return [s["title"] for s in answer["topics"]["all"]]
+
+    assert found() == ["Forum link", "A paper"]
+    assert found(meaning=False) == found(text="PAP", meaning=False) == ["A paper"]
+    assert found(text="pa", meaning=False) == []
+    monkeypatch.setattr(server, "model_downloaded", lambda: False)
+    assert found() == ["A paper"]
+    client.post(f"/api/stories/{PAPER}/hide", json={"on": True})
+    assert found() == []
+
+
+def test_search_splits_what_it_finds_over_topics_and_history(store, monkeypatch):
+    seed(store)
+    monkeypatch.setattr(server, "model_downloaded", lambda: False)
+    old = item("https://arxiv.org/abs/2601.00001", "An old paper", hours_ago=24 * 50)
+    store.save_fetch("arxiv-cs.lg", [old], None, None)
+    set_topics(topic("Papers", ["arxiv-cs.lg"]), topic("Blogs", ["simonw"]))
+    client.post(f"/api/stories/{PAPER}/opened")
+    client.post(f"/api/stories/{PAPER}/hide", json={"on": True})
+
+    found = client.get("/api/search?text=paper").json()
+    titled = {name: [s["title"] for s in stories] for name, stories in (found["topics"] | found["history"]).items()}
+    assert titled["all"] == titled["Papers"] == ["An old paper"]  # it has left the topic's own list
+    assert titled["Blogs"] == titled["liked"] == []
+    assert titled["opened"] == titled["hidden"] == ["A paper"]
+    assert found["history"]["hidden"][0]["at"] == store.events()[-1].at.isoformat()
+
+    monkeypatch.setattr(server, "FOUND_SIZE", 0)
+    assert client.get("/api/search?text=paper").json()["topics"]["Papers"] == []
+
+
 def test_history_lists_opened_stories_latest_first(store):
     seed(store)
     assert titles("history") == []

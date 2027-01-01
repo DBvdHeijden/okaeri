@@ -25,7 +25,11 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
 | `components/ui/` | shadcn/ui components, copied in and ours to change |
 | `lib/topic-map.ts`, `lib/lorenz.js` | The map and the figure |
 
-- The address holds what's open: `tab` (a topic or `history`), `settings` (a section) and `arrange`.
+- The address holds what's open: `tab` (a topic or `history`), `settings` (a section), `search` and `arrange`.
+- Search (`search-field.tsx`) opens when you point at the magnifying glass, or with `/`. The screen you're on then shows only
+  what it found, best first: the front page, a topic's list and History alike. Clearing it (Escape or the x) brings the
+  screen back as it was. What the model finds replaces what the words find. When that takes longer than 0.4 seconds, the
+  words' stories show first (`lib/search.ts`). How it orders them: [ranking.md](ranking.md#search).
 - A first visit (`guide` is `welcome`) has no cards yet. `loading.tsx` downloads the model while the figure draws itself
   along with it (`lib/drawing.ts` says how far, `lorenz.js` draws). Then come the popups, and the cards once topics are
   picked or skipped. After 30 seconds you can go on while it downloads. When no news of the download comes in, the

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { about, dice, recommended, type Article, type Event } from "../src/data/engine/rank.ts";
+import { search, type Searchable } from "../src/data/engine/search.ts";
 import { place, related } from "../src/data/engine/topics.ts";
 import expected from "./expected.json" with { type: "json" };
 
@@ -30,6 +31,14 @@ test("a topic finds the sources the Python version finds", () => {
 test("a topic lands where the Python version puts it", () => {
   const { x, y } = place(floats(expected.topic), expected.fields.map(floats), expected.ring as [number, number][]);
   assert.ok(Math.hypot(x - expected.placed[0], y - expected.placed[1]) < 1e-3);
+});
+
+test("search finds what the Python version finds, by words alone and with meaning", () => {
+  const find = (text: string, meaning?: Float32Array) => search(text, expected.told as Searchable[], taste.vectors, meaning).map((s) => s.key);
+  for (const [text, found] of Object.entries(expected.searches)) {
+    assert.deepEqual(find(text), found.words, text);
+    assert.deepEqual(find(text, floats(expected.asked)), found.both, text);
+  }
 });
 
 test("the dice are the same for the same text, and spread evenly", () => {

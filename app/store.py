@@ -355,6 +355,24 @@ class Store:
                 groups.setdefault(row[1], []).append(row)
         return _merge(groups, sources)
 
+    def searchable(self, source_ids: Iterable[str], catalog: dict[str, Source]) -> list[Article]:
+        """Every story we still have from these sources, however old, and the ones you opened, liked or hid."""
+        ids = list(source_ids)
+        with self._conn() as db:
+            rows = db.execute(
+                f"""
+                SELECT source_id, key, url, title, summary, discussion_url, published_at, score, comments
+                FROM items
+                WHERE source_id IN ({",".join("?" * len(ids))}) OR key IN (SELECT key FROM events)
+                """,
+                ids,
+            ).fetchall()
+        groups: dict[str, list[tuple]] = {}
+        for row in rows:
+            if row[0] in catalog:
+                groups.setdefault(row[1], []).append(row)
+        return _merge(groups, catalog)
+
 
 def _merge(groups: dict[str, list[tuple]], sources: dict[str, Source]) -> list[Article]:
     """One Article per key from its item rows across sources."""

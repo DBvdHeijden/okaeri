@@ -17,6 +17,7 @@ feeds ──publish_stories.py──▶ stories/*.json ──▶ feeds.ts ──
 | `sample.ts` | Made-up data with the same calls, for working on the interface: `?sample` while developing |
 | `engine/okaeri.ts` | Answers those calls: settings, fetching, embedding, topics |
 | `engine/rank.ts`, `engine/topics.ts` | The same as `app/rank.py` and `app/topics.py` |
+| `engine/search.ts` | The same as `app/search.py` |
 | `engine/store.ts`, `engine/db-worker.ts` | All SQL, and the worker that runs it |
 | `engine/embedder.ts`, `engine/embed-worker.ts` | The model, in a worker that stops after a minute without work |
 | `engine/feeds.ts` | Reads the published stories, and parses the feeds a reader adds |
@@ -36,7 +37,7 @@ database anyway.
 
 ## Ranking in two languages
 
-Change `rank.py` and `rank.ts` together, and `topics.py` and `topics.ts`. Then:
+Change `rank.py` and `rank.ts` together, and so `topics.py` and `topics.ts`, and `search.py` and `search.ts`. Then:
 
 ```sh
 uv run python web/tests/make_expected.py   # what the Python versions make of made-up stories
