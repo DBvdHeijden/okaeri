@@ -64,7 +64,7 @@ export function TopicScreen({ settings, status, topic }: ListProps) {
           style={{ rowGap: ROW_GAP, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: columns > 1 ? `repeat(${rows}, minmax(${ROW_PX}px, 1fr))` : undefined }}
         >
           <AnimatePresence mode="popLayout" initial={false}>
-            {lead && <li key={lead.id} style={columns > 1 ? { gridArea: "span 2 / span 2" } : undefined}><LeadStory story={lead} tall links={settings.links} full /></li>}
+            {lead && <li key={lead.id} style={columns > 1 ? { gridArea: "span 2 / span 2" } : undefined}><LeadStory story={lead} tall links={settings.links} full onPreview={setPreviewing} /></li>}
             {stories.slice(lead ? 1 : 0).map((story, n) => <CardStory key={story.id} story={story} place={n} summary list="topic" links={settings.links} onPreview={setPreviewing} />)}
           </AnimatePresence>
         </ol>

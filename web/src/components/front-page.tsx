@@ -236,7 +236,7 @@ function TopicCard({ card, place, columns, arranging, arrived, topicWith, topicO
       <div inert={arranging} className={cn("flex min-h-0 flex-1 pt-1 pr-2 transition-opacity", fit.tall ? "flex-col" : "gap-10", arranging && "opacity-45")}>
         {lead && (
           <div className={fit.tall ? "pt-3 pb-8" : "flex-1"}>
-            <AnimatePresence mode="wait" initial={false}><LeadStory key={lead.id} story={lead} tall={fit.tall} topic={topic(lead)} links={links} /></AnimatePresence>
+            <AnimatePresence mode="wait" initial={false}><LeadStory key={lead.id} story={lead} tall={fit.tall} topic={topic(lead)} links={links} onPreview={onPreview} /></AnimatePresence>
           </div>
         )}
         <ol
