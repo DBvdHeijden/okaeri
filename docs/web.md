@@ -1,7 +1,8 @@
 # The hosted version
 
-okaeri without a server: ranking, the database and the model run in the reader's browser. It has the same interface as
-the app you install ([frontend.md](frontend.md)). The code behind it is in `web/src/data/engine/`.
+[okaeri.live](https://okaeri.live) is okaeri without a server: ranking, the database and the model run in the reader's
+browser. It has the same interface as the app you install ([frontend.md](frontend.md)). The code behind it is in
+`web/src/data/engine/`.
 
 ```
 feeds ──publish_stories.py──▶ stories/*.json ──▶ feeds.ts ──▶ SQLite (OPFS) ◀── embed-worker.ts (WebGPU)
@@ -56,8 +57,13 @@ cd web && npm install && npm run dev
 ## The model in the browser
 
 Catalog stories come with their vectors. A browser downloads the model (about 160 MB) when the interface asks
-for it (`loadModel`), or else for the first topic or the first feed a reader adds. That needs WebGPU. Without it, likes still teach Recommended about catalog stories, but new
-topics find no sources.
+for it (`loadModel`), or else for the first topic or the first feed a reader adds. That needs WebGPU. Without it, likes
+still teach Recommended about catalog stories, and topics come from a list: the catalog's fields.
+
+## The reader's data
+
+Settings, topics, history and the reader's own feeds are only in that browser. Settings › General exports them to a file
+and restores them from one, also in another browser.
 
 ## Host it
 

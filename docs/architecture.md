@@ -11,7 +11,7 @@ feeds ──fetch.py──▶ SQLite ◀──embed.py (child process)
            server.py (JSON) ──▶ the pages in app/web
 ```
 
-The same pages can also run without a server, with all of this in the browser: see [web.md](web.md).
+The same pages can also run without a server, with all of this in the browser, as on [okaeri.live](https://okaeri.live): see [web.md](web.md).
 
 ## Files
 
@@ -35,7 +35,7 @@ The same pages can also run without a server, with all of this in the browser: s
 | `app/web/` | The pages, built from `web/` with `npm run build:local`. In git, because installs have no Node |
 | `app/static/` | Fonts and icons |
 | `catalog/` | The built-in sources and their vectors |
-| `scripts/` | Tools for maintainers: sample the catalog, search the embeddings, draw the favicon |
+| `scripts/` | Publishes the stories for the hosted version, and tools for maintainers: sample the catalog, search the embeddings, draw the favicon |
 | `tests/` | pytest. `tests/app/test_x.py` tests `app/x.py`. Run with `uv run pytest` |
 
 ## Data
