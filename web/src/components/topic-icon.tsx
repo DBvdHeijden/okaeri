@@ -44,5 +44,5 @@ export function TopicIcon({ topic, className }: { topic: Pick<Topic, "name" | "a
   }, [wanted]);
   const icon = found.get(wanted);
   const Icon = builtin ? BUILTIN[builtin] : (icon && ICONS[icon]) || HashIcon;
-  return <Icon key={icon} aria-hidden className={cn("size-4 shrink-0 text-muted-foreground duration-300 animate-in fade-in-0", className)} />;
+  return <Icon key={icon} aria-hidden className={cn("size-4 shrink-0 text-warm duration-300 animate-in fade-in-0", className)} />;
 }
