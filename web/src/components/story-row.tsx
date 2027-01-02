@@ -42,7 +42,7 @@ export function CardStory({ story, place, summary, topic, list, links, onPreview
         <HoverCardTrigger asChild>
           <div className="flex items-center gap-1.5">
             <div className="min-w-0 flex-1">
-              <a {...link} className={cn(LINK, "line-clamp-2 text-[15px] leading-[1.4] max-[699px]:line-clamp-6", summary && "font-medium")}>{story.title}</a>
+              <a {...link} className={cn(LINK, "line-clamp-2 text-[15px] leading-[1.4] min-[700px]:font-medium max-[699px]:line-clamp-6")}>{story.title}</a>
               {summary && story.summary && <p className="mt-0.5 line-clamp-2 text-sm leading-[1.4] text-muted-foreground">{story.summary}</p>}
               {list ? <Meta story={story} view={view ?? null} target={target} onOpen={open} /> : <CardMeta story={story} topic={topic} target={target} onOpen={open} />}
             </div>
@@ -91,11 +91,15 @@ function Undo({ onClick, children }: { onClick: () => void; children: React.Reac
 
 function CardMeta({ story, topic, target, onOpen }: { story: Story; topic?: string; target: object; onOpen: () => void }) {
   return (
-    <p className={META}>
-      <span className="truncate max-[699px]:whitespace-normal">{topic && `${topic} – `}{story.source}</span>
-      <Dash />{" "}
-      <span className="shrink-0">{ago(story.at)}</span>
-      {counted(story) && <><Dash />{" "}<Counts story={story} target={target} onOpen={onOpen} /></>}
+    <p className={cn(META, "h-[1lh] flex-wrap content-end gap-x-1 overflow-hidden max-[699px]:h-auto")}>
+      {/* Where the line is too short for all of it, it wraps, and only the last line shows: without the topic. */}
+      {topic && <span>{topic} –</span>}{" "}
+      <span className="flex max-w-full min-w-0 gap-1.5 max-[699px]:inline">
+        <span className="truncate max-[699px]:whitespace-normal">{story.source}</span>
+        <Dash />{" "}
+        <span className="shrink-0">{ago(story.at)}</span>
+        {counted(story) && <><Dash />{" "}<Counts story={story} target={target} onOpen={onOpen} /></>}
+      </span>
     </p>
   );
 }

@@ -92,13 +92,14 @@ export const phoneLines = (cardPx: number) => Math.floor((cardPx - FRAME_PX) / P
 export const phoneRows = (lines: number) => `repeat(${lines}, minmax(auto, 1fr))`;
 
 // How a card is filled: the higher it is, the more stories, so it never stretches empty. On a phone (one column) each
-// card has the screen to itself, and no story is bigger than the others.
-export function fitOf({ size: [w, h] }: Card, columns: number, rowPx: number): Fit {
+// card has the screen to itself, and no story is bigger than the others. Elsewhere only All has a big one.
+export function fitOf({ id, size: [w, h] }: Card, columns: number, rowPx: number): Fit {
   if (columns === 1) return { lead: false, tall: false, across: 1, lines: phoneLines(rowPx) };
   const height = h * rowPx + (h - 1) * GAP;
   const inside = height - FRAME_PX;
   const lines = (px: number, each: number) => Math.max(1, Math.round(px / each));
   if (w === 1) return { lead: false, tall: false, across: 1, lines: lines(inside, LINE_PX) };
+  if (id !== "all") return { lead: false, tall: false, across: w, lines: lines(inside, LINE_PX) };
   if (height < TALL_PX) return { lead: true, tall: false, across: w - 1, lines: lines(inside, LINE_PX) };
   return { lead: true, tall: true, across: w, lines: lines(inside - Math.max(240, inside * 0.32), ROOMY_PX) };
 }

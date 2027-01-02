@@ -56,8 +56,8 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
   Titles and sources go on on the next line instead of being cut off.
 - Settings on a phone is one thing at a time: a menu (`?settings=menu`), a section, and in Topics a list and then a topic.
   A plain list of its sources replaces the map, also in the popup: the map is hidden, and still finds them. Arranging is then only an order: a list of the cards' names.
-- All's big story changes every 15 seconds, with the stories already on the card (`useHeadline()`). Not while you're on
-  the card, and not with reduced motion.
+- Only All has a big story; on the other cards every title looks the same. The big one changes every 15
+  seconds, with the stories already on the card (`useHeadline()`). Not while you're on the card, and not with reduced motion.
 - The glass is two layers: the figure is drawn blurred behind every `.glass` element, and `index.css` adds the tint and
   the bright edge. Not `backdrop-filter`: it doesn't blur in every Firefox.
 - The graphics card draws the figure (`lorenz-webgl.js`), about 30 times a second. Without one it stands still
