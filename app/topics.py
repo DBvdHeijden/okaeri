@@ -20,7 +20,7 @@ from app.embed import (
     topic_document,
 )
 from app.models import Source
-from app.sources import BY_ID, ICONS, SOURCES, TOPICS, speaks
+from app.sources import BY_ID, ICONS, SOURCES, TAG_DESCRIPTIONS, TOPICS, speaks
 from app.store import store
 
 # A source is about a topic when it is at least MIN_MATCH close (unrelated ones mostly score below that), at most
@@ -77,7 +77,7 @@ def best_per_field(wanted: list[np.ndarray]) -> list[str]:
     """The closest source of each field that phrases (by their vectors) are in, so All has more than the topics' own
     sources. Not for a single topic: All only shows when it has more than that."""
     vectors = stored_vectors(store())
-    near = {max(TOPICS, key=lambda t: vectors[text_key(topic_document(t))] @ v) for v in wanted}
+    near = {max(TAG_DESCRIPTIONS, key=lambda t: vectors[text_key(topic_document(t))] @ v) for v in wanted}
     keys = {s.id: text_key(source_document(s)) for s in spoken_sources()}
     closeness = {id: max(vectors[key] @ v for v in wanted) for id, key in keys.items() if key in vectors}
     found: dict[str, str] = {}  # "" holds the sources without a field, like Hacker News
