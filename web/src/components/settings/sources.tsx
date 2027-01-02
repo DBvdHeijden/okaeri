@@ -40,7 +40,7 @@ export function Sources({ settings, status }: SectionProps) {
   return (
     <>
       <div className="sticky -top-3 z-10 sm:-top-8 -mx-1 bg-background px-1 py-3">
-        <div className="flex gap-2">
+        <div className="flex gap-2 max-[389px]:flex-col">
           <Input type="search" placeholder="Search, like: space" aria-label="Search sources" value={search} onChange={(e) => setSearch(e.target.value)} />
           <Button variant="outline" aria-expanded={adding} onClick={() => setAdding(!adding)}><PlusIcon /> Add your own</Button>
         </div>
@@ -78,12 +78,12 @@ export function Sources({ settings, status }: SectionProps) {
 
 function SourceRow({ source, on, problem, onFollow }: { source: Source; on: boolean; problem?: string; onFollow: (on: boolean) => void }) {
   return (
-    <li className="flex min-h-11 items-center gap-3" title={source.description}>
-      <label htmlFor={`follow-${source.id}`} className="flex min-w-0 flex-1 items-baseline gap-2 py-2">
-        <span className="truncate">{source.name}</span>
-        <span className="shrink-[99] truncate font-mono text-xs text-muted-foreground">{source.site}</span>
+    <li className="flex min-h-11 items-center gap-3 max-sm:flex-wrap max-sm:gap-y-0" title={source.description}>
+      <label htmlFor={`follow-${source.id}`} className="flex min-w-0 flex-1 items-baseline gap-2 py-2 max-sm:block">
+        <span className="truncate max-sm:block max-sm:whitespace-normal">{source.name}</span>
+        <span className="shrink-[99] truncate font-mono text-xs text-muted-foreground max-sm:block max-sm:wrap-anywhere max-sm:whitespace-normal">{source.site}</span>
       </label>
-      {problem && on && <span title={problem} className="flex max-w-1/2 items-center gap-1 text-xs text-destructive"><TriangleAlertIcon className="size-3.5 shrink-0" /> <span className="truncate">{problem}</span></span>}
+      {problem && on && <span title={problem} className="flex max-w-1/2 items-center gap-1 text-xs text-destructive max-sm:order-last max-sm:w-full max-sm:max-w-none max-sm:pb-2"><TriangleAlertIcon className="size-3.5 shrink-0" /> <span className="truncate max-sm:whitespace-normal">{problem}</span></span>}
       {source.custom && <Button variant="ghost" size="sm" className="text-muted-foreground" aria-label={`Remove ${source.name}`} onClick={() => okaeri.removeFeed(source.id)}>Remove</Button>}
       <Switch id={`follow-${source.id}`} checked={on} onCheckedChange={onFollow} />
     </li>
@@ -117,8 +117,8 @@ function AddFeed({ onClose }: { onClose: () => void }) {
 
   return (
     <form className="mt-3 grid gap-3 rounded-lg border p-4 duration-200 animate-in fade-in-0 slide-in-from-top-1" onSubmit={(e) => { e.preventDefault(); if (found) add(); else find(); }}>
-      <div className="flex gap-2">
-        <Input
+      <div className="flex gap-2 max-sm:flex-col">
+        <Input className="max-[359px]:placeholder:text-sm"
           autoFocus required inputMode="url" placeholder="A site or its feed, like: example.com" aria-label="The address of a site or its feed"
           value={address} onChange={(e) => { setAddress(e.target.value); setFound(null); setNotice(""); }}
         />

@@ -1,6 +1,7 @@
 import { ArrowLeftIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useRoom } from "@/components/front-page";
 import { Actions, Screen } from "@/components/screen";
 import { SortMenu } from "@/components/sort-menu";
 import { CardStory, LeadStory } from "@/components/story-row";
@@ -8,8 +9,10 @@ import { TopicIcon } from "@/components/topic-icon";
 import { Button } from "@/components/ui/button";
 import { type HistoryView, okaeri, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
 import { openTab } from "@/lib/address";
+import { phoneLines, phoneRows } from "@/lib/front-page";
 import { useKeys } from "@/lib/keys";
 import type { Search } from "@/lib/search";
+import { SWIPED, SWIPER, swiperPx, useSwipe } from "@/lib/swipe";
 import { topicsOf } from "@/lib/topics";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +34,11 @@ export function TopicScreen({ settings, status, topic, search }: ListProps) {
   const shown = search ? (search.topics[topic.id] ?? []) : all;
   const [previewing, setPreviewing] = useState(false);
   const list = useRef<HTMLOListElement>(null);
-  const { columns, rows } = usePageSize(list);
+  const card = useRef<HTMLElement>(null);
+  const { columns: across, room } = useRoom(card);
+  const phone = across === 1;
+  const { columns, rows } = usePageSize(list, phone);
+  const [refreshed, setRefreshed] = useState(0); // how often
   // The first story is a big one, as wide and as high as two. Not on a phone.
   const full = columns * rows, first = columns > 1 ? full - 3 : full;
   const pages = 1 + Math.ceil(Math.max(0, shown.length - first) / full);
@@ -42,47 +49,97 @@ export function TopicScreen({ settings, status, topic, search }: ListProps) {
   const lead = page || columns === 1 ? null : stories[0];
   const turn = (to: number) => { if (to >= 0 && to < pages) { setPage({ "": asked[""] ?? 0, [text]: to }); scrollTo(0, 0); } };
   useKeys({ ArrowLeft: () => turn(page - 1), ArrowRight: () => turn(page + 1) });
+  const back = <Back settings={settings} here={topic} className="-ml-3 mr-0.5" />;
+  const sort = !search && (
+    <SortMenu topic={topic}>
+      <Button variant="ghost" size="sm" aria-label={`Sorted by ${topic.sort}`} className="group -mr-2.5 gap-1 font-mono text-[13px] font-normal text-muted-foreground">
+        {topic.sort}
+        <ChevronDownIcon className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+      </Button>
+    </SortMenu>
+  );
+  const empty = (search || fresh) && !shown.length && <p className="py-3 text-muted-foreground" role="status">{search ? "Nothing found." : emptyWords(topic, status)}</p>;
   return (
     <Screen
       settings={settings} dimmed={previewing}
       actions={(
         <Actions settings={settings} status={status}>
-          {!search && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { refresh(); turn(0); }}>Refresh</Button>}
+          {!search && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { refresh(); turn(0); setRefreshed(refreshed + 1); }}>Refresh</Button>}
         </Actions>
       )}
     >
-      <ListCard
-        topic={topic} name={topic.name} className="mb-5 flex-1" back={<Back settings={settings} here={topic} className="-ml-3 mr-0.5" />}
-        action={!search && (
-          <SortMenu topic={topic}>
-            <Button variant="ghost" size="sm" aria-label={`Sorted by ${topic.sort}`} className="group -mr-2.5 gap-1 font-mono text-[13px] font-normal text-muted-foreground">
-              {topic.sort}
-              <ChevronDownIcon className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180" />
-            </Button>
-          </SortMenu>
-        )}
-      >
-        {(search || fresh) && !shown.length && <p className="py-3 text-muted-foreground" role="status">{search ? "Nothing found." : emptyWords(topic, status)}</p>}
-        <ol
-          key={page} ref={list} className="grid flex-1 gap-x-10 pt-3"
-          style={{ rowGap: ROW_GAP, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: columns > 1 ? `repeat(${rows}, minmax(${ROW_PX}px, 1fr))` : undefined }}
-        >
-          <AnimatePresence mode="popLayout" initial={false}>
-            {lead && <li key={lead.id} style={{ gridArea: "span 2 / span 2" }}><LeadStory story={lead} tall links={settings.links} full onPreview={setPreviewing} /></li>}
-            {stories.slice(lead ? 1 : 0).map((story, n) => <CardStory key={story.id} story={story} place={n} summary list="topic" links={settings.links} onPreview={setPreviewing} />)}
-          </AnimatePresence>
-        </ol>
-        <div className="flex h-14 shrink-0 items-center justify-center gap-1 text-muted-foreground">
-          {pages > 1 && (
-            <>
-              <Button variant="ghost" size="icon" aria-label="Previous page" disabled={!page} onClick={() => turn(page - 1)}><ChevronLeftIcon /></Button>
-              <span className="min-w-14 text-center font-mono text-xs" role="status">{page + 1} of {pages}</span>
-              <Button variant="ghost" size="icon" aria-label="Next page" disabled={page === pages - 1} onClick={() => turn(page + 1)}><ChevronRightIcon /></Button>
-            </>
-          )}
+      {phone ? (
+        <div ref={card as React.RefObject<HTMLDivElement>}>
+          <PhonePages topic={topic} back={back} action={sort} stories={shown} startOver={`${text} ${refreshed}`} height={room} links={settings.links} onPreview={setPreviewing}>{empty}</PhonePages>
         </div>
-      </ListCard>
+      ) : (
+        <ListCard ref={card} topic={topic} name={topic.name} className="mb-5 flex-1" back={back} action={sort}>
+          {empty}
+          <ol
+            key={page} ref={list} className="grid flex-1 gap-x-10 pt-3"
+            style={{ rowGap: ROW_GAP, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: columns > 1 ? `repeat(${rows}, minmax(${ROW_PX}px, 1fr))` : undefined }}
+          >
+            <AnimatePresence mode="popLayout" initial={false}>
+              {lead && <li key={lead.id} style={{ gridArea: "span 2 / span 2" }}><LeadStory story={lead} tall links={settings.links} full onPreview={setPreviewing} /></li>}
+              {stories.slice(lead ? 1 : 0).map((story, n) => <CardStory key={story.id} story={story} place={n} summary list="topic" links={settings.links} onPreview={setPreviewing} />)}
+            </AnimatePresence>
+          </ol>
+          <div className="flex h-14 shrink-0 items-center justify-center gap-1 text-muted-foreground">
+            {pages > 1 && (
+              <>
+                <Button variant="ghost" size="icon" aria-label="Previous page" disabled={!page} onClick={() => turn(page - 1)}><ChevronLeftIcon /></Button>
+                <span className="min-w-14 text-center font-mono text-xs" role="status">{page + 1} of {pages}</span>
+                <Button variant="ghost" size="icon" aria-label="Next page" disabled={page === pages - 1} onClick={() => turn(page + 1)}><ChevronRightIcon /></Button>
+              </>
+            )}
+          </div>
+        </ListCard>
+      )}
     </Screen>
+  );
+}
+
+interface PhonePagesProps {
+  topic: Topic;
+  back: React.ReactNode;
+  action: React.ReactNode;
+  stories: Story[];
+  startOver: string; // at the first page, when this changes
+  height: number; // of a card
+  links: Settings["links"];
+  onPreview: (open: boolean) => void;
+  children: React.ReactNode; // what it says without stories
+}
+
+// On a phone the pages are cards too, like the front page's: you swipe to the next.
+function PhonePages({ topic, back, action, stories, startOver, height, links, onPreview, children }: PhonePagesProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const { at, swipeTo, onScroll } = useSwipe(box);
+  const first = useEffectEvent(() => { swipeTo(0); });
+  useLayoutEffect(() => { first(); }, [startOver]);
+  const lines = phoneLines(height), pages = Math.max(1, Math.ceil(stories.length / lines));
+  return (
+    <>
+      <div ref={box} className={SWIPER} style={{ height: swiperPx(height) }} onScroll={onScroll}>
+        {Array.from({ length: pages }, (_, page) => (Math.abs(page - at) > 2 ? <div key={page} className={SWIPED} /> : (
+          <ListCard key={page} topic={topic} name={topic.name} className={cn(SWIPED, "pb-4")} back={back} action={action}>
+            {children}
+            <ol className="grid min-h-0 flex-1 pt-1" style={{ gridTemplateRows: phoneRows(lines) }}>
+              <AnimatePresence mode="popLayout" initial={false}>
+                {stories.slice(page * lines, (page + 1) * lines).map((story, n) => <CardStory key={story.id} story={story} place={n} summary={false} list="topic" links={links} onPreview={onPreview} />)}
+              </AnimatePresence>
+            </ol>
+          </ListCard>
+        )))}
+      </div>
+      {pages > 1 && (
+        <nav aria-label="Pages" className="relative -mt-7 flex h-7 items-center justify-center gap-1 text-muted-foreground">
+          <Button variant="ghost" size="icon-sm" aria-label="Previous page" disabled={!at} onClick={() => swipeTo(at - 1, "smooth")}><ChevronLeftIcon /></Button>
+          <span className="min-w-14 text-center font-mono text-xs" role="status">{at + 1} of {pages}</span>
+          <Button variant="ghost" size="icon-sm" aria-label="Next page" disabled={at === pages - 1} onClick={() => swipeTo(at + 1, "smooth")}><ChevronRightIcon /></Button>
+        </nav>
+      )}
+    </>
   );
 }
 
@@ -140,12 +197,12 @@ function HistoryCard({ id, name, empty, stories, links, onPreview }: HistoryCard
   );
 }
 
-function ListCard({ topic, name, back, action, className, children }: { topic?: Topic; name: string; back?: React.ReactNode; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
+function ListCard({ ref, topic, name, back, action, className, children }: { ref?: React.Ref<HTMLElement>; topic?: Topic; name: string; back?: React.ReactNode; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
-    <section aria-label={name} className={cn("glass flex min-h-0 min-w-0 flex-col pt-3 pr-6 pl-6", className)}>
-      <div className="flex h-9 shrink-0 items-center justify-between">
+    <section ref={ref} aria-label={name} className={cn("glass flex min-h-0 min-w-0 flex-col pt-3 pr-6 pl-6", className)}>
+      <div className="flex min-h-9 shrink-0 items-center justify-between">
         {back}
-        <h2 className="mr-auto flex min-w-0 items-center gap-2 text-sm font-semibold">{topic && <TopicIcon topic={topic} />}<span className="truncate">{name}</span></h2>
+        <h2 className="mr-auto flex min-w-0 items-center gap-2 text-sm font-semibold">{topic && <TopicIcon topic={topic} />}<span className="truncate max-[699px]:leading-[18px] max-[699px]:whitespace-normal">{name}</span></h2>
         {action}
       </div>
       {children}
@@ -166,10 +223,11 @@ function Back({ settings, here, named, className }: { settings: Settings; here: 
   );
 }
 
-// What fits in the window. In a small one, or on a phone, a page scrolls a little.
-function usePageSize(list: React.RefObject<HTMLOListElement | null>) {
+// What fits in the window. In a small one a page scrolls a little. On a phone there is no such list.
+function usePageSize(list: React.RefObject<HTMLOListElement | null>, phone: boolean) {
   const [size, setSize] = useState({ columns: 3, rows: 5 });
   useLayoutEffect(() => {
+    if (phone) return;
     const measure = () => {
       const columns = innerWidth >= 1280 ? 3 : innerWidth >= 768 ? 2 : 1;
       const room = innerHeight - list.current!.getBoundingClientRect().top - scrollY - FOOT_PX;
@@ -178,7 +236,7 @@ function usePageSize(list: React.RefObject<HTMLOListElement | null>) {
     measure();
     addEventListener("resize", measure);
     return () => removeEventListener("resize", measure);
-  }, [list]);
+  }, [list, phone]);
   return size;
 }
 

@@ -264,7 +264,8 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
   }
 
   function frame(now: number) {
-    if (gone || (REDUCED && now > calmAt)) return void (moving = false);
+    // On a phone it only looks for sources: the map itself isn't there.
+    if (gone || !map.clientWidth || (REDUCED && now > calmAt)) return void (moving = false);
     const life = Math.min(1, Math.max(0, (calmAt - now) / SETTLE_MS)), t = now / 1000;
     // In 60ths of a second, so a 120 Hz screen doesn't play it twice as fast; a long pause doesn't make it jump.
     const step = Math.min(Math.max((now - last) / (1000 / 60), 0), 2);

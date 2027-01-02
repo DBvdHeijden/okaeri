@@ -29,7 +29,7 @@ const FRAME_PX = 64; // a card's name and padding
 const TALL_PX = 420; // from this height the big story goes above the others instead of beside them
 const LINE_PX = 96; // about what a story takes, with air around it; they share the card's height equally
 const ROOMY_PX = 140; // the same under a big story, where there's room for summaries
-const PHONE_LINE_PX = 88; // on a phone
+const PHONE_LINE_PX = 106; // on a phone, where a title may take four lines
 const MAX_ROWS = 4;
 
 const KEY = "okaeri.front-page";
@@ -86,10 +86,15 @@ export interface Fit {
   lines: number;
 }
 
+// How many stories a card on a phone has.
+export const phoneLines = (cardPx: number) => Math.floor((cardPx - FRAME_PX) / PHONE_LINE_PX);
+// A long title takes room from the short ones.
+export const phoneRows = (lines: number) => `repeat(${lines}, minmax(auto, 1fr))`;
+
 // How a card is filled: the higher it is, the more stories, so it never stretches empty. On a phone (one column) each
 // card has the screen to itself, and no story is bigger than the others.
 export function fitOf({ size: [w, h] }: Card, columns: number, rowPx: number): Fit {
-  if (columns === 1) return { lead: false, tall: false, across: 1, lines: Math.floor((rowPx - FRAME_PX) / PHONE_LINE_PX) };
+  if (columns === 1) return { lead: false, tall: false, across: 1, lines: phoneLines(rowPx) };
   const height = h * rowPx + (h - 1) * GAP;
   const inside = height - FRAME_PX;
   const lines = (px: number, each: number) => Math.max(1, Math.round(px / each));
