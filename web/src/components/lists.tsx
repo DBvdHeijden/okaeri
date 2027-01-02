@@ -54,7 +54,7 @@ export function TopicScreen({ settings, status, topic, search }: ListProps) {
   useKeys({ ArrowLeft: () => turn(page - 1), ArrowRight: () => turn(page + 1) });
   const back = <Back settings={settings} here={topic} className="-ml-3 mr-0.5" />;
   const sort = !search && (
-    <SortMenu topic={topic}>
+    <SortMenu topic={topic} onOpen={setPreviewing}>
       <Button variant="ghost" size="sm" aria-label={`Sorted by ${topic.sort}`} className="group -mr-2.5 gap-1 font-mono text-[13px] font-normal text-muted-foreground">
         {topic.sort}
         <ChevronDownIcon className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180" />
