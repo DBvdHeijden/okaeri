@@ -2,6 +2,6 @@
 import { okaeri } from "./okaeri";
 
 export { okaeri };
-export { useLive } from "./use-live";
+export { rankingNow, useLive } from "./use-live";
 export * from "./types";
 export { FIELDS, LANGUAGES, MAX_TOPICS, MEDIA } from "./catalog";

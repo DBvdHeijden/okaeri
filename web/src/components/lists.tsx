@@ -7,7 +7,7 @@ import { SortMenu } from "@/components/sort-menu";
 import { CardStory, LeadStory } from "@/components/story-row";
 import { TopicIcon } from "@/components/topic-icon";
 import { Button } from "@/components/ui/button";
-import { type HistoryView, okaeri, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
+import { type HistoryView, okaeri, rankingNow, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
 import { openTab } from "@/lib/address";
 import { phoneLines, phoneRows } from "@/lib/front-page";
 import { useKeys } from "@/lib/keys";
@@ -29,8 +29,13 @@ interface ListProps {
 
 // Everything in one topic, on one card, a page at a time.
 export function TopicScreen({ settings, status, topic, search }: ListProps) {
-  const fresh = useLive(["stories"], () => okaeri.stories(topic.id));
-  const { shown: all, refresh } = useSteadyOrder(fresh);
+  const fresh = useLive(["stories"], async () => ({ ranking: await rankingNow(), stories: await okaeri.stories(topic.id) }));
+  const [asked, setPage] = useState<Record<string, number>>({}); // by what you search for: another search starts at the first page
+  const [refreshed, setRefreshed] = useState(0); // how often
+  const { shown: all, refresh } = useSteadyOrder(fresh, () => {
+    setPage({ ...asked, "": 0 });
+    setRefreshed(refreshed + 1);
+  });
   const shown = search ? (search.topics[topic.id] ?? []) : all;
   const [previewing, setPreviewing] = useState(false);
   const list = useRef<HTMLOListElement>(null);
@@ -38,12 +43,10 @@ export function TopicScreen({ settings, status, topic, search }: ListProps) {
   const { columns: across, room } = useRoom(card);
   const phone = across === 1;
   const { columns, rows } = usePageSize(list, phone);
-  const [refreshed, setRefreshed] = useState(0); // how often
   // The first story is a big one, as wide and as high as two. Not on a phone.
   const full = columns * rows, first = columns > 1 ? full - 3 : full;
   const pages = 1 + Math.ceil(Math.max(0, shown.length - first) / full);
   const text = search?.text ?? "";
-  const [asked, setPage] = useState<Record<string, number>>({}); // by what you search for: another search starts at the first page
   const page = Math.min(asked[text] ?? 0, pages - 1);
   const stories = page ? shown.slice(first + (page - 1) * full, first + page * full) : shown.slice(0, first);
   const lead = page || columns === 1 ? null : stories[0];
@@ -255,15 +258,19 @@ function useBatches() {
 }
 
 // Stories come in, and a like changes the ranking, while you're reading. The list keeps the order you first saw:
-// one you hide goes (and comes back in its place), new ones wait for a refresh.
-function useSteadyOrder(fresh: Story[] | undefined) {
-  const [order, setOrder] = useState<string[]>();
-  if (fresh?.length && !order) setOrder(fresh.map((s) => s.id));
-  if (!fresh || !order) return { shown: fresh ?? [], refresh: () => {} };
-  const byId = new Map(fresh.map((s) => [s.id, s]));
+// one you hide goes (and comes back in its place), new ones wait for a refresh. Moving a dial gives a new order at once.
+function useSteadyOrder(fresh: { ranking: string; stories: Story[] } | undefined, onNewRanking: () => void) {
+  const [order, setOrder] = useState<{ ranking: string; ids: string[] }>();
+  const take = ({ ranking, stories }: { ranking: string; stories: Story[] }) => setOrder({ ranking, ids: stories.map((s) => s.id) });
+  if (fresh && order && fresh.ranking !== order.ranking) {
+    take(fresh);
+    onNewRanking();
+  } else if (fresh?.stories.length && !order) take(fresh);
+  if (!fresh || !order) return { shown: fresh?.stories ?? [], refresh: () => {} };
+  const byId = new Map(fresh.stories.map((s) => [s.id, s]));
   return {
-    shown: order.flatMap((id) => byId.get(id) ?? []),
-    refresh: () => setOrder(fresh.map((s) => s.id)),
+    shown: order.ids.flatMap((id) => byId.get(id) ?? []),
+    refresh: () => take(fresh),
   };
 }
 

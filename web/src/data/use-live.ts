@@ -23,3 +23,6 @@ export function useLive<T>(changes: Change[], load: () => Promise<T>, key = ""):
   }, [key]);
   return value?.key === key ? value.loaded : undefined;
 }
+
+// The dials as they are, to load along with stories: when they differ from last time, the order should too.
+export const rankingNow = async () => JSON.stringify((await okaeri.settings()).ranking);

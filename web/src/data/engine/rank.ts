@@ -39,6 +39,9 @@ export function latest<A extends Article>(articles: A[], events: Event[]): A[] {
   return articles.filter((a) => !hidden.has(a.key)).sort((a, b) => b.publishedAt - a.publishedAt);
 }
 
+// What a dial counts for: 0 at 0, 0.5 in the middle and 4 at 1.
+const weight = (dial: number) => (2 * dial) ** 3 / 2;
+
 export interface Taste {
   weights: Weights;
   halfLifeDays: Record<Medium, number>;
@@ -50,7 +53,8 @@ export interface Taste {
 }
 
 export function recommended<A extends Article>(articles: A[], events: Event[], taste: Taste): A[] {
-  const { weights: w, vectors, topic } = taste;
+  const { vectors, topic } = taste;
+  const w = Object.fromEntries(Object.entries(taste.weights).map(([name, dial]) => [name, weight(dial)])) as unknown as Weights;
   const newest = latest(articles, events);
   const liked = new Set([...events.filter((e) => e.type === "click").map((e) => e.key), ...switchedOn(events, "seed", "unseed").keys()]);
   const hidden = new Set(switchedOn(events, "hide", "unhide").keys());

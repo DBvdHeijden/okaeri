@@ -23,7 +23,7 @@ Each story gets five signals, each from 0 to 1.
 
 - Uses the story embeddings (EmbeddingGemma, run locally).
 - The 5 rated stories most like a story vote on it. Opened or liked is a vote for. Hidden is a vote against.
-- The Unlike dial sets what a hide counts: at 0.5 as much as a like, at 1 twice as much, at 0 nothing.
+- The Unlike dial sets what a hide counts: at 0.5 as much as a like, at 1 eight times as much, at 0 nothing.
 - **Closer ones count more.** Some stories are close to everything, so what counts is how much closer a story is to
   the rated one than the other stories in the list are. Up to one standard deviation closer than average it counts for
   nothing, from three it counts in full.
@@ -32,7 +32,7 @@ Each story gets five signals, each from 0 to 1.
 
 ```
 counts = (closeness in standard deviations − 1) / 2, from 0 to 1
-vote   = (for + 0.3) / (for + 2·Unlike·against + 0.6)
+vote   = (for + 0.3) / (for + 2·w_hidden·against + 0.6)
 ```
 
 ### Source
@@ -67,10 +67,12 @@ wanted = (0.75·like + 0.25·source)·w_like + popular·w_popular + 0.2·random�
 score  = wanted × fresh^(2·w_fresh)
 ```
 
+Each `w` comes from a dial: `w = (2·dial)³ / 2`. That is 0 at 0, 0.5 in the middle and 4 at 1.
+
 - **Wanted**: relevance and popularity add up. Hides count inside relevance, through the vote.
-- **Time multiplies.** At Fresh 0.5 a story loses half its score every half-life. At 1 it fades twice as fast. At
-  0 age does not count.
-- **Chance breaks near-ties.** It counts for at most a fifth of what Like does.
+- **Time multiplies.** At Fresh 0.5 a story loses half its score every half-life. At 1 it fades eight times as
+  fast. At 0 age does not count.
+- **Chance breaks near-ties.** With both dials in the middle it counts for a fifth of what Like does.
 
 - **A source's next story counts less.** Best first, a source's second story keeps four fifths of its score, its third
   two thirds, its fourth four sevenths: `score / (1 + 0.25·stories of that source above it)`.
@@ -100,8 +102,8 @@ Both **start from phrases**: a topic from its own, All from those of every topic
 
 ## The dials
 
-The dials in Settings › Ranking are the weights. Each goes from 0 to 1 in steps of 0.1 and starts at 0.5. They
-change only when you move them.
+The dials in Settings › Ranking set the weights. Each goes from 0 to 1 in steps of 0.1 and starts at 0.5. They
+change only when you move them, and then every list takes its new order at once.
 
 | Dial | Weight | At 0 |
 |---|---|---|
@@ -141,6 +143,8 @@ hid. A list has the best 50. Stories you hid are only in History.
   Counting the 5 neighbours equally has the opposite flaw: if you never hide, every story gets the same vote.
 - **A vote, not the nearest rated story.** With closeness compared like this, the two do about as well. But with one
   story, a single stray hide decides for everything near it.
+- **The dials are not a straight line.** When they were, moving one from the middle to 1 changed about 3 of the 20
+  stories at the top. Now it changes 4 to 10, and the middle is the same as before.
 - **The dials do not learn from clicks.** You click what is shown at the top, so learning from clicks would learn
   the ranking back. Your taste still updates: the vote is recomputed every time stories are read.
 

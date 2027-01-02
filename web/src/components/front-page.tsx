@@ -6,7 +6,7 @@ import { SortMenu } from "@/components/sort-menu";
 import { CardStory, LeadStory } from "@/components/story-row";
 import { TopicIcon } from "@/components/topic-icon";
 import { Button } from "@/components/ui/button";
-import { okaeri, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
+import { okaeri, rankingNow, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
 import { go, openTab, useAddress } from "@/lib/address";
 import {
   type Card, clampSize, dealPage, type Dealt, DEFAULT_LAYOUT, GAP, inOrder, type Layout, moved, phoneRows, type Preset, rowsOf, savedLayout, saveLayout, type Size, sizesOf,
@@ -44,7 +44,7 @@ export function FrontPage({ settings, status, topics, search }: FrontPageProps) 
   const [turnedIn, setTurnedIn] = useState<Record<string, Record<string, string[]>>>({}); // what you search for -> topic id -> stories turned past
   const turned = turnedIn[text] ?? {};
   const setTurned = (next: Record<string, string[]>) => setTurnedIn((all) => ({ "": all[""] ?? {}, [text]: next }));
-  const { lists: all, refresh: nextLists } = useSteadyLists(topics);
+  const { lists: all, refresh: nextLists } = useSteadyLists(topics, () => setTurnedIn({}));
   const lists = found ? Object.fromEntries(topics.map((t) => [t.id, found.topics[t.id] ?? []])) : all;
 
   const change = (next: Layout) => { setLayout(next); saveLayout(next); setTurned({}); };
@@ -324,16 +324,24 @@ function useHeadline(stories: Story[], live: boolean, card: React.RefObject<HTML
 
 // Each topic's stories in the order you first saw them, as in lists.tsx: hidden ones go and come back in place, and new
 // ones wait for a refresh. With nothing new, a refresh leaves out what the page showed. A source's very first stories
-// don't wait: after you add topics, what the quickest sources brought would stay the whole page.
-function useSteadyLists(topics: Topic[]) {
+// don't wait: after you add topics, what the quickest sources brought would stay the whole page. Nor does a new ranking.
+function useSteadyLists(topics: Topic[], onNewRanking: () => void) {
   const key = topics.map((t) => [t.id, t.sort, ...t.sources].join(" ")).join("|");
-  const fresh = useLive(["stories"], async () => Object.fromEntries(await Promise.all(topics.map(async (t) => [t.id, await okaeri.stories(t.id)] as const))), key);
-  const [order, setOrder] = useState<{ key: string; ids: Record<string, string[]>; sources: Set<string> }>();
+  const loaded = useLive(["stories"], async () => ({
+    ranking: await rankingNow(),
+    lists: Object.fromEntries(await Promise.all(topics.map(async (t) => [t.id, await okaeri.stories(t.id)] as const))),
+  }), key);
+  const fresh = loaded?.lists, ranking = loaded?.ranking;
+  const [order, setOrder] = useState<{ key: string; ranking?: string; ids: Record<string, string[]>; sources: Set<string> }>();
   const [seen, setSeen] = useState(new Set<string>());
   const idsOf = (lists: Record<string, Story[]>) => Object.fromEntries(Object.entries(lists).map(([id, stories]) => [id, stories.map((s) => s.id)]));
   const sourcesOf = (lists: Record<string, Story[]>) => new Set(Object.values(lists).flat().map((s) => s.source));
-  const take = (lists: Record<string, Story[]>) => setOrder({ key, ids: idsOf(lists), sources: sourcesOf(lists) });
-  if (fresh && (order?.key === key ? [...sourcesOf(fresh)].some((source) => !order.sources.has(source)) : Object.values(fresh).some((stories) => stories.length))) take(fresh);
+  const take = (lists: Record<string, Story[]>) => setOrder({ key, ranking, ids: idsOf(lists), sources: sourcesOf(lists) });
+  if (fresh && order && order.ranking !== ranking) {
+    take(fresh);
+    setSeen(new Set());
+    onNewRanking();
+  } else if (fresh && (order?.key === key ? [...sourcesOf(fresh)].some((source) => !order.sources.has(source)) : Object.values(fresh).some((stories) => stories.length))) take(fresh);
   if (!fresh || order?.key !== key) return { lists: fresh, refresh: () => {} };
 
   const lists: Record<string, Story[]> = {};

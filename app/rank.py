@@ -39,7 +39,7 @@ def rank(
         return newest
     vectors, rated = vectors or {}, (rated or {}) | {a.key: a for a in articles}
     liked = {e.key for e in events if e.type == "click"} | switched_on(events, "seed", "unseed").keys()
-    w = settings["ranking"]
+    w = {name: weight(dial) for name, dial in settings["ranking"].items()}
     like = vote(newest, [k for k in liked if k in vectors], [k for k in hidden if k in vectors], vectors, w["hidden"])
     if len(phrases):
         # A topic starts from what it's about; each story you rate hands some of that over to the vote.
@@ -48,12 +48,18 @@ def rank(
     source = affinity(newest, [rated[k] for k in liked if k in rated], [rated[k] for k in hidden if k in rated])
     like = (1 - SOURCE) * like + SOURCE * source
     wanted = w["like"] * like + w["popular"] * popularity(newest) + CHANCE * w["random"] * chance(newest)
-    # Fresh 0.5 fades a story by half every half-life of its medium; 1 twice as fast, 0 not at all.
+    # Fresh 0.5 fades a story by half every half-life of its medium; 1 eight times as fast, 0 not at all.
     score = spread(newest, wanted * freshness(newest) ** (2 * w["fresh"]))
     return [newest[i] for i in np.argsort(-score, kind="stable")]  # stable: equal scores stay newest first
 
 
-# Chance only breaks near-ties: at full Surprise it counts a fifth of what a full Like does. Spread over 0..1
+def weight(dial: float) -> float:
+    """What a dial counts for: 0 at 0, 0.5 in the middle and 4 at 1. In a straight line from 0 to 1, moving a dial
+    changed only 2 or 3 of the 20 stories at the top."""
+    return (2 * dial) ** 3 / 2
+
+
+# Chance only breaks near-ties: with both dials in the middle it counts a fifth of what Like does. Spread over 0..1
 # like the other signals, it used to decide much of the top of the page by itself.
 CHANCE = 0.2
 
@@ -86,9 +92,9 @@ def percentile(values: np.ndarray) -> np.ndarray:
 def vote(
     articles: list[Article], liked: list[str], hidden: list[str], vectors: dict[str, np.ndarray], hide_weight: float
 ) -> np.ndarray:
-    """The share of its NEIGHBOURS nearest rated stories you liked rather than hid, closer ones counting more. At Unlike
-    0.5 a hide counts as much as a like; 1 twice as much, 0 not at all. With nothing rated near it, or no vector yet, a
-    story is a neutral 0.5."""
+    """The share of its NEIGHBOURS nearest rated stories you liked rather than hid, closer ones counting more. At a
+    hide_weight of 0.5 a hide counts as much as a like. With nothing rated near it, or no vector yet, a story is a
+    neutral 0.5."""
     out = np.full(len(articles), 0.5)
     keys = liked + hidden
     embedded = [i for i, a in enumerate(articles) if a.key in vectors]
