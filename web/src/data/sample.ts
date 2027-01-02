@@ -43,7 +43,7 @@ if (!FIRST_VISIT) {
 
 let status: Status = {
   access: "ready",
-  model: scene === "downloading" ? { state: "downloading", progress: 0.08 } : FIRST_VISIT ? { state: "waiting", progress: 0 } : { state: "ready", progress: 1 },
+  model: scene === "downloading" ? { state: "downloading", progress: 0.08 } : FIRST_VISIT ? { state: "waiting", progress: 0, step: "tokenizer" } : { state: "ready", progress: 1 },
   toEmbed: scene === "downloading" ? 214 : 0,
   fetching: false,
   feedErrors: { [settings.following[1]]: "The site didn't answer." },
@@ -180,7 +180,8 @@ export const okaeri: Okaeri = {
     if (scene === "unsupported") return model("unsupported", 0);
     for (let progress = 0; progress < 1; progress += (0.008 + Math.random() * 0.016) / (scene === "slow" ? 10 : 1)) {
       if (failing && progress > 0.5) return model("failed", 0);
-      model("downloading", progress);
+      status = { ...status, model: { state: "downloading", progress, step: progress < 0.16 ? "tokenizer" : undefined } };
+      changed("status");
       await wait(300);
     }
     model("downloading", 1);

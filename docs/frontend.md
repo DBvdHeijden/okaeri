@@ -33,8 +33,8 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
   words' stories show first (`lib/search.ts`). How it orders them: [ranking.md](ranking.md#search).
 - A first visit (`guide` is `welcome`) has no cards yet. `loading.tsx` downloads the model while the figure draws itself
   along with it (`lib/drawing.ts` says how far, `lorenz.js` draws). Then come the popups, and the cards once topics are
-  picked or skipped. After 30 seconds you can go on while it downloads. When no news of the download comes in, the
-  figure and the percentage go on a little.
+  picked or skipped. It names each step: the tokenizer, the model, starting it. After 30 seconds
+  you can go on meanwhile. When no news of the download comes in, the figure goes on a little.
 - A topic has a title, which is only a label, and `about`: words or sentences that find its sources (`topic-text.tsx`).
   You write it as a note, a title and lines under it, and its sources come in when you stop typing for a moment. While
   there are no lines, the title finds them.

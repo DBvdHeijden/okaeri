@@ -65,7 +65,7 @@ let owed: string[]; // topics added before the model could find their sources
 let vectors: Vectors;
 let known: Map<string, Known>;
 
-let status: Status = { access: "starting", model: { state: "waiting", progress: 0 }, toEmbed: 0, fetching: false, feedErrors: {}, rated: 0 };
+let status: Status = { access: "starting", model: { state: "waiting", progress: 0, step: "tokenizer" }, toEmbed: 0, fetching: false, feedErrors: {}, rated: 0 };
 let opened = Promise.withResolvers<void>(); // every call waits for the database
 const calls = new Set<Promise<unknown>>(); // what the interface asked for and isn't done yet
 
@@ -322,7 +322,7 @@ window.addEventListener("focus", comeForward);
 
 // --- the model ---
 
-const runModel = embedder((progress) => report({ model: { state: "downloading", progress } }));
+const runModel = embedder((news) => report({ model: { state: "downloading", ...news } }));
 
 let gpu: Promise<boolean> | undefined;
 const hasGpu = () => (gpu ??= (async () => !!(await (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu?.requestAdapter()))());
@@ -332,7 +332,7 @@ async function embed(texts: string[]): Promise<Float32Array[]> {
     if (status.model.state !== "unsupported") report({ model: { state: "unsupported", progress: 0 } });
     throw new Error("This browser can't run the model: it has no WebGPU.");
   }
-  if (status.model.state !== "ready") report({ model: { state: "downloading", progress: status.model.progress } });
+  if (status.model.state !== "ready") report({ model: { ...status.model, state: "downloading" } });
   try {
     const found = await runModel(texts);
     if (status.model.state !== "ready") report({ model: { state: "ready", progress: 1 } });

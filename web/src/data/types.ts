@@ -69,7 +69,7 @@ export interface Settings {
 
 export interface Status {
   access: "starting" | "ready"; // starting: the database is opening, or another browser tab has it
-  model: { state: "waiting" | "downloading" | "ready" | "failed" | "unsupported"; progress: number }; // progress: 0 to 1; unsupported: no WebGPU
+  model: { state: "waiting" | "downloading" | "ready" | "failed" | "unsupported"; progress: number; step?: "tokenizer" }; // progress: 0 to 1, where 1 is starting it; step: what downloads, if not the model; unsupported: no WebGPU
   toEmbed: number; // stories Recommended can't rank yet
   fetching: boolean;
   feedErrors: Record<string, string>; // source id -> what went wrong

@@ -56,7 +56,7 @@ cd web && npm install && npm run dev
 
 ## The model in the browser
 
-Catalog stories come with their vectors. A browser downloads the model (about 160 MB) when the interface asks
+Catalog stories come with their vectors. A browser downloads the model (about 200 MB, with what runs it) when the interface asks
 for it (`loadModel`): on a first visit and for a search. Or else for the first topic or the first feed a reader adds.
 That needs WebGPU. Without it, likes still teach Recommended about catalog stories, topics come from a list (the
 catalog's fields), and search only matches words.
