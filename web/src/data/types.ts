@@ -43,6 +43,7 @@ export interface Topic {
   name: string; // only a label
   about: string[]; // words and sentences in the reader's own words, which find its sources and start its ranking
   builtin: "all" | "history" | null;
+  media?: Medium[]; // the kinds of source it looks among; all of them when it doesn't say
   sources: string[]; // empty for All and History
   hidden: boolean;
   sort: Sort;
@@ -84,6 +85,7 @@ export interface Placed {
 export interface NewTopic {
   name: string;
   about: string[];
+  media?: Medium[];
   sources: string[];
 }
 

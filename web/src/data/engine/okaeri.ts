@@ -458,7 +458,7 @@ async function findSources() {
   if (!owed.length) return;
   const found = new Map<string, string[]>();
   for (const t of settings.topics.filter((t) => owed.includes(t.id))) {
-    const each = await Promise.all(phrases(t).map((p) => sourcesAbout(p)));
+    const each = await Promise.all(phrases(t).map((p) => sourcesAbout(p, t.media)));
     found.set(t.id, [...new Set(each.flat().map((s) => s.id))]);
   }
   const picked = [...found.values()].flat();
@@ -583,7 +583,7 @@ export const okaeri: Okaeri = {
     return iconFor(await phraseVector(tidy(`${name}: ${about.join(", ")}`)), icons);
   }),
   addTopics: whenOpen(async (topics) => {
-    const added = topics.map(({ name, about, sources }) => ({ id: crypto.randomUUID(), name: name.trim().slice(0, 100), about, builtin: null, sources, hidden: false, sort: "recommended" as const }));
+    const added = topics.map(({ name, about, media, sources }) => ({ id: crypto.randomUUID(), name: name.trim().slice(0, 100), about, media, builtin: null, sources, hidden: false, sort: "recommended" as const }));
     const picked = topics.flatMap((t) => t.sources);
     // The first topics replace the starter sources; later ones come on top of what you follow.
     const starting = settings.guide === "welcome" && picked.length;

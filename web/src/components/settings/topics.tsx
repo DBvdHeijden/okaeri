@@ -61,7 +61,7 @@ export function Topics({ settings, status }: SectionProps) {
     const free = !now.topics.some((t) => t !== old && same(t.name, next.name));
     const reworded = next.about.join("\n") !== phrasesIn(old.about, old.name).join("\n");
     const kept = !next.busy && next.sources.toSorted().join() !== old.sources.toSorted().join() ? next.sources : old.sources;
-    const topic = { ...old, name: free ? next.name : old.name, about: reworded ? next.about : old.about, sources: kept };
+    const topic = { ...old, name: free ? next.name : old.name, about: reworded ? next.about : old.about, media: next.busy ? old.media : next.media, sources: kept };
     if (JSON.stringify(topic) === JSON.stringify(old)) return {};
     const all = topicsOf(now).some((t) => t.builtin === "all");
     return { following: [...new Set([...(all ? now.following : []), ...topic.sources])], topics: now.topics.map((t) => (t === old ? topic : t)) };
@@ -82,9 +82,9 @@ export function Topics({ settings, status }: SectionProps) {
     setByList(false);
     setAdding(false);
   };
-  const add = async ({ name, about, sources }: Draft) => {
+  const add = async ({ name, about, media, sources }: Draft) => {
     setAdding(true);
-    await okaeri.addTopics([{ name, about, sources }]);
+    await okaeri.addTopics([{ name, about, media, sources }]);
     await added();
   };
   if (!sources) return null;

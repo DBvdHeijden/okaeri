@@ -88,12 +88,13 @@ def best_per_field(wanted: list[np.ndarray]) -> list[str]:
     return list(found.values())
 
 
-def new_topic(name: str, about: list[str], sources: list[str]) -> dict:
+def new_topic(name: str, about: list[str], media: list[str], sources: list[str]) -> dict:
     name = name.strip()[:100]
     return {
         "id": str(uuid4()),  # stays the same when the topic is renamed
         "name": name,
         "about": about,
+        "media": media,
         "builtin": None,
         "sources": sources,
         "hidden": False,
@@ -118,8 +119,12 @@ async def find_sources() -> bool:
         return False
     # All at once: a topic whose phrases have vectors no longer waits.
     vectors = dict(zip(texts := list(dict.fromkeys(p for ps in about.values() for p in ps)), await vectors_for(texts)))
-    found = {id: list(dict.fromkeys(s for p in ps for s in sources_about(vectors[p]))) for id, ps in about.items()}
     now = settings.load()
+    media = {t["id"]: t.get("media", ()) for t in now["topics"]}
+    found = {
+        id: list(dict.fromkeys(s for p in ps for s in sources_about(vectors[p], media.get(id, ()))))
+        for id, ps in about.items()
+    }
     picked = [s for sources in found.values() for s in sources]
     follows = now["following"]
     if picked and follows == settings.starters():  # the first topics replace the starter sources

@@ -21,6 +21,8 @@ export const noteOf = (draft: Draft) => (draft.busy ? "Looking…" : draft.name 
 // A topic that isn't open. Without opacity Firefox still paints its text, as that fades in.
 export const AWAY = "invisible opacity-0";
 
+const ALL_MEDIA = MEDIA.map((m) => m.id);
+
 const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest", inline: "nearest" });
 
 interface TopicListProps {
@@ -72,7 +74,8 @@ export function TopicPane({ id, topic, taken, sources, following, mapless = fals
   const box = useRef<HTMLDivElement>(null);
   const threads = useRef<SVGSVGElement>(null);
   const map = useRef<ReturnType<typeof createTopicMap>>(null);
-  const media = useRef<Medium[]>(MEDIA.map((m) => m.id));
+  const [media, setMedia] = useState(topic?.media);
+  const among = useRef(media); // the same, for the map
   const [out] = useState(() => new Set<string>()); // found, but left out
   const known = useRef(topic ?? null); // as it was, until the map says which of its sources its lines find
   const [title, setTitle] = useState(topic?.name ?? "");
@@ -91,7 +94,7 @@ export function TopicPane({ id, topic, taken, sources, following, mapless = fals
     const made = createTopicMap(box.current!, threads.current!, {
       sources: new Map(sources.map((s) => [s.id, s])),
       out,
-      place: (phrase) => okaeri.place(phrase, media.current),
+      place: (phrase) => okaeri.place(phrase, among.current ?? ALL_MEDIA),
       onChange: () => {
         const all = [...new Set(made.topics().flatMap((t) => t.found))], placing = made.placing(), had = known.current;
         if (had && !placing) {
@@ -114,10 +117,15 @@ export function TopicPane({ id, topic, taken, sources, following, mapless = fals
 
   const chosen = [...new Set([...byHand, ...(known.current ? [] : found.all)])].filter((id) => !found.out.includes(id)).join("\n");
   useEffect(() => {
-    onChange({ id, name, about: typed ? typed.split("\n") : [], sources: chosen ? chosen.split("\n") : [], typing, busy: typing || found.placing });
-  }, [id, name, typed, typing, chosen, found.placing, onChange]);
+    onChange({ id, name, about: typed ? typed.split("\n") : [], media, sources: chosen ? chosen.split("\n") : [], typing, busy: typing || found.placing });
+  }, [id, name, typed, media, typing, chosen, found.placing, onChange]);
 
-  const lookAmong = (kinds: string[]) => { media.current = kinds as Medium[]; map.current!.replace(); };
+  const lookAmong = (kinds: Medium[]) => {
+    if (!kinds.length) return; // none would find nothing: one stays
+    setMedia(kinds);
+    among.current = kinds;
+    map.current!.replace();
+  };
   const pick = (id: string) => (found.out.includes(id) ? map.current!.leave([id], false) : setByHand([...byHand, id]));
   const has = new Set(chosen.split("\n"));
   const listed = [...new Set([...byHand, ...found.all, ...dropped])].filter((id) => has.has(id) || dropped.includes(id));
@@ -151,7 +159,7 @@ export function TopicPane({ id, topic, taken, sources, following, mapless = fals
             {!settled && <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">The sources it finds show up here.</p>}
           </MapBox>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <MediaChoice onChange={lookAmong} />
+            <MediaChoice on={media ?? ALL_MEDIA} onChange={lookAmong} />
             <p className="min-h-4 w-full font-mono text-xs text-muted-foreground">
               {!settled || found.placing || chosen ? "" : !found.all.length ? "No sources found. Try other words." : "All left out. Click the big dot to undo"}
             </p>
@@ -249,15 +257,9 @@ export function Overview({ topics, sources, following, onOpen, onFollow }: Overv
   );
 }
 
-function MediaChoice({ onChange }: { onChange: (media: string[]) => void }) {
-  const [on, setOn] = useState<string[]>(MEDIA.map((m) => m.id));
-  const choose = (next: string[]) => {
-    if (!next.length) return; // none would find nothing: one stays
-    setOn(next);
-    onChange(next);
-  };
+function MediaChoice({ on, onChange }: { on: Medium[]; onChange: (media: Medium[]) => void }) {
   return (
-    <ToggleGroup type="multiple" variant="outline" size="sm" spacing={1.5} value={on} onValueChange={choose} aria-label="Kinds of source">
+    <ToggleGroup type="multiple" variant="outline" size="sm" spacing={1.5} value={on} onValueChange={(next) => onChange(next as Medium[])} aria-label="Kinds of source">
       {MEDIA.map((m) => <ToggleGroupItem key={m.id} value={m.id} className="rounded-full font-mono text-xs text-muted-foreground data-[state=off]:line-through data-[state=off]:opacity-60">{m.label}</ToggleGroupItem>)}
     </ToggleGroup>
   );
