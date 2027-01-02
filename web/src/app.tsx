@@ -34,7 +34,7 @@ function Home({ settings, status }: { settings: Settings; status: Status }) {
   const settingsNeeded = useOnce(useAddress().has("settings"));
   const first = settings.guide === "welcome";
   const [greeted] = useState(first); // the cards fade in after the popups, not on every visit
-  const { drawn, percent, done } = useDrawing(first, status.model);
+  const { drawn, done } = useDrawing(first, status.model);
   const [ahead, setAhead] = useState(false); // on before the model is here
   const [byList, setByList] = useState(false); // topics from a list, as the model didn't come
   useEffect(() => {
@@ -66,7 +66,7 @@ function Home({ settings, status }: { settings: Settings; status: Status }) {
       {first ? (
         done || ahead
           ? <Suspense><Welcome byList={byList} /></Suspense>
-          : <Loading model={status.model} percent={percent} onAhead={() => setAhead(true)} onList={() => { setByList(true); setAhead(true); }} />
+          : <Loading model={status.model} onAhead={() => setAhead(true)} onList={() => { setByList(true); setAhead(true); }} />
       ) : (
         <>
           <motion.div initial={greeted && { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8 }}>

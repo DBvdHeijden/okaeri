@@ -8,6 +8,7 @@ env.backends.onnx.wasm!.wasmPaths = { mjs: runtime, wasm: runtimeWasm }; // ours
 const MODEL = "onnx-community/embeddinggemma-2-ONNX";
 const REVISION = "daa72c51243991dfcaf9f9137d2c573d8f7790c0"; // the same as app/embed.py
 const MAX_TOKENS = 256;
+const TOKENIZER_SHARE = 0.16; // of the download: 32 of about 200 MB
 
 type Loaded = [PreTrainedTokenizer, PreTrainedModel];
 let loading: Promise<Loaded> | undefined;
@@ -15,23 +16,23 @@ let loading: Promise<Loaded> | undefined;
 async function load(): Promise<Loaded> {
   const adapter = await (navigator as unknown as { gpu?: { requestAdapter(): Promise<{ features: Set<string> } | null> } }).gpu?.requestAdapter();
   if (!adapter) throw new Error("This browser can't run the model: it has no WebGPU.");
+  self.postMessage({ progress: 0, step: "tokenizer" });
   // Only the text part: images and sound are models of their own.
   const config = await AutoConfig.from_pretrained(MODEL, { revision: REVISION });
   Object.assign(config, { vision_config: null, audio_config: null });
-  const loaded = new Map<string, [number, number]>();
+  // One number for both downloads. Each has one big file; the small ones don't count.
+  const counting = (from: number, to: number, step?: "tokenizer") => (p: { status: string; loaded?: number; total?: number }) => {
+    if (p.status === "progress" && p.total && p.total > 1e6) self.postMessage({ progress: from + (to - from) * ((p.loaded ?? 0) / p.total), step });
+  };
+  const tokenizer = await AutoTokenizer.from_pretrained(MODEL, { revision: REVISION, progress_callback: counting(0, TOKENIZER_SHARE, "tokenizer") });
   const model = await AutoModel.from_pretrained(MODEL, {
     revision: REVISION,
     config,
     device: "webgpu",
     dtype: adapter.features.has("shader-f16") ? "q4f16" : "q4",
-    progress_callback: (p: { status: string; file?: string; loaded?: number; total?: number }) => {
-      if (p.status !== "progress" || !p.file || !p.total) return;
-      loaded.set(p.file, [p.loaded ?? 0, p.total]);
-      const sums = [...loaded.values()].reduce(([a, b], [c, d]) => [a + c, b + d], [0, 0]);
-      if (sums[1] > 10e6) self.postMessage({ progress: sums[0] / sums[1] }); // not the small files before the big one
-    },
+    progress_callback: counting(TOKENIZER_SHARE, 1),
   });
-  return [await AutoTokenizer.from_pretrained(MODEL, { revision: REVISION }), model];
+  return [tokenizer, model];
 }
 
 self.onmessage = async ({ data }: MessageEvent<{ id: number; texts: string[] }>) => {
