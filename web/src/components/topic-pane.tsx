@@ -35,7 +35,7 @@ export function TopicList({ items, open, onOpen, onRemove, children }: TopicList
   return (
     <ul aria-label="Your topics" className="flex shrink-0 gap-1 overflow-x-auto @max-lg:-mx-4 @max-lg:px-4 @lg:w-44 @lg:flex-col @lg:overflow-x-visible">
       {items.map(({ topic, topic: { id, name }, note, faded }) => (
-        <li key={id} ref={id === open ? intoView : null} className={cn("flex max-w-48 shrink-0 items-center rounded-lg pr-1", id === open && "bg-secondary")}>
+        <li key={id} ref={id === open ? intoView : null} className={cn("flex max-w-48 shrink-0 items-center rounded-lg pr-1 max-sm:max-w-none", id === open && "bg-secondary")}>
           <button type="button" aria-current={id === open} className={cn("flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 text-left transition-opacity", faded && "opacity-50")} onClick={() => onOpen(id)}>
             <TopicIcon topic={topic} />
             <span className="min-w-0">
@@ -66,7 +66,8 @@ interface TopicPaneProps {
   onChange: (draft: Draft) => void;
 }
 
-// A topic: its text, and a map where each line lands among the sources it finds, and the ones you added yourself.
+// A topic: its text, and a map where each line lands among the sources it finds, and the ones you added yourself. On a
+// phone a plain list of them instead: the map is hidden, and still finds them.
 export function TopicPane({ id, topic, taken, sources, following, mapless = false, onChange }: TopicPaneProps) {
   const box = useRef<HTMLDivElement>(null);
   const threads = useRef<SVGSVGElement>(null);
@@ -78,6 +79,7 @@ export function TopicPane({ id, topic, taken, sources, following, mapless = fals
   const [lines, setLines] = useState(topic?.about.length ? topic.about : [""]);
   const [found, setFound] = useState({ all: [] as string[], out: [] as string[], placing: false });
   const [byHand, setByHand] = useState(topic?.sources ?? []);
+  const [dropped, setDropped] = useState<string[]>([]); // in the list, to take back
   const [hint, setHint] = useState<Hint | null>(null);
   const name = title.trim();
   const typed = phrasesIn(lines, name).join("\n");
@@ -118,11 +120,33 @@ export function TopicPane({ id, topic, taken, sources, following, mapless = fals
   const lookAmong = (kinds: string[]) => { media.current = kinds as Medium[]; map.current!.replace(); };
   const pick = (id: string) => (found.out.includes(id) ? map.current!.leave([id], false) : setByHand([...byHand, id]));
   const has = new Set(chosen.split("\n"));
+  const listed = [...new Set([...byHand, ...found.all, ...dropped])].filter((id) => has.has(id) || dropped.includes(id));
+  const nameOf = (id: string) => sources.find((s) => s.id === id)?.name ?? id;
+  const toggle = (id: string) => {
+    const out = has.has(id);
+    if (out) setDropped([...dropped, id]);
+    if (map.current) map.current.leave([id], out);
+    else setByHand(out ? byHand.filter((other) => other !== id) : [...byHand, id]);
+  };
+  const looking = !mapless && !!typed && !known.current && (typing || found.placing);
   return (
     <div className="flex min-h-full flex-col">
       <TopicText autoFocus={!topic} title={title} lines={lines} taken={taken} onTitle={setTitle} onLines={setLines} onPoint={(line) => map.current?.light(line)} />
+      <div className="mt-5 sm:hidden">
+        <p role="status" className="text-sm text-muted-foreground">{looking ? "Finding sources…" : chosen ? count(has.size, "source") : typed && !mapless ? "No sources found. Try other words." : ""}</p>
+        <ul aria-label="Sources">
+          {listed.map((source) => (
+            <li key={source}>
+              <button type="button" aria-pressed={has.has(source)} className="flex min-h-11 w-full items-center gap-3 border-b py-2 text-left" onClick={() => toggle(source)}>
+                <span className={cn("min-w-0 flex-1", !has.has(source) && "text-muted-foreground line-through")}>{nameOf(source)}</span>
+                {has.has(source) ? <XIcon className="size-4 text-muted-foreground" /> : <PlusIcon className="size-4 text-muted-foreground" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
       {!mapless && (
-        <>
+        <div className="contents max-sm:hidden">
           <MapBox box={box} threads={threads} hint={hint}>
             {!settled && <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">The sources it finds show up here.</p>}
           </MapBox>
@@ -132,13 +156,13 @@ export function TopicPane({ id, topic, taken, sources, following, mapless = fals
               {!settled || found.placing || chosen ? "" : !found.all.length ? "No sources found. Try other words." : "All left out. Click the big dot to undo"}
             </p>
           </div>
-        </>
+        </div>
       )}
       {following && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {mapless && sources.filter((s) => byHand.includes(s.id)).map((source) => (
             <Button
-              key={source.id} variant="outline" size="xs" className="h-7 rounded-full font-mono font-normal" aria-label={`Remove ${source.name}`}
+              key={source.id} variant="outline" size="xs" className="h-7 rounded-full font-mono font-normal max-sm:hidden" aria-label={`Remove ${source.name}`}
               onClick={() => setByHand(byHand.filter((id) => id !== source.id))}
             >
               {source.name} <XIcon className="text-muted-foreground" />

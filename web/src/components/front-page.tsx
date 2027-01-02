@@ -9,14 +9,14 @@ import { Button } from "@/components/ui/button";
 import { okaeri, type Settings, type Status, type Story, type Topic, useLive } from "@/data";
 import { go, openTab, useAddress } from "@/lib/address";
 import {
-  type Card, clampSize, dealPage, type Dealt, DEFAULT_LAYOUT, GAP, inOrder, type Layout, moved, type Preset, rowsOf, savedLayout, saveLayout, type Size, sizesOf,
+  type Card, clampSize, dealPage, type Dealt, DEFAULT_LAYOUT, GAP, inOrder, type Layout, moved, phoneRows, type Preset, rowsOf, savedLayout, saveLayout, type Size, sizesOf,
 } from "@/lib/front-page";
 import { useKeys } from "@/lib/keys";
 import type { Search } from "@/lib/search";
+import { SWIPED, SWIPER, swiperPx, useSwipe } from "@/lib/swipe";
 import { cn } from "@/lib/utils";
 
 const PRESETS: { id: Preset; name: string }[] = [{ id: "beside", name: "All beside" }, { id: "top", name: "All on top" }, { id: "even", name: "Even" }];
-const PHONE_EDGE_PX = 16; // beside the cards
 const MIN_ROW_PX = 236; // room for two stories
 const HEADLINE_MS = 15_000; // how long All's big story stays
 const BELOW_PX = 36; // the margin under the cards
@@ -49,7 +49,7 @@ export function FrontPage({ settings, status, topics, search }: FrontPageProps) 
 
   const change = (next: Layout) => { setLayout(next); saveLayout(next); setTurned({}); };
   const ids = inOrder(topics.map((t) => t.id), layout.order);
-  const rowPx = (rows: number) => (columns === 1 ? Math.max(MIN_PHONE_PX, room) : Math.max(MIN_ROW_PX, (room - (rows - 1) * GAP) / rows));
+  const rowPx = (rows: number) => (columns === 1 ? room : Math.max(MIN_ROW_PX, (room - (rows - 1) * GAP) / rows));
   const cards = lists ? dealPage({ ids, layout, columns, rowPx, lists, turned }) : [];
 
   const refresh = () => {
@@ -154,9 +154,7 @@ interface CardsProps {
 function Cards({ cards, columns, rowPx, arranging, searching, topicWith, onArrived, onMove, onResize, ...rest }: CardsProps) {
   const box = useRef<HTMLDivElement>(null);
   const phone = columns === 1, swiping = phone && !arranging;
-  const [at, setAt] = useState(0); // the card in view, when you swipe
-  const step = () => box.current!.clientWidth - 2 * PHONE_EDGE_PX + GAP; // from one card to the next
-  const swipeTo = (n: number, behavior?: ScrollBehavior) => box.current!.scrollTo({ left: n * step(), behavior });
+  const { at, swipeTo, onScroll } = useSwipe(box);
   // Back from a list, the browser would start at the first card. What you search for does start there: All has the best.
   const searched = useRef(searching);
   const restore = useEffectEvent(() => { if (swiping) swipeTo(searched.current === searching ? at : 0); searched.current = searching; });
@@ -175,9 +173,9 @@ function Cards({ cards, columns, rowPx, arranging, searching, topicWith, onArriv
   const grid = (
     <motion.div
       ref={box} layoutScroll={swiping}
-      className={swiping ? "-mx-4 -mt-1 flex snap-x snap-mandatory gap-5 overflow-x-auto overscroll-x-contain px-4 pt-1 pb-8" : "mb-5 grid gap-5"}
-      style={swiping ? { height: rowPx + 36 } : phone ? undefined : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: rowPx }}
-      onScroll={() => { if (swiping && box.current!.clientWidth) setAt(Math.round(box.current!.scrollLeft / step())); }}
+      className={swiping ? SWIPER : "mb-5 grid gap-5"}
+      style={swiping ? { height: swiperPx(rowPx) } : phone ? undefined : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridAutoRows: rowPx }}
+      onScroll={swiping ? onScroll : undefined}
     >
       {cards.map((card, n) => (
         <TopicCard
@@ -250,7 +248,7 @@ function TopicCard({ card, place, columns, arranging, searching, arrived, topicW
       }}
       onPointerDown={(e) => { if (e.pointerType === "mouse" && !(e.target as Element).closest("button")) grab(e); }}
       onAnimationEnd={(e) => { if (e.animationName === "card-in") onIn(); }}
-      className={cn("glass group/card flex min-w-0 flex-col pt-3 pr-4 pb-4 pl-6", !arrived && "card-in", phone && (arranging ? "py-2" : "w-full shrink-0 snap-center snap-always"), arranging && "cursor-grab outline-[1.5px] outline-dashed outline-warm/50 select-none", held && "held z-10 cursor-grabbing outline-none")}
+      className={cn("glass group/card flex min-w-0 flex-col pt-3 pr-4 pb-4 pl-6", !arrived && "card-in", phone && (arranging ? "py-2" : SWIPED), arranging && "cursor-grab outline-[1.5px] outline-dashed outline-warm/50 select-none", held && "held z-10 cursor-grabbing outline-none")}
       style={{ "--n": place, ...(!phone && { gridColumn: `${card.column + 1} / span ${w}`, gridRow: `${card.row + 1} / span ${h}` }) } as React.CSSProperties}
     >
       <div className="flex h-9 shrink-0 items-center">
@@ -263,8 +261,8 @@ function TopicCard({ card, place, columns, arranging, searching, arrived, topicW
           </Button>
         )}
         <TopicIcon topic={topicWith(id)} className="mr-2" />
-        <h2 className="truncate text-sm font-semibold">
-          {arranging ? name : <button type="button" className="rounded-sm transition-colors outline-none hover:text-warm focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => openTab(id)}>{name}</button>}
+        <h2 className="truncate text-sm font-semibold max-[699px]:line-clamp-2 max-[699px]:leading-[18px] max-[699px]:whitespace-normal">
+          {arranging ? name : <button type="button" className="rounded-sm text-left transition-colors outline-none hover:text-warm focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => openTab(id)}>{name}</button>}
         </h2>
         {arranging
           ? <Button variant="ghost" size="icon" className="ml-auto text-muted-foreground" aria-label={`Hide ${name}`} onClick={() => onHide(id)}><XIcon /></Button>
@@ -287,7 +285,7 @@ function TopicCard({ card, place, columns, arranging, searching, arrived, topicW
         )}
         <ol
           className="grid min-h-0 min-w-0 gap-x-10"
-          style={{ flex: `${fit.tall ? 1 : fit.across} 1 0`, gridTemplateColumns: `repeat(${fit.across}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${fit.lines}, minmax(0, 1fr))` }}
+          style={{ flex: `${fit.tall ? 1 : fit.across} 1 0`, gridTemplateColumns: `repeat(${fit.across}, minmax(0, 1fr))`, gridTemplateRows: phone ? phoneRows(fit.lines) : `repeat(${fit.lines}, minmax(0, 1fr))` }}
         >
           <AnimatePresence mode="popLayout" initial={false}>
             {stories.slice(lead ? 1 : 0).map((story, n) => <CardStory key={story.id} story={story} place={n} summary={fit.tall} topic={topic(story)} links={links} onPreview={onPreview} />)}
@@ -358,13 +356,13 @@ function useSteadyLists(topics: Topic[]) {
 }
 
 // How many columns fit across, and how much height the cards have.
-function useRoom(grid: React.RefObject<HTMLDivElement | null>) {
+export function useRoom(grid: React.RefObject<HTMLElement | null>) {
   const [room, setRoom] = useState({ columns: 4, room: 700 });
   useLayoutEffect(() => {
     const measure = () => {
       const columns = innerWidth >= 1100 ? 4 : innerWidth >= 700 ? 2 : 1;
       const top = grid.current!.getBoundingClientRect().top + scrollY;
-      setRoom({ columns, room: innerHeight - top - (columns === 1 ? PHONE_BELOW_PX : BELOW_PX) });
+      setRoom({ columns, room: columns === 1 ? Math.max(MIN_PHONE_PX, innerHeight - top - PHONE_BELOW_PX) : innerHeight - top - BELOW_PX });
     };
     measure();
     // A phone's address bar and keyboard come and go, and would deal the cards again each time.

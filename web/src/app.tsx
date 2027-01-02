@@ -58,7 +58,7 @@ function Home({ settings, status }: { settings: Settings; status: Status }) {
           <MoonIcon className="hidden size-[18px] dark:block" />
         </Button>
         {!first && (
-          <Button variant="ghost" size="icon-lg" className="text-muted-foreground" onPointerEnter={loadSettings} onClick={() => go({ settings: "topics" })} aria-label="Settings">
+          <Button variant="ghost" size="icon-lg" className="text-muted-foreground" onPointerEnter={loadSettings} onClick={() => go({ settings: "menu", topic: null })} aria-label="Settings">
             <SettingsIcon className="size-[18px]" />
           </Button>
         )}

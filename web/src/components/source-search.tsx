@@ -7,7 +7,7 @@ import type { Source } from "@/data";
 export function SourceSearch({ sources, following, onPick }: { sources: Source[]; following: string[]; onPick: (id: string) => void }) {
   const row = (source: Source) => (
     <CommandItem key={source.id} value={source.id} keywords={[source.name, source.medium, source.site, source.description, ...source.tags]} onSelect={() => onPick(source.id)}>
-      {source.name} <span className="ml-auto truncate font-mono text-xs text-muted-foreground">{source.medium} · {source.site}</span>
+      {source.name} <span className="ml-auto truncate font-mono text-xs text-muted-foreground">{source.medium}<span className="max-sm:hidden"> · {source.site}</span></span>
     </CommandItem>
   );
   const yours = sources.filter((s) => following.includes(s.id));

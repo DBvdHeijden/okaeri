@@ -25,7 +25,8 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
 | `components/ui/` | shadcn/ui components, copied in and ours to change |
 | `lib/topic-map.ts`, `lib/lorenz.js` | The map and the figure |
 
-- The address holds what's open: `tab` (a topic or `history`), `settings` (a section), `search` and `arrange`.
+- The address holds what's open: `tab` (a topic or `history`), `settings` (a section), `topic` (the one open
+  in Settings on a phone), `search` and `arrange`.
 - Search (`search-field.tsx`) opens when you point at the magnifying glass, or with `/`. The screen you're on then shows only
   what it found, best first: the front page, a topic's list and History alike. Clearing it (Escape or the x) brings the
   screen back as it was. What the model finds replaces what the words find. When that takes longer than 0.4 seconds, the
@@ -51,9 +52,12 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
   back from a list, and not with reduced motion.
 - The cards fill the window. The higher a card is, the more stories it shows (`fitOf()`).
 - On a phone (under 700 px wide) each card fills the screen and you swipe to the next; the dots under them show where you
-  are. No story is bigger than the others there. Arranging is then only an order: a list of the cards' names.
-- All's big story changes every 15 seconds, with the stories already on the card (`useHeadline()`). Not while you're on
-  the card, and not with reduced motion.
+  are. No story is bigger than the others there. A topic's own list is a row of cards too.
+  Titles and sources go on on the next line instead of being cut off.
+- Settings on a phone is one thing at a time: a menu (`?settings=menu`), a section, and in Topics a list and then a topic.
+  A plain list of its sources replaces the map, also in the popup: the map is hidden, and still finds them. Arranging is then only an order: a list of the cards' names.
+- Only All has a big story; on the other cards every title looks the same. The big one changes every 15
+  seconds, with the stories already on the card (`useHeadline()`). Not while you're on the card, and not with reduced motion.
 - The glass is two layers: the figure is drawn blurred behind every `.glass` element, and `index.css` adds the tint and
   the bright edge. Not `backdrop-filter`: it doesn't blur in every Firefox.
 - The graphics card draws the figure (`lorenz-webgl.js`), about 30 times a second. Without one it stands still

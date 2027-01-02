@@ -1,16 +1,18 @@
-import { EllipsisIcon, LayoutDashboardIcon } from "lucide-react";
+import { ChevronRightIcon, EllipsisIcon, LayoutDashboardIcon, PlusIcon } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FieldPicker } from "@/components/field-picker";
 import type { SectionProps } from "@/components/settings/settings-dialog";
 import { AddTopic, AWAY, type Draft, noteOf, Overview, TopicList, TopicPane } from "@/components/topic-pane";
+import { TopicIcon } from "@/components/topic-icon";
 import { phrasesIn, same } from "@/components/topic-text";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
 import { MAX_TOPICS, okaeri, type Settings, type Topic, useLive } from "@/data";
-import { go } from "@/lib/address";
+import { go, useAddress } from "@/lib/address";
 import { topicsOf } from "@/lib/topics";
 import { cn } from "@/lib/utils";
 import { count } from "@/lib/words";
@@ -30,6 +32,8 @@ export function Topics({ settings, status }: SectionProps) {
   const [byList, setByList] = useState(false); // a new one from the list, as the model isn't here
   const [adding, setAdding] = useState(false); // the first stories may take a few seconds
   const { state } = status.model;
+  const inside = useAddress().has("topic"); // on a phone: in one, not in the list of them
+  const leave = () => { if (inside) go({ topic: null }); };
   const shown = picked === NEW && draft ? NEW : (topics.find((t) => t.id === picked) ?? own[0] ?? topics[0]).id;
   const taken = (id: string, name: string) => settings.topics.some((t) => t.id !== id && same(t.name, name));
 
@@ -45,6 +49,7 @@ export function Topics({ settings, status }: SectionProps) {
     return { topics: now.topics.toSpliced(at, 1).toSpliced(at + by, 0, now.topics[at]) };
   });
   const remove = async (topic: Topic) => {
+    leave();
     await save((now) => ({ topics: now.topics.filter((t) => t.id !== topic.id) }));
     toast(`${topic.name} deleted`, { action: { label: "Undo", onClick: () => save((now) => ({ topics: now.topics.toSpliced(-1, 0, topic) })) } });
   };
@@ -69,8 +74,9 @@ export function Topics({ settings, status }: SectionProps) {
 
   const open = (id: string) => { setOpened([...new Set([...opened, shown, id])]); setPicked(id); };
   const start = () => { setDraft(draft ?? unnamed); open(NEW); };
-  const stop = () => { setDraft(null); setByList(false); setPicked(own[0]?.id ?? "all"); };
+  const stop = () => { setDraft(null); setByList(false); setPicked(own[0]?.id ?? "all"); leave(); };
   const added = async () => {
+    leave();
     setPicked((await okaeri.settings()).topics.at(-2)!.id);
     setDraft(null);
     setByList(false);
@@ -85,19 +91,46 @@ export function Topics({ settings, status }: SectionProps) {
   const panes = topics.filter((t) => t.id === shown || opened.includes(t.id));
   const items = [
     ...topics.map((t) => ({ topic: t, note: t.hidden ? "Hidden" : aboutOf(t, following.length), faded: t.hidden })),
-    ...(draft ? [{ topic: draft, note: draft.name ? "Not added yet" : noteOf(draft) }] : []),
+    ...(draft ? [{ topic: draft, note: draft.name ? "Not added yet" : noteOf(draft), faded: false }] : []),
   ];
   return (
     <>
-      <div className="@container">
+      {!inside && (
+        <ul aria-label="Your topics" className="sm:hidden">
+          {items.map(({ topic, note, faded }) => (
+            <li key={topic.id} className="flex min-h-14 items-center gap-3 border-b">
+              {"builtin" in topic && topic.builtin ? (
+                <>
+                  <TopicIcon topic={topic} />
+                  <label htmlFor={`show-${topic.id}`} className="flex-1 font-medium">{topic.name}</label>
+                  <Switch id={`show-${topic.id}`} checked={!topic.hidden} onCheckedChange={(on) => change(topic, { hidden: !on })} />
+                </>
+              ) : (
+                <button type="button" className={cn("flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left", faded && "opacity-50")} onClick={() => { open(topic.id); go({ topic: topic.id }); }}>
+                  <TopicIcon topic={topic} />
+                  <span className="min-w-0 font-medium wrap-anywhere">{topic.name || "New topic"}</span>
+                  <span className="ml-auto shrink-0 text-sm text-muted-foreground">{note}</span>
+                  <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                </button>
+              )}
+            </li>
+          ))}
+          {!draft && own.length < MAX_TOPICS && (
+            <li><button type="button" className="flex h-14 w-full items-center gap-3 text-muted-foreground" onClick={() => { start(); go({ topic: NEW }); }}><PlusIcon className="size-4" /> Another topic</button></li>
+          )}
+        </ul>
+      )}
+      <div className={cn("@container", !inside && "max-sm:hidden")}>
         <div className="flex flex-col gap-3 @lg:h-[calc(min(680px,100dvh-48px)-158px)] @lg:min-h-[440px] @lg:flex-row">
-          <TopicList items={items} open={shown} onOpen={open}>
-            {!draft && <AddTopic room={own.length < MAX_TOPICS} onClick={start} />}
-          </TopicList>
-          {/* On a phone the open one is as long as it is, and Settings scrolls. */}
+          <div className="contents max-sm:hidden">
+            <TopicList items={items} open={shown} onOpen={open}>
+              {!draft && <AddTopic room={own.length < MAX_TOPICS} onClick={start} />}
+            </TopicList>
+          </div>
+          {/* In a narrow window the open one is as long as it is, and Settings scrolls. */}
           <div data-flowing className="relative min-h-[380px] min-w-0 flex-1">
             {draft && (
-              <div inert={shown !== NEW} className={cn("flex flex-col p-1 @lg:absolute @lg:inset-0 @lg:pl-5", shown !== NEW && cn("absolute inset-0 overflow-hidden", AWAY))}>
+              <div inert={shown !== NEW} className={cn("flex flex-col p-1 max-sm:px-0 @lg:absolute @lg:inset-0 @lg:pl-5", shown !== NEW && cn("absolute inset-0 overflow-hidden", AWAY))}>
                 {byList || state === "unsupported" ? (
                   <FieldPicker
                     max={MAX_TOPICS - own.length} taken={settings.topics.map((t) => t.name)} sources={sources} cancel="Cancel" onCancel={stop} onDone={added}
@@ -121,7 +154,7 @@ export function Topics({ settings, status }: SectionProps) {
               </div>
             )}
             {panes.map((topic) => (
-              <div key={topic.id} inert={topic.id !== shown} className={cn("relative p-1 @lg:absolute @lg:inset-0 @lg:overflow-y-auto @lg:pl-5", topic.id !== shown && cn("absolute inset-0 overflow-hidden", AWAY))}>
+              <div key={topic.id} inert={topic.id !== shown} className={cn("relative p-1 max-sm:px-0 @lg:absolute @lg:inset-0 @lg:overflow-y-auto @lg:pl-5", topic.id !== shown && cn("absolute inset-0 overflow-hidden", AWAY))}>
                 {topic.builtin ? (
                   <div className="flex min-h-full flex-col">
                     <h3 className="text-xl font-semibold tracking-[-0.01em]">{topic.name}</h3>
@@ -154,7 +187,7 @@ export function Topics({ settings, status }: SectionProps) {
         </div>
       </div>
       {topics.filter((t) => !t.hidden && t.builtin !== "history").length > 1 && (
-        <Button variant="outline" className="mt-4" onClick={() => { scrollTo(0, 0); go({ settings: null, tab: null, arrange: "1" }); }}><LayoutDashboardIcon /> Arrange the front page</Button>
+        <Button variant="outline" className={cn("mt-4", inside && "max-sm:hidden")} onClick={() => { scrollTo(0, 0); go({ settings: null, tab: null, arrange: "1" }); }}><LayoutDashboardIcon /> Arrange the front page</Button>
       )}
     </>
   );

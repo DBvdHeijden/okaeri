@@ -42,7 +42,7 @@ export function CardStory({ story, place, summary, topic, list, links, onPreview
         <HoverCardTrigger asChild>
           <div className="flex items-center gap-1.5">
             <div className="min-w-0 flex-1">
-              <a {...link} className={cn(LINK, "line-clamp-2 text-[15px] leading-[1.4]", summary && "font-medium")}>{story.title}</a>
+              <a {...link} className={cn(LINK, "line-clamp-2 text-[15px] leading-[1.4] min-[700px]:font-medium max-[699px]:line-clamp-6")}>{story.title}</a>
               {summary && story.summary && <p className="mt-0.5 line-clamp-2 text-sm leading-[1.4] text-muted-foreground">{story.summary}</p>}
               {list ? <Meta story={story} view={view ?? null} target={target} onOpen={open} /> : <CardMeta story={story} topic={topic} target={target} onOpen={open} />}
             </div>
@@ -91,11 +91,15 @@ function Undo({ onClick, children }: { onClick: () => void; children: React.Reac
 
 function CardMeta({ story, topic, target, onOpen }: { story: Story; topic?: string; target: object; onOpen: () => void }) {
   return (
-    <p className="flex min-w-0 gap-1.5 text-[12.5px] leading-[1.4] whitespace-nowrap text-muted-foreground">
-      <span className="truncate">{topic && `${topic} – `}{story.source}</span>
-      <span aria-hidden>–</span>
-      <span className="shrink-0">{ago(story.at)}</span>
-      {counted(story) && <><span aria-hidden>–</span><Counts story={story} target={target} onOpen={onOpen} /></>}
+    <p className={cn(META, "h-[1lh] flex-wrap content-end gap-x-1 overflow-hidden max-[699px]:h-auto")}>
+      {/* Where the line is too short for all of it, it wraps, and only the last line shows: without the topic. */}
+      {topic && <span>{topic} –</span>}{" "}
+      <span className="flex max-w-full min-w-0 gap-1.5 max-[699px]:inline">
+        <span className="truncate max-[699px]:whitespace-normal">{story.source}</span>
+        <Dash />{" "}
+        <span className="shrink-0">{ago(story.at)}</span>
+        {counted(story) && <><Dash />{" "}<Counts story={story} target={target} onOpen={onOpen} /></>}
+      </span>
     </p>
   );
 }
@@ -137,6 +141,9 @@ function Preview({ story }: { story: Story }) {
 const LINK = "rounded-sm wrap-anywhere text-pretty transition-colors outline-none visited:text-muted-foreground hover:text-warm focus-visible:ring-[3px] focus-visible:ring-ring/50";
 // On a touch screen a finger gets more room than the button shows.
 const QUIET = "relative [@media(hover:none)]:after:absolute [@media(hover:none)]:after:inset-x-0 [@media(hover:none)]:after:-inset-y-2.5 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"; // a box would be a dark spot on the glass
+// On one line, cut where it must be. On a phone it goes on on the next.
+const META = "flex min-w-0 gap-1.5 text-[12.5px] leading-[1.4] whitespace-nowrap text-muted-foreground max-[699px]:block max-[699px]:whitespace-normal";
+const Dash = () => <span aria-hidden className="max-[699px]:ml-1">–</span>;
 const SHOWN_ON_HOVER = "opacity-0 group-has-[:focus-visible]/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-50";
 
 function Meta({ story, view, target, onOpen }: { story: Story; view: HistoryView | null; target: object; onOpen: () => void }) {
@@ -149,13 +156,13 @@ function Meta({ story, view, target, onOpen }: { story: Story; view: HistoryView
   ].filter(Boolean);
   const thread = counted(story) ? null : story.discussionUrl; // without counts the source leads to the discussion
   return (
-    <p className="flex min-w-0 gap-1.5 overflow-hidden text-[12.5px] leading-[1.4] whitespace-nowrap text-muted-foreground">
+    <p className={cn(META, "overflow-hidden")}>
       {parts.map((part, n) => (
         <Fragment key={n}>
-          {n > 0 && <span aria-hidden>–</span>}
+          {n > 0 && <><Dash />{" "}</>}
           {thread && !view && n === 0
             ? <a href={thread} {...target} onClick={onOpen} className="shrink-0 transition-colors hover:text-foreground">{part}</a>
-            : <span className={typeof part === "string" && part !== age ? "truncate" : "shrink-0"}>{part}</span>}
+            : <span className={typeof part === "string" && part !== age ? "truncate max-[699px]:whitespace-normal" : "shrink-0"}>{part}</span>}
         </Fragment>
       ))}
     </p>
