@@ -51,7 +51,7 @@ export interface MapOptions {
 const SETTLE_MS = 2200;
 const SPROUT_MS = 900; // for all of a topic's sources to come out
 const PULL = 0.02; // towards its place, soft enough to glide there without shooting past
-const PUSH = 0.028; // away from a point it overlaps
+const PUSH = 0.05; // away from a point it overlaps
 const WANDER_PX = { topic: 1.5, source: 2.5 }; // sources, small and further out, a little more
 
 export function createTopicMap(map: HTMLElement, threads: SVGElement, options: MapOptions) {
@@ -84,7 +84,7 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
   }
 
   // A topic goes where it was placed. A source goes around its topic, further out the weaker it fits, each next one in
-  // the biggest gap left (the golden angle); or between the topics it's about. Those on
+  // the biggest gap left (the golden angle); or between the topics it's about, spread out the same way. Those on
   // their own fan out across from the topics; in an overview they spread over the map.
   function goal(n: TopicNode | SourceNode): Point {
     if (n.kind === "topic") return toPx(n.at);
@@ -97,18 +97,30 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     }
     const x = near.reduce((sum, t) => sum + t.x, 0) / near.length;
     const y = near.reduce((sum, t) => sum + t.y, 0) / near.length;
-    if (near.length > 1) return { x, y };
-    const topic = near[0], rank = [...topic.matches.keys()].indexOf(n.id);
-    const reach = 32 + 48 * (1 - fit(topic, n.id)), angle = topic.phase + rank * 2.4;
+    if (near.length > 1) {
+      const alike = [...sources.values()].filter((s) => s.from.size === near.length && near.every((t) => s.from.has(t)));
+      return around({ x, y }, near[0].phase, alike.indexOf(n), alike.length, 0, 24 * Math.sqrt(alike.length - 1));
+    }
+    const topic = near[0], count = topic.matches.size;
+    return around(topic, topic.phase, [...topic.matches.keys()].indexOf(n.id), count, 42, Math.min(48 + 22 * Math.sqrt(count), room(topic)));
+  }
+
+  // The nth place of so many, spread evenly between two distances from a point.
+  function around({ x, y }: Point, phase: number, nth: number, count: number, inner: number, outer: number): Point {
+    const reach = Math.sqrt(inner ** 2 + (outer ** 2 - inner ** 2) * ((nth + 0.5) / count)), angle = phase + nth * 2.4;
     return { x: x + Math.cos(angle) * reach * 1.4, y: y + Math.sin(angle) * reach }; // the map is wider than tall
+  }
+
+  // How far a topic's sources can go: not past the map's edge, and not much over halfway to the next topic.
+  function room(topic: TopicNode) {
+    const others = topics.filter((t) => t !== topic).map((t) => Math.hypot((t.x - topic.x) / 1.4, t.y - topic.y) * 0.6);
+    return Math.max(60, Math.min(map.clientHeight / 2 - 10, map.clientWidth / 2.8 - 10, ...others));
   }
 
   // The better a source fits any of its topics, the bigger its dot.
   function resize(source: SourceNode) {
     const size = source.from.size ? 5 + 5 * Math.max(...[...source.from].map((t) => fit(t, source.id))) : 8;
     source.el.style.setProperty("--size", `${size}px`);
-    const r = size / 2 + 4;
-    source.box = { l: -r, r, t: -r, b: r };
   }
 
   async function place(topic: TopicNode) {
@@ -311,21 +323,25 @@ export function createTopicMap(map: HTMLElement, threads: SVGElement, options: M
     }
   }
 
-  function pushApart(all: Node[], step: number) {
+  function pushApart(all: (TopicNode | SourceNode)[], step: number) {
+    // The fewer there are, the more room each source gets.
+    const space = Math.min(18, 0.3 * Math.sqrt((map.clientWidth * map.clientHeight) / all.length));
+    for (const n of all) if (n.kind === "source") n.box = { l: -space, r: space, t: -space, b: space };
     for (let i = 0; i < all.length; i++) {
       for (let j = i + 1; j < all.length; j++) {
         const a = all[i], b = all[j];
         const ox = Math.min(a.x + a.box.r, b.x + b.box.r) - Math.max(a.x + a.box.l, b.x + b.box.l);
         const oy = Math.min(a.y + a.box.b, b.y + b.box.b) - Math.max(a.y + a.box.t, b.y + b.box.t);
         if (ox <= 0 || oy <= 0) continue;
-        // Out along the side that overlaps least.
+        const firm = a.kind === "topic" && b.kind === "source"; // a topic stays put, its sources go around it
+        // Out along the side that overlaps least, gently too when they start on top of each other.
         if (oy < ox) {
-          const push = (Math.sign(b.y - a.y) || 1) * oy * PUSH * step;
-          a.vy -= push;
+          const push = (Math.sign(b.y - a.y) || 1) * Math.min(oy, 10) * PUSH * step;
+          if (!firm) a.vy -= push;
           b.vy += push;
         } else {
-          const push = (Math.sign(b.x - a.x) || 1) * ox * PUSH * step;
-          a.vx -= push;
+          const push = (Math.sign(b.x - a.x) || 1) * Math.min(ox, 10) * PUSH * step;
+          if (!firm) a.vx -= push;
           b.vx += push;
         }
       }
