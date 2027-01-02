@@ -269,7 +269,7 @@ function TopicCard({ card, place, columns, arranging, searching, arrived, topicW
           : (
             <div className="ml-auto flex text-muted-foreground opacity-0 transition-opacity group-hover/card:opacity-100 has-focus-visible:opacity-100 has-data-[state=open]:opacity-100 [@media(hover:none)]:hidden">
               {!searching && (
-                <SortMenu topic={topicWith(id)}>
+                <SortMenu topic={topicWith(id)} onOpen={onPreview}>
                   <Button variant="ghost" size="icon" title="Latest or recommended" aria-label={`${name}, sorted by ${topicWith(id).sort}`}><ArrowDownWideNarrowIcon /></Button>
                 </SortMenu>
               )}
