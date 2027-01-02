@@ -20,6 +20,10 @@ def vec(*v: float) -> np.ndarray:
     return np.array(v, np.float32)
 
 
+FAR = {f"far{i}": vec(-1, i / 20 - 0.5) for i in range(20)}  # what stories usually are to the ones below: far away
+FAR_STORIES = [article(key, hours_ago=99) for key in FAR]
+
+
 def test_switched_on_goes_by_the_latest_event():
     events = [event("seed", "a", 3), event("seed", "b", 2), event("unseed", "a", 1), event("hide", "c")]
     assert switched_on(events, "seed", "unseed").keys() == {"b"}
@@ -40,16 +44,12 @@ def test_percentile():
 
 
 def test_vote_follows_the_rated_stories_nearby():
-    vectors = {"liked": vec(1, 0), "hidden": vec(0, 1), "near-liked": vec(0.9, 0.1), "plain": vec(0.5, 0.5)}
-    stories = [article("near-liked"), article("no-vector")]
-    out = vote(stories, ["liked"], ["hidden"], vectors, 0.5)
-    assert out.tolist() == [0.5, 0.5]  # one like, one hide, both among its five
-    out = vote(stories, ["liked"], [], vectors, 0.5)
-    assert out[0] == pytest.approx(2 / 3) and out[1] == 0.5
-    out = vote(stories, [], ["hidden"], vectors, 1)
-    assert out[0] == pytest.approx(1 / 4)
-    out = vote(stories, [], ["hidden"], vectors, 0)  # Unlike at 0: a hide doesn't count
-    assert out[0] == 0.5
+    vectors = FAR | {"liked": vec(1, 0), "hidden": vec(0, 1), "near-liked": vec(0.9, 0.1), "between": vec(0.7, 0.7)}
+    stories = [article("near-liked"), article("between"), article("no-vector"), *FAR_STORIES]
+    near, between, no_vector, far = vote(stories, ["liked"], [], vectors, 0.5)[:4]
+    assert near > between > far == no_vector == 0.5  # closer counts more, and far away not at all
+    assert vote(stories, [], ["hidden"], vectors, 1)[1] < vote(stories, [], ["hidden"], vectors, 0.5)[1] < 0.5
+    assert vote(stories, [], ["hidden"], vectors, 0)[1] == 0.5  # Unlike at 0: a hide doesn't count
 
 
 def test_vote_is_neutral_with_nothing_rated_and_never_counts_a_story_for_itself():
@@ -60,9 +60,10 @@ def test_vote_is_neutral_with_nothing_rated_and_never_counts_a_story_for_itself(
 
 def test_vote_counts_only_the_nearest_few():
     liked = {f"l{i}": vec(1, 0) for i in range(ranking.NEIGHBOURS)}
-    hidden = {f"h{i}": vec(0, 1) for i in range(20)}  # far away, however many
-    out = vote([article("s")], list(liked), list(hidden), {**liked, **hidden, "s": vec(1, 0)}, 0.5)
-    assert out[0] == pytest.approx((ranking.NEIGHBOURS + 1) / (ranking.NEIGHBOURS + 2))
+    hidden = {f"h{i}": vec(0.9, 0.1) for i in range(20)}  # near too, however many
+    vectors = FAR | liked | hidden | {"s": vec(1, 0)}
+    stories = [article("s"), *FAR_STORIES]
+    assert vote(stories, list(liked), list(hidden), vectors, 0.5)[0] == vote(stories, list(liked), [], vectors, 0.5)[0]
 
 
 def test_about_is_each_storys_place_by_closeness_to_the_topic():
@@ -119,11 +120,13 @@ def test_popularity_is_a_place_within_the_storys_own_source():
 
 def test_recommended_puts_what_you_like_first_and_leaves_out_the_hidden():
     likes, hides = {f"l{i}": vec(1, 0) for i in range(5)}, {f"h{i}": vec(0, 1) for i in range(5)}
-    vectors = likes | hides | {"like-it": vec(0.9, 0.1), "unlike-it": vec(0.1, 0.9)}
+    vectors = FAR | likes | hides | {"like-it": vec(0.9, 0.1), "unlike-it": vec(0.1, 0.9)}
     stories = [article("unlike-it", hours_ago=1), article("like-it", hours_ago=2), article("h0", hours_ago=3)]
+    stories += FAR_STORIES
     events = [event("click", k) for k in likes] + [event("hide", k) for k in hides]
     rated = {k: article(k, "simonw") for k in likes} | {k: article(k, "hn") for k in hides}
-    assert [a.key for a in rank(stories, events, EVEN, vectors, "recommended", rated)] == ["like-it", "unlike-it"]
+    keys = [a.key for a in rank(stories, events, EVEN, vectors, "recommended", rated)]
+    assert keys[0] == "like-it" and keys[-1] == "unlike-it" and "h0" not in keys
 
 
 def test_equal_scores_stay_newest_first():
@@ -146,8 +149,9 @@ def test_a_topic_starts_from_what_its_about_and_hands_over_to_your_ratings():
     # Enough ratings the other way round: the vote outweighs the topic's name.
     likes, hides = {f"l{i}": vec(0, 1) for i in range(15)}, {f"h{i}": vec(1, 0) for i in range(15)}
     events = [event("click", k) for k in likes] + [event("hide", k) for k in hides]
-    ranked = rank(stories, events, EVEN, vectors | likes | hides, "recommended", {}, [topic])
-    assert [a.key for a in ranked] == ["off-topic", "on-topic"]
+    stories += FAR_STORIES
+    ranked = rank(stories, events, EVEN, FAR | vectors | likes | hides, "recommended", {}, [topic])
+    assert ranked[0].key == "off-topic" and ranked[-1].key == "on-topic"
 
 
 def test_no_source_fills_the_top_by_itself():

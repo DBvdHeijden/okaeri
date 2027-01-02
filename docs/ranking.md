@@ -13,7 +13,7 @@ Each story gets five signals, each from 0 to 1.
 
 | Signal | Dial | What it measures |
 |---|---|---|
-| `like` | Like what you open | Of the 5 stories you rated that are most like it, the share you opened or liked rather than hid |
+| `like` | Like what you open | Of the 5 stories you rated that are most like it, the share you opened or liked rather than hid. Closer ones count more |
 | `source` | (part of Like) | How stories from its source went: opened or liked, or hidden |
 | `popular` | Popular | Points and comments, compared with other stories from the same source |
 | `random` | Surprise | A dice roll per story that stays the same all day |
@@ -24,8 +24,16 @@ Each story gets five signals, each from 0 to 1.
 - Uses the story embeddings (EmbeddingGemma, run locally).
 - The 5 rated stories most like a story vote on it. Opened or liked is a vote for. Hidden is a vote against.
 - The Unlike dial sets what a hide counts: at 0.5 as much as a like, at 1 twice as much, at 0 nothing.
-- One vote for and one against are added to every count. A story with nothing rated near it, or no vector yet,
+- **Closer ones count more.** Some stories are close to everything, so what counts is how much closer a story is to
+  the rated one than the other stories in the list are. Up to one standard deviation closer than average it counts for
+  nothing, from three it counts in full.
+- 0.3 of a vote for and 0.3 against are added to every count. A story with nothing rated near it, or no vector yet,
   scores 0.5.
+
+```
+counts = (closeness in standard deviations − 1) / 2, from 0 to 1
+vote   = (for + 0.3) / (for + 2·Unlike·against + 0.6)
+```
 
 ### Source
 
@@ -129,8 +137,10 @@ hid. A list has the best 50. Stories you hid are only in History.
 - **Spread over sources.** Only a few sources have points. Before you've rated anything, or before the model has read
   the stories, their popular ones outscored everything else, and All could be one source from top to bottom.
 - **No top-N cut.** Taking the N most relevant and sorting those by time has a hard edge: story N+1 never shows.
-- **A vote, not the nearest like.** Scoring by the single nearest liked story saturates: after a few liked
-  papers, every paper is near one. A vote over 5 neighbours does not.
+- **Closeness compared with the other stories.** By the plain cosine, every paper is near a liked paper after a few.
+  Counting the 5 neighbours equally has the opposite flaw: if you never hide, every story gets the same vote.
+- **A vote, not the nearest rated story.** With closeness compared like this, the two do about as well. But with one
+  story, a single stray hide decides for everything near it.
 - **The dials do not learn from clicks.** You click what is shown at the top, so learning from clicks would learn
   the ranking back. Your taste still updates: the vote is recomputed every time stories are read.
 
@@ -158,5 +168,22 @@ Limits:
 
 - LLM readers are tidier than people.
 - The test ran against the earlier onboarding, which also learned the dials.
-- The topic rules and the spread over sources were added later and are not measured.
+- The spread over sources was added later and is not measured.
 - Most sampled stories were older than two days, so freshness is the least certain part.
+
+### Closer ones count more
+
+That script and its ratings are gone, so this was measured anew: 420 stories from okaeri.live and six simulated readers,
+rated by an LLM from title, source, age and points. NDCG@20 on the unrated stories, at the default dials, averaged over
+3 to 35 likes. Hides are half as many as the likes.
+
+| | Only likes | Likes and hides |
+|---|---|---|
+| 5 neighbours that count equally | 0.25 | 0.29 |
+| Nearest rated story, plain cosine | 0.27 | 0.28 |
+| Nearest rated story, closeness compared | 0.30 | 0.32 |
+| 5 neighbours, closer ones count more | 0.30 | 0.32 |
+
+- Four of the six readers gained. The reader of essays stayed about the same. The forum reader lost a little, because
+  likes now weigh more against points.
+- Within one topic the difference is small, as its stories already fit.
