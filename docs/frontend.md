@@ -70,5 +70,6 @@ run `npm run build:local` and commit `app/web` with it: CI checks that they matc
 - Both lists keep their order while you read. A story you hide goes, Undo puts it back in its place, and new stories wait
   for **Refresh**. With nothing new, it moves the front page on to stories it hasn't shown yet.
   On the front page a source's very first stories don't wait, so a new setup fills up by itself.
+  Moving a dial in Settings › Ranking gives both their new order at once.
 - All names a story's topic, unless its source is in several.
 - Fonts and the catalog are read from `app/static/fonts` and `catalog/`, not copied.

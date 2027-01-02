@@ -39,7 +39,7 @@ def rank(
         return newest
     vectors, rated = vectors or {}, (rated or {}) | {a.key: a for a in articles}
     liked = {e.key for e in events if e.type == "click"} | switched_on(events, "seed", "unseed").keys()
-    w = settings["ranking"]
+    w = {name: weight(dial) for name, dial in settings["ranking"].items()}
     like = vote(newest, [k for k in liked if k in vectors], [k for k in hidden if k in vectors], vectors, w["hidden"])
     if len(phrases):
         # A topic starts from what it's about; each story you rate hands some of that over to the vote.
@@ -48,12 +48,18 @@ def rank(
     source = affinity(newest, [rated[k] for k in liked if k in rated], [rated[k] for k in hidden if k in rated])
     like = (1 - SOURCE) * like + SOURCE * source
     wanted = w["like"] * like + w["popular"] * popularity(newest) + CHANCE * w["random"] * chance(newest)
-    # Fresh 0.5 fades a story by half every half-life of its medium; 1 twice as fast, 0 not at all.
+    # Fresh 0.5 fades a story by half every half-life of its medium; 1 eight times as fast, 0 not at all.
     score = spread(newest, wanted * freshness(newest) ** (2 * w["fresh"]))
     return [newest[i] for i in np.argsort(-score, kind="stable")]  # stable: equal scores stay newest first
 
 
-# Chance only breaks near-ties: at full Surprise it counts a fifth of what a full Like does. Spread over 0..1
+def weight(dial: float) -> float:
+    """What a dial counts for: 0 at 0, 0.5 in the middle and 4 at 1. In a straight line from 0 to 1, moving a dial
+    changed only 2 or 3 of the 20 stories at the top."""
+    return (2 * dial) ** 3 / 2
+
+
+# Chance only breaks near-ties: with both dials in the middle it counts a fifth of what Like does. Spread over 0..1
 # like the other signals, it used to decide much of the top of the page by itself.
 CHANCE = 0.2
 
@@ -66,6 +72,9 @@ SOURCE = 0.25
 
 # The rated stories that vote on each story. Few enough that they're about the same thing.
 NEIGHBOURS = 5
+
+# What's added to both sides of a vote: one faint neighbour shouldn't decide everything.
+DOUBT = 0.3
 
 # Ratings in a topic before they count as much as what the topic is about.
 HALF_TRUST_AT = 5
@@ -83,23 +92,30 @@ def percentile(values: np.ndarray) -> np.ndarray:
 def vote(
     articles: list[Article], liked: list[str], hidden: list[str], vectors: dict[str, np.ndarray], hide_weight: float
 ) -> np.ndarray:
-    """Of the NEIGHBOURS rated stories most like each story, the share you liked rather than hid. At Unlike 0.5 a hide counts as much as a like; 1 twice as much, 0 not at all. With nothing
-    rated near it, or no vector yet, a story is a neutral 0.5. A vote rather than the nearest like: once you've
-    liked a few papers every paper is near one, but not every paper's neighbours are ones you liked."""
+    """The share of its NEIGHBOURS nearest rated stories you liked rather than hid, closer ones counting more. At a
+    hide_weight of 0.5 a hide counts as much as a like. With nothing rated near it, or no vector yet, a story is a
+    neutral 0.5."""
     out = np.full(len(articles), 0.5)
     keys = liked + hidden
     embedded = [i for i, a in enumerate(articles) if a.key in vectors]
     if not keys or not embedded:
         return out
     sims = np.array([vectors[articles[i].key] for i in embedded]) @ np.array([vectors[k] for k in keys]).T
-    sims[np.array([[articles[i].key == k for k in keys] for i in embedded])] = -np.inf  # not itself
-    is_liked = np.arange(len(keys)) < len(liked)
-    top = np.argsort(-sims, axis=1)[:, :NEIGHBOURS]
-    counted = np.take_along_axis(sims, top, axis=1) > -np.inf
-    ups = (is_liked[top] & counted).sum(axis=1)
-    downs = (~is_liked[top] & counted).sum(axis=1)
-    out[embedded] = (ups + 1) / (ups + 2 * hide_weight * downs + 2)
+    own = np.array([[articles[i].key == k for k in keys] for i in embedded])  # a story doesn't vote on itself
+    closeness = np.where(own, 0, closer_than_usual(np.ma.array(sims, mask=own)))
+    top = np.argsort(-np.where(own, -np.inf, sims), axis=1, kind="stable")[:, :NEIGHBOURS]
+    counts = np.take_along_axis(closeness, top, axis=1)
+    is_liked = top < len(liked)
+    ups, downs = (counts * is_liked).sum(axis=1), (counts * ~is_liked).sum(axis=1)
+    out[embedded] = (ups + DOUBT) / (ups + 2 * hide_weight * downs + 2 * DOUBT)
     return out
+
+
+def closer_than_usual(sims: np.ma.MaskedArray) -> np.ndarray:
+    """How much each rated story (a column) counts for each story (a row): 0 up to one standard deviation closer than
+    stories usually are to it, 1 from three. Some stories are close to everything, so the cosine alone says little."""
+    spread_out = np.ma.maximum(sims.std(axis=0), 1e-6)
+    return np.clip(((sims - sims.mean(axis=0)) / spread_out - 1) / 2, 0, 1).filled(0)
 
 
 def about(articles: list[Article], vectors: dict[str, np.ndarray], phrases: Sequence[np.ndarray]) -> np.ndarray:

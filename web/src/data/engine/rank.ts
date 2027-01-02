@@ -20,6 +20,7 @@ const CHANCE = 0.2;
 const SOURCE = 0.25;
 const SPREAD = 0.25;
 const NEIGHBOURS = 5;
+const DOUBT = 0.3;
 const HALF_TRUST_AT = 5;
 const DAY = 86400_000;
 
@@ -38,6 +39,9 @@ export function latest<A extends Article>(articles: A[], events: Event[]): A[] {
   return articles.filter((a) => !hidden.has(a.key)).sort((a, b) => b.publishedAt - a.publishedAt);
 }
 
+// What a dial counts for: 0 at 0, 0.5 in the middle and 4 at 1.
+const weight = (dial: number) => (2 * dial) ** 3 / 2;
+
 export interface Taste {
   weights: Weights;
   halfLifeDays: Record<Medium, number>;
@@ -49,7 +53,8 @@ export interface Taste {
 }
 
 export function recommended<A extends Article>(articles: A[], events: Event[], taste: Taste): A[] {
-  const { weights: w, vectors, topic } = taste;
+  const { vectors, topic } = taste;
+  const w = Object.fromEntries(Object.entries(taste.weights).map(([name, dial]) => [name, weight(dial)])) as unknown as Weights;
   const newest = latest(articles, events);
   const liked = new Set([...events.filter((e) => e.type === "click").map((e) => e.key), ...switchedOn(events, "seed", "unseed").keys()]);
   const hidden = new Set(switchedOn(events, "hide", "unhide").keys());
@@ -92,21 +97,33 @@ export function percentile(values: number[]): number[] {
   return values.map((v) => (first.get(v)! + last.get(v)!) / 2 / (values.length - 1));
 }
 
-// Of the rated stories most like each story, the share you liked rather than hid.
+// The share of the rated stories nearest to each story that you liked rather than hid, closer ones counting more.
 export function vote(articles: Article[], liked: string[], hidden: string[], vectors: Vectors, hideWeight: number): number[] {
-  const keys = [...liked, ...hidden];
-  const rated = keys.map((k) => vectors.get(k)!);
+  const embedded = articles.filter((a) => vectors.has(a.key));
+  const rated = [...liked, ...hidden].map((key, i) => {
+    const vector = vectors.get(key)!;
+    const sims = new Map(embedded.filter((a) => a.key !== key).map((a) => [a.key, dot(vectors.get(a.key)!, vector)])); // not itself
+    return { up: i < liked.length, sims, counts: closerThanUsual([...sims.values()]) };
+  });
   return articles.map((a) => {
-    const own = vectors.get(a.key);
-    if (!own || !keys.length) return 0.5;
-    const near = keys
-      .map((key, i) => ({ key, up: i < liked.length, close: dot(own, rated[i]) }))
-      .filter((r) => r.key !== a.key) // not itself
+    let ups = 0, downs = 0;
+    const near = rated
+      .flatMap(({ up, sims, counts }) => sims.has(a.key) ? { up, counts, close: sims.get(a.key)! } : [])
       .sort((x, y) => y.close - x.close)
       .slice(0, NEIGHBOURS);
-    const ups = near.filter((r) => r.up).length;
-    return (ups + 1) / (ups + 2 * hideWeight * (near.length - ups) + 2);
+    for (const { up, counts, close } of near) {
+      if (up) ups += counts(close);
+      else downs += counts(close);
+    }
+    return (ups + DOUBT) / (ups + 2 * hideWeight * downs + 2 * DOUBT);
   });
+}
+
+// How much a rated story counts: 0 up to one standard deviation closer than stories usually are to it, 1 from three.
+function closerThanUsual(sims: number[]): (sim: number) => number {
+  const mean = sims.reduce((a, b) => a + b, 0) / sims.length;
+  const deviation = Math.max(Math.sqrt(sims.reduce((a, b) => a + (b - mean) ** 2, 0) / sims.length), 1e-6);
+  return (sim) => Math.min(Math.max(((sim - mean) / deviation - 1) / 2, 0), 1);
 }
 
 // How close each story is to what its topic is about, as its place among the topic's stories. It goes by the phrase

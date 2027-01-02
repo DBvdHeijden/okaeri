@@ -107,7 +107,10 @@ export const okaeri: Okaeri = {
   },
   save,
 
-  stories: (topicId, view = "opened") => call("GET", `stories/${encodeURIComponent(topicId)}?view=${view}`),
+  async stories(topicId, view = "opened") {
+    await last; // settings on their way there may change the order
+    return call("GET", `stories/${encodeURIComponent(topicId)}?view=${view}`);
+  },
   search: (text, meaning) => call("GET", `search?${new URLSearchParams({ text, meaning: String(meaning) })}`),
   opened: (id) => change("POST", `stories/${id}/opened`),
   like: (id, on) => change("POST", `stories/${id}/like`, { on }),
