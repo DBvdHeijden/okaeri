@@ -24,7 +24,7 @@ Your settings live in `settings.json` in the repo root. It is not in git. `app/s
 
 ```json
 {"id": "all", "name": "All", "about": [], "builtin": "all", "sources": [], "hidden": false, "sort": "recommended"}
-{"id": "0b1c...", "name": "Space", "about": ["black holes"], "builtin": null, "sources": ["universetoday"], "hidden": false, "sort": "recommended"}
+{"id": "0b1c...", "name": "Space", "about": ["black holes"], "media": ["paper", "blog", "news", "forum"], "builtin": null, "sources": ["universetoday"], "hidden": false, "sort": "recommended"}
 ```
 
 | Field | Meaning |
@@ -32,6 +32,7 @@ Your settings live in `settings.json` in the repo root. It is not in git. `app/s
 | `id` | Its name in the address (`?tab=`). Stays when you rename it |
 | `name` | The title. Without `about` it is also what finds sources |
 | `about` | Words or sentences the topic is about. They find its sources and rank its stories |
+| `media` | The kinds of source it looks among: `paper`, `blog`, `news`, `forum`. Missing means all of them |
 | `builtin` | `"all"`, `"history"`, or `null` for your own topics |
 | `sources` | The sources the topic shows. All shows everything in `following` |
 | `hidden` | Hidden from the homepage |

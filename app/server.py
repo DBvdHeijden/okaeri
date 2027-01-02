@@ -36,7 +36,7 @@ from app.imports import feeds_in, find_feed, source_from_url
 from app.models import Article, Event, Source
 from app.rank import rank, switched_on
 from app.search import search
-from app.sources import BY_ID, SOURCES, add_custom_source, medium_of, remove_custom_source, speaks
+from app.sources import BY_ID, MEDIA, SOURCES, add_custom_source, medium_of, remove_custom_source, speaks
 from app.store import store
 
 HERE = Path(__file__).parent
@@ -172,6 +172,7 @@ class Topic(BaseModel):
     id: str
     name: str
     about: list[str]
+    media: list[Medium] = list(MEDIA)
     builtin: Literal["all", "history"] | None
     sources: list[str]
     hidden: bool
@@ -383,6 +384,7 @@ async def icon(name: Annotated[str, Body()], about: Annotated[list[str], Body()]
 class NewTopic(BaseModel):
     name: str
     about: list[str]
+    media: list[Medium] = list(MEDIA)
     sources: list[str]
 
 
@@ -390,7 +392,7 @@ class NewTopic(BaseModel):
 async def add_topics(new: list[NewTopic]) -> None:
     """The first topics replace the starter sources; later ones come on top of what you follow. They show up once their
     first stories are in."""
-    added = [topics.new_topic(t.name, t.about, t.sources) for t in new]
+    added = [topics.new_topic(t.name, t.about, t.media, t.sources) for t in new]
     picked = [id for t in added for id in t["sources"]]
     follows = settings.following()
     if picked and settings.load()["guide"] == "welcome":

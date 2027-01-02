@@ -91,7 +91,7 @@ function Maker({ max, taken, done, cancel, onDone, onCancel, sources, model, onL
         {!named.length && <Button variant="ghost" onClick={onCancel}>{cancel}</Button>}
         <Button
           disabled={saving || !named.length || wrong || named.some((d) => d.busy)}
-          onClick={() => { setSaving(true); okaeri.addTopics(named.map(({ name, about, sources }) => ({ name, about, sources }))).then(onDone); }}
+          onClick={() => { setSaving(true); okaeri.addTopics(named.map(({ name, about, media, sources }) => ({ name, about, media, sources }))).then(onDone); }}
         >
           {done(named.length)}
         </Button>
