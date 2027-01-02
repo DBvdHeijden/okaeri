@@ -230,7 +230,7 @@ export function Overview({ topics, sources, following, onOpen, onFollow }: Overv
       sources: new Map(sources.map((s) => [s.id, s])),
       out,
       place: async (name) => {
-        const nth = topics.findIndex((t) => t.name === name), angle = (nth / topics.length) * 2 * Math.PI - 2.4, reach = topics.length > 1 ? 0.6 : 0;
+        const nth = topics.findIndex((t) => t.name === name), angle = (nth / topics.length) * 2 * Math.PI - 2.4, reach = topics.length > 1 ? 0.75 : 0;
         return { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach, sources: topics[nth].sources.map((id, n) => ({ id, closeness: -n })) };
       },
       onChange: () => {},
